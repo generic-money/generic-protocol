@@ -133,6 +133,12 @@ event StrategyDeployment(address indexed strategy, uint256 amount);
 event StrategyWithdrawal(address indexed strategy, uint256 amount);
 event HarvestCompleted(uint256 yield, uint256 totalAssets);
 event PriceDeviationDetected(uint256 chainlinkPrice, uint256 twapPrice, uint256 deviation);
+
+// Parameter Update Events
+event MinDepositUpdated(uint256 oldValue, uint256 newValue);
+event MaxRedemptionQueueUpdated(uint256 oldValue, uint256 newValue);
+event ProcessingBatchSizeUpdated(uint256 oldValue, uint256 newValue);
+event PriceBandsUpdated(uint256 stable, uint256 discount, uint256 swap, uint256 pause);
 ```
 
 ## 4. State Variables
@@ -164,11 +170,16 @@ uint256 public nextRequestId;               // Counter for request IDs
 // Strategy Management (Internal)
 address internal strategy;                    // Single strategy for this vault
 
-// Price Bands (from whitepaper section 4.2)
-uint256 public constant PRICE_STABLE = 998;     // 0.998 (scaled by 1000)
-uint256 public constant PRICE_DISCOUNT = 995;   // 0.995
-uint256 public constant PRICE_SWAP = 985;       // 0.985
-uint256 public constant PRICE_PAUSE = 985;      // Circuit breaker threshold
+// Configurable Parameters
+uint256 public minDeposit;                    // Minimum deposit amount (in asset decimals)
+uint256 public maxRedemptionQueue;            // Maximum pending redemption requests
+uint256 public processingBatchSize;           // Redemption requests processed per batch
+
+// Price Bands (from whitepaper section 4.2) - Configurable for governance flexibility
+uint256 public priceStable;                  // Default: 998 (0.998 scaled by 1000)
+uint256 public priceDiscount;                // Default: 995 (0.995)
+uint256 public priceSwap;                    // Default: 985 (0.985)
+uint256 public pricePause;                   // Default: 985 (circuit breaker threshold)
 
 // Access Control Roles
 bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
@@ -179,19 +190,15 @@ bytes32 public constant MANAGER_ROLE = keccak256("MANAGER_ROLE");
 ### Constants
 
 ```solidity
+// Mathematical and Protocol Constants (Immutable)
 uint256 public constant BASIS_POINTS = 10000;
 uint256 public constant DECIMALS_SCALE = 1e18;
-uint256 public constant MIN_DEPOSIT = 1e6;      // Minimum deposit (in asset decimals)
-uint256 public constant MAX_REDEMPTION_QUEUE = 1000; // Max pending redemptions
-uint256 public constant PROCESSING_BATCH_SIZE = 50;  // Redemptions per batch
+uint8 public constant SHARE_DECIMALS = 18;      // USDM is always 18 decimals
+uint256 public constant VIRTUAL_SHARES = 10**10; // Virtual share offset for inflation attack prevention
 
 // Decimal management for cross-decimal operations
 uint8 public immutable assetDecimals;           // Detected from asset (6 for USDC/USDT, 18 for DAI)
-uint8 public constant SHARE_DECIMALS = 18;      // USDM is always 18 decimals
 uint256 public immutable DECIMAL_OFFSET;        // 10^(18 - assetDecimals)
-
-// Virtual amounts for inflation attack prevention
-uint256 public constant VIRTUAL_SHARES = 10**10; // Virtual share offset
 uint256 public immutable VIRTUAL_ASSETS;        // Calculated based on asset decimals
 ```
 
@@ -242,7 +249,19 @@ function initialize(
 2. Configures oracle feed
 3. Initializes access control roles
 4. Sets initial parameters (price deviation, thresholds)
-5. **Calculates decimal offsets**:
+5. **Sets default operational parameters**:
+   ```solidity
+   minDeposit = assetDecimals == 6 ? 1e6 : 1e18;  // 1 USDC/USDT or 1 DAI
+   maxRedemptionQueue = 1000;                      // Max pending redemptions
+   processingBatchSize = 50;                       // Redemptions per batch
+   
+   // Price bands from whitepaper section 4.2
+   priceStable = 998;                              // 0.998 (scaled by 1000)
+   priceDiscount = 995;                            // 0.995
+   priceSwap = 985;                                // 0.985
+   pricePause = 985;                               // Circuit breaker threshold
+   ```
+6. **Calculates decimal offsets**:
 
    ```solidity
    assetDecimals = IERC20Metadata(_asset).decimals();
@@ -294,7 +313,7 @@ function deposit(uint256 assets, address receiver)
 
 - Contract not paused
 - USDM not paused
-- `assets >= MIN_DEPOSIT`
+- `assets >= minDeposit`
 - Oracle price within acceptable range
 - Vault not exceeding cap in USDM
 
@@ -309,11 +328,11 @@ function deposit(uint256 assets, address receiver)
 
 ```solidity
 uint256 price = getOraclePrice();
-if (price >= PRICE_STABLE) {
+if (price >= priceStable) {
     shares = assets; // 1:1 conversion
-} else if (price >= PRICE_DISCOUNT) {
+} else if (price >= priceDiscount) {
     shares = assets * price / 1000; // Discounted rate
-} else if (price >= PRICE_SWAP) {
+} else if (price >= priceSwap) {
     // Swap to healthier asset first (future implementation)
     revert("Swap path not yet implemented");
 } else {
@@ -327,7 +346,7 @@ if (price >= PRICE_STABLE) {
 
 **Reverts**:
 
-- `InsufficientDeposit()` - Below minimum
+- `InsufficientDeposit()` - Below minimum deposit threshold
 - `VaultCapExceeded()` - Would exceed USDM vault cap
 - `PriceBelowThreshold()` - Oracle price too low
 - `OracleStale()` - Price feed outdated
@@ -358,7 +377,7 @@ function requestRedeem(uint256 shares, address owner)
 
 - `shares > 0`
 - Owner has sufficient USDM balance
-- Queue not at maximum capacity
+- Queue size < maxRedemptionQueue
 
 **State Changes**:
 
@@ -611,6 +630,105 @@ function setOracleConfig(
 
 ---
 
+### Parameter Management Functions
+
+#### setMinDeposit(uint256 _minDeposit)
+
+```solidity
+function setMinDeposit(uint256 _minDeposit) external onlyRole(MANAGER_ROLE)
+```
+
+**Description**: Updates the minimum deposit amount
+
+**Access Control**: MANAGER_ROLE only
+
+**Parameters**:
+- `_minDeposit`: New minimum deposit amount (in asset decimals)
+
+**Validation**:
+- `_minDeposit > 0`
+- `_minDeposit <= 1000 * 10**assetDecimals` (reasonable upper bound)
+
+**Events**: `MinDepositUpdated(oldValue, newValue)`
+
+---
+
+#### setMaxRedemptionQueue(uint256 _maxQueue)
+
+```solidity
+function setMaxRedemptionQueue(uint256 _maxQueue) external onlyRole(MANAGER_ROLE)
+```
+
+**Description**: Updates the maximum number of pending redemption requests
+
+**Access Control**: MANAGER_ROLE only
+
+**Parameters**:
+- `_maxQueue`: New maximum queue size
+
+**Validation**:
+- `_maxQueue >= 100` (minimum viable queue)
+- `_maxQueue <= 10000` (prevent excessive memory usage)
+
+**Events**: `MaxRedemptionQueueUpdated(oldValue, newValue)`
+
+---
+
+#### setProcessingBatchSize(uint256 _batchSize)
+
+```solidity
+function setProcessingBatchSize(uint256 _batchSize) external onlyRole(MANAGER_ROLE)
+```
+
+**Description**: Updates the number of redemption requests processed per batch
+
+**Access Control**: MANAGER_ROLE only
+
+**Parameters**:
+- `_batchSize`: New batch processing size
+
+**Validation**:
+- `_batchSize >= 10` (minimum efficiency)
+- `_batchSize <= 200` (prevent gas limit issues)
+
+**Events**: `ProcessingBatchSizeUpdated(oldValue, newValue)`
+
+---
+
+#### setPriceBands(uint256 _stable, uint256 _discount, uint256 _swap, uint256 _pause)
+
+```solidity
+function setPriceBands(
+    uint256 _stable,
+    uint256 _discount, 
+    uint256 _swap,
+    uint256 _pause
+) external onlyRole(MANAGER_ROLE)
+```
+
+**Description**: Updates the price band thresholds for mint/redeem logic
+
+**Access Control**: MANAGER_ROLE only
+
+**Parameters**:
+- `_stable`: Price threshold for 1:1 conversion (scaled by 1000)
+- `_discount`: Price threshold for discounted minting (scaled by 1000)
+- `_swap`: Price threshold requiring asset swaps (scaled by 1000)
+- `_pause`: Price threshold triggering circuit breaker (scaled by 1000)
+
+**Validation**:
+- `_stable >= _discount >= _swap >= _pause` (logical ordering)
+- `_stable <= 1000` (cannot exceed $1.00)
+- `_pause >= 900` (minimum 90 cents for safety)
+
+**Events**: `PriceBandsUpdated(_stable, _discount, _swap, _pause)`
+
+**Reverts**:
+- `InvalidPriceBands()` - Price bands not in correct order
+- `PriceThresholdTooLow()` - Circuit breaker threshold too low
+
+---
+
 ### Internal Hooks Framework
 
 The vault implements an optional hooks system for extensibility:
@@ -804,10 +922,13 @@ function emergencyWithdraw() external nonReentrant {
 - **Powers**:
   - `setStrategy()` - Change the vault's yield strategy
   - `setOracleConfig()` - Update price feed configuration  
-  - Future: `setParameters()` - Adjust operational limits and fees
+  - `setMinDeposit()` - Adjust minimum deposit threshold
+  - `setMaxRedemptionQueue()` - Configure redemption queue capacity
+  - `setProcessingBatchSize()` - Optimize batch processing parameters
+  - `setPriceBands()` - Update price thresholds for mint/redeem logic
 - **Intended Holder**: Vault management team or protocol DAO
-- **Risk Level**: MEDIUM - Can redirect funds but cannot pause operations
-- **Notes**: Responsible for adapting vault configuration to market conditions
+- **Risk Level**: MEDIUM - Can redirect funds and change operational parameters but cannot pause operations
+- **Notes**: Responsible for adapting vault configuration to market conditions and optimizing operational efficiency
 
 #### No Role Required (Public Functions)
 - **Purpose**: Core vault operations and yield optimization
@@ -854,6 +975,10 @@ _revokeRole(GUARDIAN_ROLE, oldGuardian);
 | pause/unpause      | ✅              | ❌             | ❌      | N/A         |
 | setOracleConfig    | ❌              | ✅             | ❌      | ✅           |
 | setStrategy        | ❌              | ✅             | ❌      | ❌           |
+| setMinDeposit      | ❌              | ✅             | ❌      | ✅           |
+| setMaxRedemptionQueue | ❌           | ✅             | ❌      | ✅           |
+| setProcessingBatchSize | ❌          | ✅             | ❌      | ✅           |
+| setPriceBands      | ❌              | ✅             | ❌      | ✅           |
 | getPricePerShare   | ❌              | ❌             | ✅      | ✅           |
 
 ### Known Risks & Mitigations
