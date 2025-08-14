@@ -30,12 +30,11 @@ Implements Interfaces:
 └── IERC165 (interface detection)
 
 Inherits From:
-├── ERC4626Upgradeable (base vault functionality)
-├── AccessControlUpgradeable (role management)
-├── PausableUpgradeable (emergency pause)
-├── ReentrancyGuardUpgradeable (reentrancy protection)
-├── UUPSUpgradeable (upgrade pattern)
-└── ERC165Upgradeable (interface detection)
+├── ERC4626 (base vault functionality)
+├── AccessControl (role management)
+├── Pausable (emergency pause)
+├── ReentrancyGuard (reentrancy protection)
+└── ERC165 (interface detection)
 ```
 
 ### External Dependencies
@@ -45,12 +44,11 @@ Inherits From:
   - Vault operations respect USDM's global pause state
   - Cap enforcement checked via USDM's vaultMaxBps
 
-- **OpenZeppelin Upgradeable Contracts**:
-  - ERC4626Upgradeable: Base vault implementation
-  - AccessControlUpgradeable: Role-based permissions
-  - PausableUpgradeable: Emergency pause functionality
-  - ReentrancyGuardUpgradeable: Reentrancy protection
-  - UUPSUpgradeable: Upgrade pattern
+- **OpenZeppelin Contracts**:
+  - ERC4626: Base vault implementation
+  - AccessControl: Role-based permissions
+  - Pausable: Emergency pause functionality
+  - ReentrancyGuard: Reentrancy protection
 
 - **Oracle Dependencies**:
   - Chainlink Price Feed: Primary price source for collateral/USD
@@ -62,12 +60,11 @@ Inherits From:
 
 ### Inheritance Tree
 
-- `ERC4626Upgradeable` - Standard vault operations (modified for external shares)
-- `AccessControlUpgradeable` - Role management for keepers and admins
-- `PausableUpgradeable` - Emergency pause mechanism
-- `ReentrancyGuardUpgradeable` - Protection against reentrancy attacks
-- `UUPSUpgradeable` - UUPS proxy upgrade pattern
-- `ERC165Upgradeable` - Interface detection support
+- `ERC4626` - Standard vault operations (modified for external shares)
+- `AccessControl` - Role management for keepers and admins
+- `Pausable` - Emergency pause mechanism
+- `ReentrancyGuard` - Protection against reentrancy attacks
+- `ERC165` - Interface detection support
 
 ## 3. Interface Definition
 
@@ -81,21 +78,22 @@ interface IERC7575Vault {
     
     // Asynchronous Redemption Operations
     function requestRedeem(uint256 shares, address owner) external returns (uint256 requestId);
-    function claimRedeem(uint256 requestId) external returns (uint256 assets);
     function pendingRedeemRequest(uint256 requestId) external view returns (uint256 shares, address owner, uint256 claimableAssets);
     
-    // Processing Functions
-    function processRedemptions(uint256 maxRequests) external;
-    function currentEpoch() external view returns (uint256);
+    // Standard ERC4626 Claiming Functions (for processed requests)
+    function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets);
+    function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
     
-    // Strategy Management
-    function deployToStrategy(address strategy, uint256 amount) external;
-    function withdrawFromStrategy(address strategy, uint256 amount) external;
+    // Preview Functions (MUST revert for async vaults per ERC7540)
+    function previewRedeem(uint256 shares) external view returns (uint256 assets);
+    function previewWithdraw(uint256 assets) external view returns (uint256 shares);
+    
+    // Admin Functions
     function harvest() external returns (uint256 yield);
+    function pause() external;
+    function unpause() external;
     
     // View Functions
-    function totalIdle() external view returns (uint256);
-    function totalDeployed() external view returns (uint256);
     function getPricePerShare() external view returns (uint256);
 }
 ```
@@ -103,9 +101,33 @@ interface IERC7575Vault {
 ### Events
 
 ```solidity
-event RedemptionRequested(address indexed owner, uint256 indexed requestId, uint256 shares, uint256 epoch);
+// ERC7540 Async Request Event
+event RedeemRequest(
+    address indexed controller,
+    address indexed owner,
+    uint256 indexed requestId,
+    address sender,
+    uint256 shares
+);
+
+// ERC4626 Standard Events
+event Deposit(
+    address indexed sender,
+    address indexed owner,
+    uint256 assets,
+    uint256 shares
+);
+
+event Withdraw(
+    address indexed sender,
+    address indexed receiver,
+    address indexed owner,
+    uint256 assets,
+    uint256 shares
+);
+
+// Custom Vault Events
 event RedemptionProcessed(uint256 indexed requestId, uint256 assets);
-event RedemptionClaimed(address indexed owner, uint256 indexed requestId, uint256 assets);
 event StrategyDeployment(address indexed strategy, uint256 amount);
 event StrategyWithdrawal(address indexed strategy, uint256 amount);
 event HarvestCompleted(uint256 yield, uint256 totalAssets);
@@ -120,38 +142,26 @@ event PriceDeviationDetected(uint256 chainlinkPrice, uint256 twapPrice, uint256 
 // Core Vault State
 IUSDM public usdm;                          // USDM share token contract
 IERC20 public asset;                        // Underlying collateral asset (USDC, USDT, etc.)
-uint256 public totalIdle;                   // Assets held in vault, not deployed
-uint256 public totalDeployed;               // Assets deployed to strategies
 
-// Oracle Configuration
-AggregatorV3Interface public chainlinkFeed; // Chainlink price feed
-address public twapOracle;                  // Secondary price source (DEX pool)
-uint256 public maxPriceDeviation;           // Max allowed deviation (basis points)
-uint256 public priceUpdateThreshold;        // Max staleness for price feeds (seconds)
+// Oracle Configuration (Internal)
+AggregatorV3Interface internal chainlinkFeed; // Chainlink price feed
+address internal twapOracle;                  // Secondary price source (DEX pool)
+uint256 internal maxPriceDeviation;           // Max allowed deviation (basis points)
+uint256 internal priceUpdateThreshold;        // Max staleness for price feeds (seconds)
 
-// Async Redemption State
+// Async Redemption State (Simplified)
 struct RedemptionRequest {
     address owner;                          // Who requested the redemption
     uint256 shares;                         // Amount of shares to redeem
-    uint256 epoch;                          // When request was made
     uint256 claimableAssets;               // Assets available after processing
     bool processed;                         // Whether request has been processed
-    bool claimed;                           // Whether assets have been claimed
 }
 
 mapping(uint256 => RedemptionRequest) public redemptionRequests;
 uint256 public nextRequestId;               // Counter for request IDs
-uint256 public currentEpoch;                // Current processing epoch
-uint256 public lastProcessedRequestId;      // Last request that was processed
 
-// Queue Management
-uint256[] public pendingRequestQueue;       // Queue of unprocessed request IDs
-mapping(address => uint256[]) public userRequests; // Requests per user
-
-// Strategy Management
-mapping(address => uint256) public strategyAllocations; // Amount per strategy
-address[] public activeStrategies;          // List of active strategies
-mapping(address => bool) public whitelistedStrategies; // Allowed strategies
+// Strategy Management (Internal) 
+address internal strategy;                    // Single strategy for this vault
 
 // Price Bands (from whitepaper section 4.2)
 uint256 public constant PRICE_STABLE = 998;     // 0.998 (scaled by 1000)
@@ -164,8 +174,6 @@ bytes32 public constant KEEPER_ROLE = keccak256("KEEPER_ROLE");
 bytes32 public constant STRATEGY_MANAGER_ROLE = keccak256("STRATEGY_MANAGER_ROLE");
 bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
 
-// Storage gap for upgrades
-uint256[50] private __gap;
 ```
 
 ### Constants
@@ -189,15 +197,20 @@ uint256 public immutable VIRTUAL_ASSETS;        // Calculated based on asset dec
 
 ## 5. Functions Specification
 
-### Constructor & Initialization
+### Constructor
 
 ```solidity
-constructor() {
-    _disableInitializers();
-}
+constructor(
+    address _asset,
+    address _usdm, 
+    address _chainlinkFeed,
+    address _admin
+) ERC4626(IERC20(_asset))
 ```
 
-**Description**: Disables initializers to prevent implementation contract initialization
+**Description**: Initializes the vault with asset configuration and oracle setup
+
+**Access Control**: Called once during contract deployment
 
 ---
 
@@ -342,114 +355,122 @@ function requestRedeem(uint256 shares, address owner)
 4. Increment nextRequestId
 
 **Events**:
-- `RedemptionRequested(owner, requestId, shares, currentEpoch)`
+- `RedeemRequest(owner, owner, requestId, msg.sender, shares)`
 
 **Returns**: Unique request ID for tracking
 
 ---
 
-#### processRedemptions(uint256 maxRequests)
+#### redeem(uint256 shares, address receiver, address owner) → uint256 assets
 
 ```solidity
-function processRedemptions(uint256 maxRequests) 
-    external 
-    onlyRole(KEEPER_ROLE)
-    nonReentrant
-```
-
-**Description**: Processes pending redemption requests in FIFO order
-
-**Access Control**: KEEPER\_ROLE only
-
-**Parameters**:
-- `maxRequests`: Maximum number of requests to process
-
-**Logic**:
-1. Iterate through pendingRequestQueue
-2. For each request:
-   3. Calculate assets based on current price
-   4. Ensure sufficient liquidity (withdraw from strategies if needed)
-   5. Burn USDM shares via USDM.burn()
-   6. Mark request as processed with claimableAssets
-3. Update epoch if all pending processed
-
-**Price-based Processing**:
-```solidity
-uint256 price = getOraclePrice();
-if (price >= PRICE_STABLE) {
-    // 1:1 redemption
-    assets = shares;
-} else if (price >= PRICE_DISCOUNT) {
-    // Single asset redemption at current price
-    assets = shares * 1000 / price;
-} else if (price >= PRICE_SWAP) {
-    // Proportional basket redemption
-    // (Implementation depends on multi-vault coordination)
-} else {
-    // Cannot process - circuit breaker
-    return;
-}
-```
-
-**Events**:
-- `RedemptionProcessed(requestId, assets)` for each processed
-
----
-
-#### claimRedeem(uint256 requestId) → uint256 assets
-
-```solidity
-function claimRedeem(uint256 requestId) 
+function redeem(uint256 shares, address receiver, address owner) 
     external 
     nonReentrant 
     returns (uint256 assets)
 ```
 
-**Description**: Claims processed redemption, transferring assets to owner
+**Description**: Claims processed redemption by burning shares and transferring assets (ERC4626 standard)
 
-**Access Control**: Public, but must be request owner
+**Access Control**: Public, but caller must be owner or have approval
+
+**Parameters**:
+- `shares`: Amount of shares to redeem from processed requests
+- `receiver`: Address to receive the assets
+- `owner`: Address that owns the shares (must have processed requests)
 
 **Preconditions**:
-- Request exists and is processed
-- Caller is request owner
-- Not already claimed
+- Owner has processed redemption requests
+- Sufficient claimable assets available
+- Caller has permission (is owner or approved)
 
 **State Changes**:
-1. Mark request as claimed
-2. Transfer claimableAssets to owner
+1. Find and claim processed requests for owner
+2. Transfer assets to receiver
 3. Update totalIdle
+4. Mark requests as claimed
 
 **Events**:
-- `RedemptionClaimed(owner, requestId, assets)`
+- `Withdraw(msg.sender, receiver, owner, assets, shares)`
+
+**Reverts**:
+- `NoClaimableRedemptions()` - No processed requests available
+- `InsufficientClaimableAssets()` - Not enough assets to claim
+- `Unauthorized()` - Caller not authorized
 
 ---
 
-### Strategy Management Functions
-
-#### deployToStrategy(address strategy, uint256 amount)
+#### withdraw(uint256 assets, address receiver, address owner) → uint256 shares
 
 ```solidity
-function deployToStrategy(address strategy, uint256 amount) 
+function withdraw(uint256 assets, address receiver, address owner) 
     external 
-    onlyRole(STRATEGY_MANAGER_ROLE)
+    nonReentrant 
+    returns (uint256 shares)
 ```
 
-**Description**: Deploys idle assets to a yield strategy
+**Description**: Claims specific asset amount from processed redemptions (ERC4626 standard)
 
-**Access Control**: STRATEGY\_MANAGER\_ROLE only
+**Access Control**: Public, but caller must be owner or have approval
 
-**Validation**:
-- Strategy is whitelisted
-- Sufficient idle balance
-- Strategy accepts deposits
+**Parameters**:
+- `assets`: Exact amount of assets to withdraw
+- `receiver`: Address to receive the assets
+- `owner`: Address that owns the shares (must have processed requests)
+
+**Preconditions**:
+- Owner has processed redemption requests
+- Claimable assets >= requested assets
+- Caller has permission (is owner or approved)
 
 **State Changes**:
-1. Decrease totalIdle
-2. Increase totalDeployed
-3. Update strategyAllocations
-4. Transfer assets to strategy
+1. Calculate shares needed for requested assets
+2. Find and claim processed requests for owner
+3. Transfer exact assets to receiver
+4. Update totalIdle
+5. Mark requests as claimed
+
+**Events**:
+- `Withdraw(msg.sender, receiver, owner, assets, shares)`
+
+**Reverts**:
+- `NoClaimableRedemptions()` - No processed requests available
+- `InsufficientClaimableAssets()` - Not enough assets to claim
+- `Unauthorized()` - Caller not authorized
 
 ---
+
+#### previewRedeem(uint256 shares) → uint256 assets
+
+```solidity
+function previewRedeem(uint256 shares) 
+    external 
+    view 
+    returns (uint256 assets)
+```
+
+**Description**: MUST revert for async vaults per ERC7540 standard
+
+**Implementation**: `revert("ERC7540: Use requestRedeem for async operations")`
+
+---
+
+#### previewWithdraw(uint256 assets) → uint256 shares
+
+```solidity
+function previewWithdraw(uint256 assets) 
+    external 
+    view 
+    returns (uint256 shares)
+```
+
+**Description**: MUST revert for async vaults per ERC7540 standard
+
+**Implementation**: `revert("ERC7540: Use requestRedeem for async operations")`
+
+---
+
+### Admin Functions
 
 #### harvest() → uint256 yield
 
@@ -460,20 +481,30 @@ function harvest()
     returns (uint256 yield)
 ```
 
-**Description**: Harvests yield from all strategies and compounds
+**Description**: Harvests yield from this vault's strategy per whitepaper section 3.3
 
 **Logic**:
-1. Iterate through active strategies
-2. Call harvest on each
-3. Calculate total yield generated
-4. Update totalDeployed with compounded amount
+1. Collect yield from this vault's strategy
+2. Mint new USDM backed by harvested yield
+3. Prepare for distribution to rollups
 
 **Events**:
 - `HarvestCompleted(yield, totalAssets())`
 
 ---
 
-### Oracle Functions
+#### pause() / unpause()
+
+```solidity
+function pause() external onlyRole(ADMIN_ROLE)
+function unpause() external onlyRole(ADMIN_ROLE)
+```
+
+**Description**: Emergency pause mechanism per whitepaper section 4.5
+
+---
+
+### Oracle Functions (Internal)
 
 #### getOraclePrice() → uint256
 
@@ -505,7 +536,7 @@ function getOraclePrice() public view returns (uint256)
 function totalAssets() public view override returns (uint256)
 ```
 
-**Returns**: `totalIdle + totalDeployed`
+**Returns**: Total vault assets (held + deployed to strategies)
 
 ---
 
@@ -519,16 +550,23 @@ function getPricePerShare() public view returns (uint256)
 
 ---
 
-### Admin Functions
+### Internal Implementation Notes
 
-#### pause() / unpause()
+#### Automatic Strategy Allocation
+
+When users call `deposit()`, the vault automatically allocates assets to strategies:
 
 ```solidity
-function pause() external onlyRole(ADMIN_ROLE)
-function unpause() external onlyRole(ADMIN_ROLE)
-```
+function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
+    // 1. Accept user assets
+    // 2. Mint USDM shares  
+    // 3. Automatically deploy to strategy via _allocateToStrategy()
+}
 
-**Description**: Emergency pause mechanism
+function _allocateToStrategy(uint256 amount) internal {
+    // Automatically deploy to this vault's strategy (e.g., Morpho for USDC vault)
+}
+```
 
 ---
 
@@ -543,21 +581,6 @@ function setOracleConfig(
 ```
 
 **Description**: Updates oracle configuration
-
----
-
-### Upgrade Function
-
-#### \_authorizeUpgrade(address newImplementation)
-
-```solidity
-function _authorizeUpgrade(address newImplementation) 
-    internal 
-    override 
-    onlyRole(ADMIN_ROLE)
-```
-
-**Description**: Authorizes upgrades (UUPS pattern)
 
 ---
 
@@ -730,16 +753,18 @@ function emergencyWithdraw() external nonReentrant {
 
 ### Access Control Matrix
 
-| Function           | ADMIN\_ROLE | KEEPER\_ROLE | STRATEGY\_MANAGER | Public | When Paused |
-| ------------------ | ----------- | ------------ | ----------------- | ------ | ----------- |
-| deposit            | ❌           | ❌            | ❌                 | ✅      | ❌           |
-| requestRedeem      | ❌           | ❌            | ❌                 | ✅      | ❌           |
-| processRedemptions | ❌           | ✅            | ❌                 | ❌      | ❌           |
-| claimRedeem        | ❌           | ❌            | ❌                 | ✅      | ✅           |
-| deployToStrategy   | ❌           | ❌            | ✅                 | ❌      | ❌           |
-| harvest            | ❌           | ✅            | ❌                 | ❌      | ❌           |
-| pause/unpause      | ✅           | ❌            | ❌                 | ❌      | N/A         |
-| setOracleConfig    | ✅           | ❌            | ❌                 | ❌      | ✅           |
+| Function           | ADMIN\_ROLE | KEEPER\_ROLE | Public | When Paused |
+| ------------------ | ----------- | ------------ | ------ | ----------- |
+| deposit            | ❌           | ❌            | ✅      | ❌           |
+| mint               | ❌           | ❌            | ✅      | ❌           |
+| requestRedeem      | ❌           | ❌            | ✅      | ❌           |
+| redeem             | ❌           | ❌            | ✅      | ✅           |
+| withdraw           | ❌           | ❌            | ✅      | ✅           |
+| previewRedeem      | ❌           | ❌            | ✅      | ✅           |
+| previewWithdraw    | ❌           | ❌            | ✅      | ✅           |
+| harvest            | ❌           | ✅            | ❌      | ❌           |
+| pause/unpause      | ✅           | ❌            | ❌      | N/A         |
+| getPricePerShare   | ❌           | ❌            | ✅      | ✅           |
 
 ### Known Risks & Mitigations
 
@@ -830,18 +855,17 @@ assetsRedeemed = shares * (1000 - slippage) / 1000
 
 These conditions must ALWAYS hold:
 
-1. **Asset Conservation**: `totalAssets() == totalIdle + totalDeployed`
+1. **Asset Conservation**: `totalAssets() == heldAssets + deployedAssets`
 2. **Share Backing**: All minted USDM is backed by deposited assets
 3. **Request Integrity**: Processed requests have claimableAssets set
-4. **Queue Order**: Redemptions processed in FIFO order
-5. **Price Bounds**: Operations only proceed within defined price bands
-6. **Oracle Validation**: No operations with stale or deviant prices
-7. **Cap Compliance**: Vault respects USDM's vaultMaxBps limit
-8. **Strategy Consistency**: `sum(strategyAllocations) == totalDeployed`
-9. **No Negative Balances**: All balances >= 0
-10. **Request State Machine**: Requests go pending → processed → claimed
-11. **Decimal Consistency**: `shares * 10^assetDecimals == assets * 10^18` (approximately)
-12. **Virtual Offset Integrity**: Virtual shares and assets never decrease
+4. **Price Bounds**: Operations only proceed within defined price bands
+5. **Oracle Validation**: No operations with stale or deviant prices
+6. **Cap Compliance**: Vault respects USDM's vaultMaxBps limit
+7. **Strategy Integrity**: If strategy is set, it's a valid contract address
+8. **No Negative Balances**: All balances >= 0
+9. **Request State Machine**: Requests go pending → processed → claimed
+10. **Decimal Consistency**: `shares * 10^assetDecimals == assets * 10^18` (approximately)
+11. **Virtual Offset Integrity**: Virtual shares and assets never decrease
 
 ## 9. External Integrations
 
