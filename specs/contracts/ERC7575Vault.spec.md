@@ -3,6 +3,7 @@
 ## 1. Overview
 
 ### Purpose
+
 ERC7575Vault is a multi-instance vault contract that accepts stablecoin deposits (e.g., USDC, USDT, USDS) and manages them as collateral for the USDM synthetic dollar system. Unlike traditional ERC4626 vaults that issue their own shares, ERC7575Vault integrates with USDM as the external share token, following the ERC7575 multi-asset vault standard. The vault implements a hybrid operational model: synchronous deposits with immediate USDM minting and asynchronous redemptions with a request/claim pattern to manage liquidity efficiently.
 
 ### Key Features
@@ -75,24 +76,24 @@ interface IERC7575Vault {
     // Synchronous Deposit Operations
     function deposit(uint256 assets, address receiver) external returns (uint256 shares);
     function mint(uint256 shares, address receiver) external returns (uint256 assets);
-    
+
     // Asynchronous Redemption Operations
     function requestRedeem(uint256 shares, address owner) external returns (uint256 requestId);
     function pendingRedeemRequest(uint256 requestId) external view returns (uint256 shares, address owner, uint256 claimableAssets);
-    
+
     // Standard ERC4626 Claiming Functions (for processed requests)
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets);
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
-    
+
     // Preview Functions (MUST revert for async vaults per ERC7540)
     function previewRedeem(uint256 shares) external view returns (uint256 assets);
     function previewWithdraw(uint256 assets) external view returns (uint256 shares);
-    
+
     // Admin Functions
     function harvest() external returns (uint256 yield);
     function pause() external;
     function unpause() external;
-    
+
     // View Functions
     function getPricePerShare() external view returns (uint256);
 }
@@ -160,7 +161,7 @@ struct RedemptionRequest {
 mapping(uint256 => RedemptionRequest) public redemptionRequests;
 uint256 public nextRequestId;               // Counter for request IDs
 
-// Strategy Management (Internal) 
+// Strategy Management (Internal)
 address internal strategy;                    // Single strategy for this vault
 
 // Price Bands (from whitepaper section 4.2)
@@ -170,9 +171,8 @@ uint256 public constant PRICE_SWAP = 985;       // 0.985
 uint256 public constant PRICE_PAUSE = 985;      // Circuit breaker threshold
 
 // Access Control Roles
-bytes32 public constant KEEPER_ROLE = keccak256("KEEPER_ROLE");
-bytes32 public constant STRATEGY_MANAGER_ROLE = keccak256("STRATEGY_MANAGER_ROLE");
-bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
+bytes32 public constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
+bytes32 public constant MANAGER_ROLE = keccak256("MANAGER_ROLE");
 
 ```
 
@@ -202,7 +202,7 @@ uint256 public immutable VIRTUAL_ASSETS;        // Calculated based on asset dec
 ```solidity
 constructor(
     address _asset,
-    address _usdm, 
+    address _usdm,
     address _chainlinkFeed,
     address _admin
 ) ERC4626(IERC20(_asset))
@@ -214,12 +214,12 @@ constructor(
 
 ---
 
-### initialize(address _asset, address _usdm, address _chainlinkFeed, address _admin)
+### initialize(address _asset, address_usdm, address _chainlinkFeed, address_admin)
 
 ```solidity
 function initialize(
     address _asset,
-    address _usdm, 
+    address _usdm,
     address _chainlinkFeed,
     address _admin
 ) public initializer
@@ -230,33 +230,37 @@ function initialize(
 **Access Control**: Can only be called once during proxy deployment
 
 **Parameters**:
+
 - `_asset`: The ERC20 collateral asset this vault will accept
 - `_usdm`: USDM contract address for minting/burning shares
 - `_chainlinkFeed`: Chainlink price feed for asset/USD
 - `_admin`: Initial admin address
 
 **State Changes**:
+
 1. Sets asset and USDM contract references
 2. Configures oracle feed
 3. Initializes access control roles
 4. Sets initial parameters (price deviation, thresholds)
 5. **Calculates decimal offsets**:
+
    ```solidity
    assetDecimals = IERC20Metadata(_asset).decimals();
    require(assetDecimals <= 36, "Decimals too high");
-   
+
    // Calculate decimal conversion factor
    if (assetDecimals < SHARE_DECIMALS) {
        DECIMAL_OFFSET = 10**(SHARE_DECIMALS - assetDecimals);
    } else {
        DECIMAL_OFFSET = 1;
    }
-   
+
    // Set virtual assets based on asset decimals
    VIRTUAL_ASSETS = 10**(assetDecimals > 3 ? assetDecimals - 3 : 0);
    ```
 
 **Validation**:
+
 - All addresses must be non-zero
 - Asset must be valid ERC20
 - USDM must support IERC7575Share interface
@@ -269,11 +273,11 @@ function initialize(
 #### deposit(uint256 assets, address receiver) → uint256 shares
 
 ```solidity
-function deposit(uint256 assets, address receiver) 
-    public 
-    override 
-    nonReentrant 
-    whenNotPaused 
+function deposit(uint256 assets, address receiver)
+    public
+    override
+    nonReentrant
+    whenNotPaused
     returns (uint256 shares)
 ```
 
@@ -282,10 +286,12 @@ function deposit(uint256 assets, address receiver)
 **Access Control**: Public, anyone can deposit
 
 **Parameters**:
+
 - `assets`: Amount of collateral to deposit
 - `receiver`: Address to receive USDM shares
 
 **Preconditions**:
+
 - Contract not paused
 - USDM not paused
 - `assets >= MIN_DEPOSIT`
@@ -293,12 +299,14 @@ function deposit(uint256 assets, address receiver)
 - Vault not exceeding cap in USDM
 
 **State Changes**:
+
 1. Transfer assets from msg.sender to vault
 2. Update totalIdle
 3. Call USDM.mint(receiver, shares)
 4. Update internal accounting
 
 **Price Logic**:
+
 ```solidity
 uint256 price = getOraclePrice();
 if (price >= PRICE_STABLE) {
@@ -314,9 +322,11 @@ if (price >= PRICE_STABLE) {
 ```
 
 **Events**:
+
 - `Deposit(msg.sender, receiver, assets, shares)`
 
 **Reverts**:
+
 - `InsufficientDeposit()` - Below minimum
 - `VaultCapExceeded()` - Would exceed USDM vault cap
 - `PriceBelowThreshold()` - Oracle price too low
@@ -329,9 +339,9 @@ if (price >= PRICE_STABLE) {
 #### requestRedeem(uint256 shares, address owner) → uint256 requestId
 
 ```solidity
-function requestRedeem(uint256 shares, address owner) 
-    external 
-    nonReentrant 
+function requestRedeem(uint256 shares, address owner)
+    external
+    nonReentrant
     returns (uint256 requestId)
 ```
 
@@ -340,21 +350,25 @@ function requestRedeem(uint256 shares, address owner)
 **Access Control**: Public, but owner must have approved shares
 
 **Parameters**:
+
 - `shares`: Amount of USDM to redeem
 - `owner`: Address that owns the shares
 
 **Preconditions**:
+
 - `shares > 0`
 - Owner has sufficient USDM balance
 - Queue not at maximum capacity
 
 **State Changes**:
+
 1. Create new RedemptionRequest
 2. Add to pendingRequestQueue
 3. Transfer USDM from owner to vault (held in escrow)
 4. Increment nextRequestId
 
 **Events**:
+
 - `RedeemRequest(owner, owner, requestId, msg.sender, shares)`
 
 **Returns**: Unique request ID for tracking
@@ -364,9 +378,9 @@ function requestRedeem(uint256 shares, address owner)
 #### redeem(uint256 shares, address receiver, address owner) → uint256 assets
 
 ```solidity
-function redeem(uint256 shares, address receiver, address owner) 
-    external 
-    nonReentrant 
+function redeem(uint256 shares, address receiver, address owner)
+    external
+    nonReentrant
     returns (uint256 assets)
 ```
 
@@ -375,25 +389,30 @@ function redeem(uint256 shares, address receiver, address owner)
 **Access Control**: Public, but caller must be owner or have approval
 
 **Parameters**:
+
 - `shares`: Amount of shares to redeem from processed requests
 - `receiver`: Address to receive the assets
 - `owner`: Address that owns the shares (must have processed requests)
 
 **Preconditions**:
+
 - Owner has processed redemption requests
 - Sufficient claimable assets available
 - Caller has permission (is owner or approved)
 
 **State Changes**:
+
 1. Find and claim processed requests for owner
 2. Transfer assets to receiver
 3. Update totalIdle
 4. Mark requests as claimed
 
 **Events**:
+
 - `Withdraw(msg.sender, receiver, owner, assets, shares)`
 
 **Reverts**:
+
 - `NoClaimableRedemptions()` - No processed requests available
 - `InsufficientClaimableAssets()` - Not enough assets to claim
 - `Unauthorized()` - Caller not authorized
@@ -403,9 +422,9 @@ function redeem(uint256 shares, address receiver, address owner)
 #### withdraw(uint256 assets, address receiver, address owner) → uint256 shares
 
 ```solidity
-function withdraw(uint256 assets, address receiver, address owner) 
-    external 
-    nonReentrant 
+function withdraw(uint256 assets, address receiver, address owner)
+    external
+    nonReentrant
     returns (uint256 shares)
 ```
 
@@ -414,16 +433,19 @@ function withdraw(uint256 assets, address receiver, address owner)
 **Access Control**: Public, but caller must be owner or have approval
 
 **Parameters**:
+
 - `assets`: Exact amount of assets to withdraw
 - `receiver`: Address to receive the assets
 - `owner`: Address that owns the shares (must have processed requests)
 
 **Preconditions**:
+
 - Owner has processed redemption requests
 - Claimable assets >= requested assets
 - Caller has permission (is owner or approved)
 
 **State Changes**:
+
 1. Calculate shares needed for requested assets
 2. Find and claim processed requests for owner
 3. Transfer exact assets to receiver
@@ -431,9 +453,11 @@ function withdraw(uint256 assets, address receiver, address owner)
 5. Mark requests as claimed
 
 **Events**:
+
 - `Withdraw(msg.sender, receiver, owner, assets, shares)`
 
 **Reverts**:
+
 - `NoClaimableRedemptions()` - No processed requests available
 - `InsufficientClaimableAssets()` - Not enough assets to claim
 - `Unauthorized()` - Caller not authorized
@@ -443,9 +467,9 @@ function withdraw(uint256 assets, address receiver, address owner)
 #### previewRedeem(uint256 shares) → uint256 assets
 
 ```solidity
-function previewRedeem(uint256 shares) 
-    external 
-    view 
+function previewRedeem(uint256 shares)
+    external
+    view
     returns (uint256 assets)
 ```
 
@@ -458,9 +482,9 @@ function previewRedeem(uint256 shares)
 #### previewWithdraw(uint256 assets) → uint256 shares
 
 ```solidity
-function previewWithdraw(uint256 assets) 
-    external 
-    view 
+function previewWithdraw(uint256 assets)
+    external
+    view
     returns (uint256 shares)
 ```
 
@@ -475,20 +499,21 @@ function previewWithdraw(uint256 assets)
 #### harvest() → uint256 yield
 
 ```solidity
-function harvest() 
-    external 
-    onlyRole(KEEPER_ROLE) 
+function harvest()
+    external
     returns (uint256 yield)
 ```
 
-**Description**: Harvests yield from this vault's strategy per whitepaper section 3.3
+**Description**: Harvests yield from this vault's strategy per whitepaper section 3.3 (Public - anyone can call)
 
 **Logic**:
+
 1. Collect yield from this vault's strategy
 2. Mint new USDM backed by harvested yield
 3. Prepare for distribution to rollups
 
 **Events**:
+
 - `HarvestCompleted(yield, totalAssets())`
 
 ---
@@ -496,8 +521,8 @@ function harvest()
 #### pause() / unpause()
 
 ```solidity
-function pause() external onlyRole(ADMIN_ROLE)
-function unpause() external onlyRole(ADMIN_ROLE)
+function pause() external onlyRole(GUARDIAN_ROLE)
+function unpause() external onlyRole(GUARDIAN_ROLE)
 ```
 
 **Description**: Emergency pause mechanism per whitepaper section 4.5
@@ -515,6 +540,7 @@ function getOraclePrice() public view returns (uint256)
 **Description**: Gets validated price from oracles
 
 **Logic**:
+
 1. Fetch Chainlink price
 2. Fetch TWAP price
 3. Validate deviation within threshold
@@ -522,6 +548,7 @@ function getOraclePrice() public view returns (uint256)
 5. Return price (scaled to 1000 = $1.00)
 
 **Reverts**:
+
 - `OracleStale()` - Feed older than threshold
 - `PriceDeviationTooHigh()` - Chainlink/TWAP mismatch
 - `InvalidPrice()` - Price is 0 or clearly wrong
@@ -559,7 +586,7 @@ When users call `deposit()`, the vault automatically allocates assets to strateg
 ```solidity
 function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
     // 1. Accept user assets
-    // 2. Mint USDM shares  
+    // 2. Mint USDM shares
     // 3. Automatically deploy to strategy via _allocateToStrategy()
 }
 
@@ -570,14 +597,14 @@ function _allocateToStrategy(uint256 amount) internal {
 
 ---
 
-#### setOracleConfig(address _chainlinkFeed, address _twapOracle, uint256 \_maxDeviation)
+#### setOracleConfig(address _chainlinkFeed, address_twapOracle, uint256 \_maxDeviation)
 
 ```solidity
 function setOracleConfig(
     address _chainlinkFeed,
     address _twapOracle,
     uint256 _maxDeviation
-) external onlyRole(ADMIN_ROLE)
+) external onlyRole(MANAGER_ROLE)
 ```
 
 **Description**: Updates oracle configuration
@@ -600,6 +627,7 @@ interface IVaultHooks {
 ```
 
 **Usage Pattern**:
+
 ```solidity
 IVaultHooks public hooks; // Optional hooks contract
 
@@ -608,10 +636,10 @@ function deposit(uint256 assets, address receiver) external returns (uint256 sha
     if (address(hooks) != address(0)) {
         require(hooks.beforeDeposit(msg.sender, assets), "Hook rejected deposit");
     }
-    
+
     // Core deposit logic
     shares = _deposit(assets, receiver);
-    
+
     // Post-deposit hook
     if (address(hooks) != address(0)) {
         hooks.afterDeposit(msg.sender, shares);
@@ -620,6 +648,7 @@ function deposit(uint256 assets, address receiver) external returns (uint256 sha
 ```
 
 **Potential Use Cases**:
+
 - KYC/AML checks
 - Custom fee logic
 - Loyalty rewards
@@ -644,10 +673,12 @@ function batchDeposit(
 **Description**: Processes multiple deposits in a single transaction
 
 **Parameters**:
+
 - `receivers`: Array of addresses to receive shares
 - `amounts`: Array of asset amounts to deposit
 
 **Logic**:
+
 1. Validate arrays have same length
 2. Calculate total assets needed
 3. Transfer total from msg.sender once
@@ -682,38 +713,39 @@ modifier whenNotShutdown() {
     _;
 }
 
-function triggerEmergencyShutdown() external onlyRole(ADMIN_ROLE) {
+function triggerEmergencyShutdown() external onlyRole(GUARDIAN_ROLE) {
     emergencyShutdown = true;
     emit EmergencyShutdown(block.timestamp);
 }
 
 function emergencyWithdraw() external nonReentrant {
     require(emergencyShutdown, "Not in emergency");
-    
+
     uint256 shares = usdm.balanceOf(msg.sender);
     require(shares > 0, "No shares");
-    
+
     // Calculate proportional share of all assets
     uint256 totalShares = usdm.totalSupply();
     uint256 totalAssets = totalAssets();
     uint256 userAssets = (shares * totalAssets) / totalShares;
-    
+
     // Burn user's USDM
     usdm.burn(msg.sender, shares);
-    
+
     // Withdraw proportionally from strategies if needed
     if (userAssets > totalIdle) {
         _emergencyWithdrawFromStrategies(userAssets - totalIdle);
     }
-    
+
     // Transfer assets to user
     asset.safeTransfer(msg.sender, userAssets);
-    
+
     emit EmergencyWithdrawal(msg.sender, shares, userAssets);
 }
 ```
 
 **Considerations**:
+
 - May cause losses if strategies cannot exit immediately
 - Could trigger bank run dynamics
 - Requires coordination across multiple vaults
@@ -724,13 +756,15 @@ function emergencyWithdraw() external nonReentrant {
 ### Oracle Risks (Critical Focus)
 
 **Price Manipulation**:
+
 - Risk: Attacker manipulates Chainlink or TWAP feeds to mint/redeem at favorable rates
-- Mitigation: 
+- Mitigation:
   - Dual oracle system (Chainlink + TWAP) with deviation checks
   - Maximum deviation threshold (default 0.5%)
   - Circuit breaker on extreme deviations
 
 **Oracle Staleness**:
+
 - Risk: Using outdated prices during market volatility
 - Mitigation:
   - Heartbeat checks (max 10 minutes staleness)
@@ -738,6 +772,7 @@ function emergencyWithdraw() external nonReentrant {
   - Manual fallback via admin intervention
 
 **Oracle Failure**:
+
 - Risk: Complete oracle failure prevents operations
 - Mitigation:
   - Graceful degradation to pause state
@@ -745,37 +780,94 @@ function emergencyWithdraw() external nonReentrant {
   - No operations proceed without valid prices
 
 **Flash Loan Attacks**:
+
 - Risk: Manipulating TWAP via flash loans
 - Mitigation:
   - 30-minute TWAP window resists short-term manipulation
   - Cross-validation with Chainlink
   - Minimum deposit amounts
 
+### Role Documentation
+
+#### GUARDIAN_ROLE
+- **Purpose**: Emergency circuit breaker for crisis situations
+- **Powers**: 
+  - `pause()` - Immediately stop all deposits/mints
+  - `unpause()` - Resume operations after pause
+  - `triggerEmergencyShutdown()` - Enable emergency withdrawal mode
+- **Intended Holder**: Multi-sig wallet or DAO governance with timelock
+- **Risk Level**: HIGH - Can halt all vault operations
+- **Notes**: Should be separate from daily operations, focused purely on emergency response
+
+#### MANAGER_ROLE  
+- **Purpose**: Operational configuration and strategy management
+- **Powers**:
+  - `setStrategy()` - Change the vault's yield strategy
+  - `setOracleConfig()` - Update price feed configuration  
+  - Future: `setParameters()` - Adjust operational limits and fees
+- **Intended Holder**: Vault management team or protocol DAO
+- **Risk Level**: MEDIUM - Can redirect funds but cannot pause operations
+- **Notes**: Responsible for adapting vault configuration to market conditions
+
+#### No Role Required (Public Functions)
+- **Purpose**: Core vault operations and yield optimization
+- **Powers**:
+  - All deposit/mint/redeem/withdraw operations
+  - `harvest()` - Anyone can trigger yield collection
+  - All view functions
+- **Benefits**: Decentralized operation, no single point of control failure
+- **Incentive**: `harvest()` could reward caller with small percentage of yield
+
+### Role Management
+
+The vault uses OpenZeppelin's `AccessControl` for role management:
+
+```solidity
+// Role assignment
+_grantRole(GUARDIAN_ROLE, guardianAddress);
+_grantRole(MANAGER_ROLE, managerAddress);
+
+// Role revocation  
+_revokeRole(GUARDIAN_ROLE, oldGuardian);
+
+// Role admin (can manage other roles)
+// DEFAULT_ADMIN_ROLE can grant/revoke all other roles
+```
+
+**Role Admin**: The `DEFAULT_ADMIN_ROLE` can manage other roles. This should be:
+- Initially: Deployer address
+- Long-term: Multi-sig or DAO governance
+- Emergency: Timelock contract for additional security
+
 ### Access Control Matrix
 
-| Function           | ADMIN\_ROLE | KEEPER\_ROLE | Public | When Paused |
-| ------------------ | ----------- | ------------ | ------ | ----------- |
-| deposit            | ❌           | ❌            | ✅      | ❌           |
-| mint               | ❌           | ❌            | ✅      | ❌           |
-| requestRedeem      | ❌           | ❌            | ✅      | ❌           |
-| redeem             | ❌           | ❌            | ✅      | ✅           |
-| withdraw           | ❌           | ❌            | ✅      | ✅           |
-| previewRedeem      | ❌           | ❌            | ✅      | ✅           |
-| previewWithdraw    | ❌           | ❌            | ✅      | ✅           |
-| harvest            | ❌           | ✅            | ❌      | ❌           |
-| pause/unpause      | ✅           | ❌            | ❌      | N/A         |
-| getPricePerShare   | ❌           | ❌            | ✅      | ✅           |
+| Function           | GUARDIAN\_ROLE | MANAGER\_ROLE | Public | When Paused |
+| ------------------ | -------------- | ------------- | ------ | ----------- |
+| deposit            | ❌              | ❌             | ✅      | ❌           |
+| mint               | ❌              | ❌             | ✅      | ❌           |
+| requestRedeem      | ❌              | ❌             | ✅      | ❌           |
+| redeem             | ❌              | ❌             | ✅      | ✅           |
+| withdraw           | ❌              | ❌             | ✅      | ✅           |
+| previewRedeem      | ❌              | ❌             | ✅      | ✅           |
+| previewWithdraw    | ❌              | ❌             | ✅      | ✅           |
+| harvest            | ❌              | ❌             | ✅      | ❌           |
+| pause/unpause      | ✅              | ❌             | ❌      | N/A         |
+| setOracleConfig    | ❌              | ✅             | ❌      | ✅           |
+| setStrategy        | ❌              | ✅             | ❌      | ❌           |
+| getPricePerShare   | ❌              | ❌             | ✅      | ✅           |
 
 ### Known Risks & Mitigations
 
 **Liquidity Risk**:
+
 - Risk: Insufficient liquidity for redemptions
-- Mitigation: 
+- Mitigation:
   - Async redemption queue
   - Can withdraw from strategies during processing
   - Reserve buffer maintenance
 
 **Strategy Risk**:
+
 - Risk: Loss of funds in yield strategies
 - Mitigation:
   - Whitelisted strategies only
@@ -783,14 +875,17 @@ function emergencyWithdraw() external nonReentrant {
   - First-loss absorbed by yield buffer
 
 **Reentrancy**:
+
 - Risk: Reentrancy in deposit/redeem flows
 - Mitigation: ReentrancyGuard on all state-changing functions
 
 **Vault Cap Enforcement**:
+
 - Risk: Exceeding USDM's per-vault caps
 - Mitigation: Check with USDM before minting
 
 **Cross-Vault Coordination**:
+
 - Risk: Proportional redemptions need multi-vault coordination
 - Mitigation: Keeper-coordinated processing across vaults
 
@@ -799,8 +894,9 @@ function emergencyWithdraw() external nonReentrant {
 ### Share Price Calculation
 
 **With Virtual Offsets and Decimal Adjustment**:
+
 ```solidity
-sharePrice = (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS) * 10^18 
+sharePrice = (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS) * 10^18
            / (totalSupply + VIRTUAL_SHARES)
 ```
 
@@ -808,11 +904,11 @@ sharePrice = (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS) * 10^18
 
 ```solidity
 // For 6-decimal assets (USDC/USDT)
-shares = (assets * DECIMAL_OFFSET) * (totalSupply + VIRTUAL_SHARES) 
+shares = (assets * DECIMAL_OFFSET) * (totalSupply + VIRTUAL_SHARES)
        / (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS)
 
 // For 18-decimal assets (DAI/USDS)
-shares = assets * (totalSupply + VIRTUAL_SHARES) 
+shares = assets * (totalSupply + VIRTUAL_SHARES)
        / (totalAssets + VIRTUAL_ASSETS)
 ```
 
@@ -820,7 +916,7 @@ shares = assets * (totalSupply + VIRTUAL_SHARES)
 
 ```solidity
 // Adjusting for decimals
-assets = shares * (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS) 
+assets = shares * (totalAssets * DECIMAL_OFFSET + VIRTUAL_ASSETS)
        / ((totalSupply + VIRTUAL_SHARES) * DECIMAL_OFFSET)
 ```
 
@@ -832,7 +928,7 @@ yieldGenerated = currentTotalAssets - previousTotalAssets - netDeposits
 
 // APY calculation (annualized)
 timeElapsed = block.timestamp - lastHarvestTime
-APY = (yieldGenerated * SECONDS_PER_YEAR * 10000) 
+APY = (yieldGenerated * SECONDS_PER_YEAR * 10000)
     / (previousTotalAssets * timeElapsed)  // In basis points
 
 // Performance fee on yield
@@ -870,23 +966,27 @@ These conditions must ALWAYS hold:
 ## 9. External Integrations
 
 ### USDM Integration
+
 - Must be granted VAULT\_ROLE by USDM admin
 - Calls USDM.mint() for deposits
 - Calls USDM.burn() for redemptions
 - Respects USDM pause state and caps
 
 ### Oracle Integration
+
 - Chainlink: AggregatorV3Interface for price feeds
 - DEX: Pool interface for TWAP calculation
 - Must handle feed deprecation gracefully
 
 ### Strategy Integration
+
 - Implements IStrategy interface
 - Morpho, Aave, Sky protocols
 - Must handle partial withdrawals
 - Yield reporting and compounding
 
 ### Expected Callers
+
 - End users: Deposit and request redemptions
 - Keepers: Process redemptions and harvest
 - Strategy managers: Rebalance deployments
@@ -895,6 +995,7 @@ These conditions must ALWAYS hold:
 ## 10. Events & Monitoring
 
 Critical events to monitor:
+
 - Large deposits/redemptions
 - Oracle price deviations
 - Strategy losses
@@ -905,15 +1006,19 @@ Critical events to monitor:
 ## 11. Notes
 
 ### Asynchronous Design Rationale
+
 The async redemption model prevents liquidity crunches and allows orderly unwinding of strategy positions. This is especially important during market stress when many users might redeem simultaneously.
 
 ### Oracle Security Emphasis
+
 Given the critical nature of price feeds in determining mint/redeem rates, oracle security is paramount. The dual-oracle system with deviation checks provides defense-in-depth against manipulation.
 
 ### Multi-Instance Considerations
-Each deployed instance (USDC vault, USDT vault, etc.) operates independently but must coordinate during system-wide events like proportional redemptions or rebalancing.
+
+Each deployed instance (USDC vault, USDT vault, etc.) operates independently but must coordinate (through the vault manager) during system-wide events like proportional redemptions or rebalancing.
 
 ### Future Enhancements
+
 - Cross-chain deposit/redeem support (see below)
 - Automated strategy rebalancing
 - Dynamic fee mechanisms
@@ -930,7 +1035,7 @@ This approach would enable deposits from any L2 while maintaining accounting on 
 contract MainVault is ERC7575Vault {
     mapping(uint16 => address) public remoteVaults; // chainId => vault address
     ILayerZeroEndpoint public lzEndpoint;
-    
+
     function receiveDeposit(
         uint16 srcChainId,
         bytes memory srcAddress,
@@ -939,16 +1044,16 @@ contract MainVault is ERC7575Vault {
     ) external {
         require(msg.sender == address(lzEndpoint), "Invalid caller");
         require(remoteVaults[srcChainId] == address(srcAddress), "Unknown source");
-        
+
         (address user, uint256 amount, address asset) = abi.decode(
-            payload, 
+            payload,
             (address, uint256, address)
         );
-        
+
         // Mint shares for cross-chain depositor
         uint256 shares = _calculateShares(amount);
         usdm.mint(user, shares);
-        
+
         emit CrossChainDeposit(srcChainId, user, amount, shares);
     }
 }
@@ -958,17 +1063,17 @@ contract L2Vault {
     ILayerZeroEndpoint public lzEndpoint;
     uint16 public mainChainId;
     address public mainVault;
-    
+
     function deposit(uint256 amount) external payable {
         // Collect assets on L2
         asset.transferFrom(msg.sender, address(this), amount);
-        
+
         // Bridge assets to mainnet (using native bridge or LayerZero OFT)
         _bridgeAssets(amount);
-        
+
         // Send message to mainnet vault
         bytes memory payload = abi.encode(msg.sender, amount, address(asset));
-        
+
         lzEndpoint.send{value: msg.value}(
             mainChainId,                    // destination chainId
             abi.encodePacked(mainVault),    // destination address
@@ -982,20 +1087,24 @@ contract L2Vault {
 ```
 
 **Benefits**:
+
 - Users can deposit from any supported L2
 - All accounting remains on mainnet
 - Single source of truth for USDM supply
 - Reduces mainnet gas costs for users
 
 **Challenges**:
+
 - Cross-chain message reliability
 - Bridge security risks
 - Latency in deposit confirmation
 - Handling failed messages
 
 **Alternative Approaches**:
+
 - **Wormhole**: Similar architecture with different messaging protocol
 - **Hyperlane**: Focus on modular interchain communication
 - **Native Bridges**: Use official L2 bridges but more complex integration
 
 This would be explored in detail for V2 implementation after core vault functionality is proven.
+
