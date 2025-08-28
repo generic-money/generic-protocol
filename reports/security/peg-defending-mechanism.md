@@ -109,21 +109,21 @@ Historically, when one stablecoin experiences a price drop, others may remain st
 
 # Peg Defending Mechanism for USDM
 
-For USDM, the chosen approach to maintain the peg will be **market arbitrage**. By enabling users to buy or sell USDM directly with the issuer at USDM redemption value, arbitrage opportunities will incentivize market participants to restore the peg whenever deviations occur. This mechanism leverages market forces to ensure price stability and efficient peg defense.
+For USDM, the peg is maintained through a combination of protocol rules and market incentives:
 
-## How Market Arbitrage Defends the USDM Peg
+- **USDM can always be purchased from the protocol at $1 per token.**
+- **USDM can be redeemed (sold to the protocol) at the current redemption value, which may be less than $1 if the backing basket temporarily falls below full collateralization.**
 
-When discussing peg defense, it's important to distinguish between **USDM redemption value** (the protocol-defined redemption value, as calculated above) and **USDM market value** (the price at which USDM trades on secondary markets).
+This structure ensures that users never pay more than $1 to mint USDM, while redemptions reflect the real-time collateral value. If the redemption value drops below $1, it is assumed to be a temporary situation.
 
-- **USDM redemption value**: This is the amount of backing stablecoins you receive when redeeming USDM with the protocol. It is always ≤ $1, and dynamically reflects the real-time collateral value.
-- **USDM market value**: This is the price at which USDM trades on exchanges, which may temporarily deviate from the USDM redemption value due to supply and demand.
+## How This Mechanism Defends the USDM Peg
 
-**Market arbitrage** defends the peg by allowing users to exploit price differences between the USDM redemption value and the USDM market value:
+- **If USDM market price > $1:** Arbitrageurs can mint USDM from the protocol at $1 and sell it on the market at a premium, increasing supply and pushing the market price back toward $1.
+- **If USDM market price < redemption value:** Users can buy USDM on the secondary market at a discount and redeem it with the protocol for the higher redemption value, creating an arbitrage opportunity. This arbitrage quickly brings the market price back up to the redemption value.
 
-- If **USDM market value < USDM redemption value**: Arbitrageurs can buy USDM cheaply on the market and redeem it with the protocol for a higher value in stablecoins, profiting from the difference. This buying pressure pushes the market price up toward the USDM redemption value.
-- If **USDM market value > USDM redemption value**: Arbitrageurs can mint new USDM with the protocol at the lower USDM redemption value and sell it on the market at a premium. This selling pressure pushes the market price down toward the USDM redemption value.
+With this mechanism, the protocol now defends the USDM peg within a band between $1 and the current redemption value. When the redemption value is below $1, the protocol does not guarantee a $1 peg, but instead ensures that USDM cannot be redeemed for more than the real-time collateral value. As a result, the price of USDM on secondary markets may fluctuate anywhere between the redemption value and $1, depending on market sentiment, liquidity, and expectations for recovery. This means that, during periods when the redemption value is less than $1, USDM may trade at a discount, and its market price can be volatile within this range until full collateralization is restored.
 
-This two-way arbitrage ensures that the market price of USDM remains closely anchored to its protocol-defined value, efficiently defending the peg under normal and moderate stress conditions.
+The protocol incorporates additional safeguards to ensure that, under normal circumstances, the USDM redemption value does not fall below $1. As a result, USDM consistently defends a $1 peg, with both minting and redemption typically occurring at this value. Only in rare or extreme scenarios—such as significant, prolonged depegging of backing stablecoins would the redemption value be allowed to adjust downward.
 
 ## Redemption Fees and Their Role in Peg Stability
 
