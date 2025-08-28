@@ -40,6 +40,22 @@ In this case, each USDM is redeemable for $0.95, reflecting the real-time value 
 
 This ensures that USDM is always fully backed and cannot be redeemed for more than $1.
 
+## Deposits and Redemptions
+
+Users can deposit any backing stablecoin into the protocol to mint new USDM at a fixed 1:1 ratio, where each $1 worth of backing stablecoins always mints 1 USDM, regardless of the current USDM redemption value. For example, depositing $10 worth of backing stablecoins will always mint exactly 10 USDM. The redemption value only affects redemptions, not deposits.
+
+When redeeming USDM, users receive backing stablecoins equivalent to the current USDM redemption value. For example, if the USDM redemption value is $1.00, redeeming 10 USDM will return $10 worth of backing stablecoins. If the redemption value is $0.98, redeeming 10 USDM will return $9.8 worth of backing stablecoins (not including any potential fees).
+
+**Handling Over-Pegged Backing Stablecoins During Deposits:**
+If any backing stablecoin in the basket is trading above $1 (i.e., its market price exceeds $1), the protocol will use a price of $1 for that asset when calculating deposits. This ensures that users cannot mint USDM at a favorable rate by depositing over-pegged stablecoins. In other words, when depositing, the value of each backing stablecoin is capped at $1 per unit, even if its market price is higher.
+
+*Example:* If a user deposits 100 units of a stablecoin trading at $1.02, the protocol will treat the deposit as $100 (not $102) for minting USDM.
+
+**Handling Under-Pegged Backing Stablecoins During Redemptions:**
+If any backing stablecoin in the basket is trading below $1 (i.e., its market price is less than $1), the protocol will still use a value of $1 per unit for that asset when calculating redemptions. This means that users cannot redeem USDM for more than $1 of value per unit of that asset.
+
+*Example:* If a user redeems USDM and receives 100 units of a stablecoin trading at $0.97, the protocol will still treat the redemption as $100 (not $97) for that portion of the payout.
+
 # Collateral Buffer and Value Stability
 
 To maximize stability, the protocol aims to maintain a collateral buffer—meaning the total value of the backing basket is always greater than or equal to the circulating supply of USDM. Under normal circumstances, this buffer ensures that the value of 1 USDM remains at $1, even if there are minor fluctuations in the value of individual backing assets. The protocol may target a specific buffer percentage (e.g., 1%) above the circulating supply to absorb small losses or volatility without impacting the USDM value. This approach helps maintain user confidence and reduces the risk of the USDM value dropping below $1 during routine market movements.
@@ -170,6 +186,3 @@ If one or more backing stablecoins depeg significantly (e.g., dropping below $0.
 ### Assumptions During Backing Stablecoins Depegging
 
 It is assumed that any depegged backing stablecoin will eventually recover its peg. During periods when one or more backing assets are depegged, the value of USDM should be dynamically adjusted to reflect the current aggregate value of all backing assets. This ensures that USDM remains fully collateralized and its market value is always proportional to the real-time value of the underlying stablecoins, maintaining transparency and protecting users until normal conditions are restored. At the same time, the protocol’s exponential redemption fee mechanism discourages redemptions during these periods of stress, helping to prevent mass withdrawals and giving the system time to recover.
-
-# todo:
-- describe deposits and redemptions
