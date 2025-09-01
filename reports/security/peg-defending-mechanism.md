@@ -100,7 +100,8 @@ USDM’s peg is maintained by protocol rules and market incentives:
 
 ## 5. Redemption Fees and Peg Stability
 
-To discourage mass redemptions when the redemption value is below $1, the protocol applies a dynamic fee:
+> **Optional Mechanism (Not Implemented):**
+> The protocol could apply a dynamic fee to discourage mass redemptions when the redemption value is below $1. However, this mechanism is **not implemented** because it may further decrease the effective price for arbitrageurs, potentially pushing the market price even lower during periods of stress.
 
 - **No fee** if redemption value is $0.99–$1.00 (deviation ≤ 0.01).
 - **Exponential fee** for larger deviations, capped at 20%.
