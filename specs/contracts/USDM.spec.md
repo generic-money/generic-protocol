@@ -59,7 +59,7 @@ constructor(string memory name_, string memory symbol_, address owner_)
 **Description**: Initializes the USDM token with metadata and initial owner
 
 **Parameters**:
-- `name_`: Token name (e.g., "USD Meta")
+- `name_`: Token name (e.g., "USDM Stablecoin")
 - `symbol_`: Token symbol (e.g., "USDM")
 - `owner_`: Initial owner address
 
