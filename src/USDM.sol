@@ -89,7 +89,7 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      * @custom:security Always reverts to maintain ownership integrity
      */
     function renounceOwnership() public pure override {
-        revert IUSDM.RenounceOwnershipDisabled();
+        revert RenounceOwnershipDisabled();
     }
 
 }
