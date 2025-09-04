@@ -14,7 +14,7 @@ The Controller is the central hub of the USDM protocol, orchestrating all vault 
 - [x] Cross-vault rebalancing via UniswapV3Swapper
 - [x] Automated yield distribution to L2 networks via YieldDistributor
 - [x] Vault deprecation and replacement management
-- [x] Upgradeable implementation with 2-day timelock security
+- [x] Upgradeable implementation
 - [x] Vault capacity and proportionality management
 - [x] Protocol fee collection and management
 
@@ -33,13 +33,13 @@ Controller (UUPS Proxy implementation)
 - **IUniswapV3Swapper**: Cross-asset swapping for rebalancing operations
 - **IYieldDistributor**: Cross-chain yield distribution to L2 networks
 - **IPriceOracle**: Price oracles for asset pricing (Chainlink or equivalent) - one per asset
-- **Ownable2Step**: Two-step ownership transfer with timelock
+- **Ownable2Step**: Two-step ownership transfer
 - **UUPSUpgradeable**: Upgradeable proxy pattern from OpenZeppelin
 - **Clones**: OpenZeppelin clones library for minimal proxy vault deployment
 
 ### Inheritance Tree
 - `IController` - Core controller operations and vault management
-- `Ownable2Step` - Secure ownership management with timelock
+- `Ownable2Step` - Secure ownership management
 - `UUPSUpgradeable` - Upgradeable implementation pattern
 - `ReentrancyGuardUpgradeable` - Reentrancy protection for state changes
 
@@ -154,7 +154,6 @@ struct ChainConfig {
 ```solidity
 uint256 public constant MAX_PROTOCOL_FEE = 1000; // 10% maximum protocol fee
 uint256 public constant BASIS_POINTS = 10000;    // 100% in basis points
-uint256 public constant TIMELOCK_DELAY = 2 days; // Upgrade timelock delay
 ```
 
 ## 5. Functions Specification
@@ -178,7 +177,7 @@ function initialize(
 - `yieldDistributor_`: YieldDistributor contract address
 - `swapper_`: UniswapV3Swapper contract address
 - `feeCollector_`: Fee collector contract/address
-- `admin_`: Admin address (timelock contract)
+- `admin_`: Admin address
 
 **Validation**:
 - All addresses must be non-zero
@@ -754,7 +753,7 @@ function initialize(
 ### Access Control Matrix
 
 **Admin Functions**:
-- Admin (Timelock): ✅
+- Admin: ✅
 - User: ❌
 - Vault: ❌
 
@@ -771,7 +770,7 @@ function initialize(
 
 **Centralized Control** (Medium):
 - Risk: Admin has significant control over protocol operations
-- Mitigation: 2-day timelock; multi-sig admin; governance oversight
+- Mitigation: Multi-sig admin; proper access controls
 
 **Fee Collection Manipulation** (Low):
 - Risk: Malicious fee collector could drain accumulated fees
@@ -819,7 +818,7 @@ function initialize(
 - [ ] Deploy implementation contract with built-in vault implementations
 - [ ] Deploy UUPS proxy
 - [ ] Initialize with correct addresses (including fee collector)
-- [ ] Transfer admin to timelock
+- [ ] Configure multi-sig admin
 - [ ] Deploy initial vaults for supported assets
 - [ ] Configure vault settings for each deployment
 - [ ] Set up asset oracles for each supported asset
@@ -833,7 +832,7 @@ function initialize(
 
 ### Expected Callers
 - Vault contracts (for ERC4626 delegation)
-- Admin/Timelock (for configuration and management)
+- Admin (for configuration and management)
 - Yield harvesters (for distribution)
 - Authorized rebalancers (for cross-vault operations)
 
