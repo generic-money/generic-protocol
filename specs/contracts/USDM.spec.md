@@ -8,10 +8,8 @@ USDM is a synthetic asset backed by multiple stablecoin vaults, serving as the S
 ### Key Features
 - [x] ERC20 compliance for standard token operations
 - [x] ERC7575Share compliance for multi-asset vault integration
-- [x] Controlled minting functionality with owner access control
-- [x] Controlled burning functionality with owner access control
+- [x] Controlled minting & burning functionality with owner access control
 - [x] Two-step ownership transfer for secure administrative control
-- [x] Immutable implementation (no upgradeability)
 
 ## 2. Architecture
 
@@ -82,7 +80,6 @@ constructor(string memory name_, string memory symbol_, address owner_)
 **Preconditions**:
 - Caller must be the owner
 - `to != address(0)`
-- `amount > 0`
 
 **State Changes**:
 1. Increases `_totalSupply` by `amount`
@@ -122,7 +119,6 @@ constructor(string memory name_, string memory symbol_, address owner_)
 **Preconditions**:
 - Caller must be the owner
 - `from != address(0)`
-- `amount > 0`
 - `_balances[from] >= amount`
 
 **State Changes**:
