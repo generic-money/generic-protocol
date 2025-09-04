@@ -6,14 +6,13 @@
 The Controller is the central hub of the USDM protocol, orchestrating all vault operations, rebalancing, yield distribution, and user interactions. It implements the core business logic for minting/redeeming USDM tokens through multiple collateral vaults with dynamic pricing ratios based on asset market prices. The dynamic pricing mechanism uses min(1, assetPrice) for deposits/mints and max(1, assetPrice) for withdrawals/redeems, maintaining proper risk controls and yield distribution to Layer 2 networks.
 
 ### Key Features
-- [x] Vault factory for deploying and managing collateral vaults (USDC, USDT, USDS)
-- [x] One vault per asset for simplified management
-- [x] Built-in vault implementations upgraded via Controller upgrades
+- [x] Central coordination of multiple collateral vaults (USDC, USDT, USDS)
+- [x] Vault registry for managing multiple collateral vaults per asset
 - [x] ERC4626-compliant operations with dynamic pricing ratios
 - [x] Oracle-based asset pricing with min(1, price) for deposits and max(1, price) for withdrawals
 - [x] Cross-vault rebalancing via UniswapV3Swapper
 - [x] Automated yield distribution to L2 networks via YieldDistributor
-- [x] Vault deprecation and replacement management
+- [x] Vault addition and removal management
 - [x] Upgradeable implementation
 - [x] Vault capacity and proportionality management
 - [x] Protocol fee collection and management
@@ -35,7 +34,6 @@ Controller (UUPS Proxy implementation)
 - **IPriceOracle**: Price oracles for asset pricing (Chainlink or equivalent) - one per asset
 - **Ownable2Step**: Two-step ownership transfer
 - **UUPSUpgradeable**: Upgradeable proxy pattern from OpenZeppelin
-- **Clones**: OpenZeppelin clones library for minimal proxy vault deployment
 
 ### Inheritance Tree
 - `IController` - Core controller operations and vault management
@@ -48,8 +46,8 @@ Controller (UUPS Proxy implementation)
 ```solidity
 interface IController {
     // Events
-    event VaultDeployed(address indexed vault, address indexed asset, uint256 maxCapacity, uint256 maxProportionality, uint256 minProportionality);
-    event VaultDeprecated(address indexed vault, address indexed asset);
+    event VaultAdded(address indexed vault, address indexed asset, uint256 maxCapacity, uint256 maxProportionality, uint256 minProportionality);
+    event VaultRemoved(address indexed vault, address indexed asset);
     event VaultSettingsUpdated(address indexed vault, uint256 maxCapacity, uint256 maxProportionality, uint256 minProportionality);
     event AssetOracleUpdated(address indexed asset, address indexed oldOracle, address indexed newOracle);
     event Rebalanced(address indexed fromVault, address indexed toVault, uint256 fromAmount, uint256 toAmount);
@@ -68,15 +66,15 @@ interface IController {
     function feeCollector() external view returns (address);
     function isVault(address vault) external view returns (bool);
     function vaults() external view returns (address[] memory);
-    function getVault(address asset) external view returns (address);
+    function getVaultsForAsset(address asset) external view returns (address[] memory);
     function vaultSettings(address vault) external view returns (VaultSettings memory);
     function vaultsValue() external view returns (uint256);
     function getAssetPrice(address asset) external view returns (uint256);
     function getAssetOracle(address asset) external view returns (address);
 
     // Admin Functions
-    function deployVault(address asset, VaultSettings calldata settings) external returns (address vault);
-    function deprecateVault(address vault) external;
+    function addVault(address vault, VaultSettings calldata settings) external;
+    function removeVault(address vault) external;
     function setVaultSettings(address vault, VaultSettings calldata settings) external;
     function setProtocolFee(uint256 newFee) external;
     function setChainConfig(uint256 chainId, address receiver, bytes calldata callback) external;
@@ -113,9 +111,10 @@ interface IController {
     }
 
     struct VaultSettings {
-        uint256 maxCapacity;
-        uint256 maxProportionality;
-        uint256 minProportionality;
+        bool active;
+        uint200 maxCapacity;
+        uint24 maxProportionality;
+        uint24 minProportionality;
     }
 }
 ```
@@ -131,28 +130,28 @@ address public feeCollector;             // Fee collection contract/address
 
 uint256 public protocolFee;              // Protocol fee in basis points
 
-address[] public vaultsList;             // Array of vault addresses
-mapping(address vault => bool) public isVault; // Vault existence check
-mapping(address vault => VaultSettings) public vaultSettings; // Vault configuration
-mapping(address asset => address) public assetVaults; // Asset => vault address
+address[] public vaultsList;             // Array of all vault addresses
+mapping(address vault => VaultSettings) public vaultSettings; // Vault configuration (includes active status)
+mapping(address asset => address[]) public assetVaults; // Asset => vault addresses array
 mapping(address asset => address oracle) public assetOracles; // Asset price oracles
 mapping(uint256 chainId => ChainConfig) public chainConfigs; // L2 chain configurations
 
 struct VaultSettings {
-    uint256 maxCapacity;        // Maximum vault capacity
-    uint256 maxProportionality; // Maximum proportion of total assets
-    uint256 minProportionality; // Minimum proportion of total assets
+    bool active;               // Vault active status (replaces isVault mapping for gas efficiency)
+    uint200 maxCapacity;       // Maximum vault capacity
+    uint24 maxProportionality; // Maximum proportion of total assets
+    uint24 minProportionality; // Minimum proportion of total assets
 }
 
 struct ChainConfig {
-    address receiver;           // Receiver contract on L2
+    address receiver;          // Receiver contract on L2
     bytes callback;            // LayerZero callback data
 }
 ```
 
 ### Constants
 ```solidity
-uint256 public constant MAX_PROTOCOL_FEE = 1000; // 10% maximum protocol fee
+uint256 public constant MAX_PROTOCOL_FEE = 3000; // 30% maximum protocol fee
 uint256 public constant BASIS_POINTS = 10000;    // 100% in basis points
 ```
 
@@ -203,17 +202,18 @@ function initialize(
 
 **Preconditions**:
 - Caller must be a registered vault
-- Asset must correspond to the calling vault
+- Asset must correspond to the calling vault's asset
 - Vault must be below maxCapacity
 - Deposit must not violate maxProportionality
 - Asset price must be available from oracle
 
 **Logic Flow**:
-1. Validates caller is the vault for the given asset (routes to getVault)
-2. Fetches current asset price from asset's configured oracle
-3. Calculates USDM shares using ratio = min(1, assetPrice)
-4. Validates deposit limits and proportionality
-5. Mints calculated USDM shares to receiver
+1. Validates caller is a registered vault
+2. Validates asset matches the vault's configured asset
+3. Fetches current asset price from asset's configured oracle
+4. Calculates USDM shares using ratio = min(1, assetPrice)
+5. Validates deposit limits and proportionality
+6. Mints calculated USDM shares to receiver
 
 **Returns**: Number of USDM shares minted (assets * min(1, assetPrice))
 
@@ -354,20 +354,31 @@ function initialize(
 - `fromVault`: Source vault to withdraw from
 - `fromAmount`: Amount to withdraw from source vault
 - `toVault`: Destination vault to deposit to
-- `minToAmount`: Minimum amount expected after swap
+- `minToAmount`: Minimum amount expected after swap (ignored for same-asset transfers)
 
 **Preconditions**:
-- Both vaults must exist
+- Both vaults must exist and be registered
 - Source vault has sufficient liquidity
 - Rebalancing is within proportionality targets
 
+**Logic Flow**:
+1. Withdraws assets from source vault via rebalanceWithdraw()
+2. If vaults have same asset: directly transfers assets to destination vault
+3. If vaults have different assets: swaps assets via UniswapV3Swapper
+4. Deposits resulting assets to destination vault
+
 **State Changes**:
 1. Withdraws assets from source vault
-2. Swaps assets via UniswapV3Swapper (if different assets)
-3. Deposits swapped assets to destination vault
+2. Swaps assets via UniswapV3Swapper (only if different assets)
+3. Deposits assets to destination vault
 
 **Events**:
 - `Rebalanced(fromVault, toVault, fromAmount, toAmount)`
+
+**Security Notes**:
+- Enables asset migration between vaults of the same asset without swapping
+- Supports cross-asset rebalancing via UniswapV3Swapper
+- Used for vault migrations and proportionality management
 
 ---
 
@@ -483,62 +494,61 @@ function initialize(
 
 ---
 
-### deployVault(address asset, VaultSettings calldata settings) → address vault
+### addVault(address vault, VaultSettings calldata settings) → void
 
-**Description**: Deploys a new vault for an asset using the built-in vault implementation
+**Description**: Adds a pre-deployed vault to the Controller's registry
 
 **Access Control**: External, only callable by admin
 
 **Parameters**:
-- `asset`: Address of the underlying asset
+- `vault`: Address of the vault contract to add
 - `settings`: Vault configuration settings
 
 **Preconditions**:
-- Asset address must be non-zero
-- Asset must not already have a vault deployed
-- Asset must have configured oracle
-- Settings must be valid (capacities > 0, proportionalities within bounds)
+- Vault address must be non-zero
+- Vault must not already be registered
+- Vault must implement IVault interface
+- Vault's asset must have configured oracle
 - Caller must be admin
 
 **Logic Flow**:
-1. Validates asset has no existing vault
-2. Deploys minimal proxy clone of the vault implementation
-3. Initializes vault with asset and controller
-4. Stores vault metadata and settings
-5. Updates assetVaults mapping to point to new vault
-6. Adds vault to vaultsList
+1. Validates vault is not already registered
+2. Validates vault contract implements IVault interface
+3. Gets vault's asset from vault.asset() call
+4. Validates asset has configured oracle
+5. Validates settings are within bounds
+6. Adds vault to registry and mappings
 
 **State Changes**:
-1. Creates new vault contract via Clones.clone()
-2. Updates assetVaults[asset] to new vault address
-3. Adds vault to vaultsList
-4. Sets vaultSettings for new vault
-5. Marks vault in isVault mapping
-
-**Returns**: Address of the deployed vault
+1. Adds vault to vaultsList array
+2. Sets vaultSettings[vault] to provided settings with active = true
+3. Sets vaultAssets[vault] to vault's asset
+4. Adds vault to assetVaults[asset] array
 
 **Events**:
-- `VaultDeployed(vault, asset, maxCapacity, maxProportionality, minProportionality)`
+- `VaultAdded(vault, asset, maxCapacity, maxProportionality, minProportionality)`
 
 **Reverts**:
-- `VaultAlreadyExists(address asset)` - When asset already has a vault
-- `OracleNotConfigured(address asset)` - When asset has no oracle
+- `VaultAlreadyExists()` - When vault is already registered
+- `InvalidVault()` - When vault doesn't implement IVault
+- `OracleNotConfigured()` - When vault's asset has no oracle
 - `InvalidSettings()` - When vault settings are invalid
 
 **Security Notes**:
-- Only one vault per asset allowed
-- New vault implementations require Controller upgrade
+- Multiple vaults per asset are allowed
+- Vault must be pre-deployed and functional
+- Asset oracle must be configured before adding vault
 
 ---
 
-### deprecateVault(address vault) → void
+### removeVault(address vault) → void
 
-**Description**: Deprecates an empty vault and removes it from active management
+**Description**: Removes an empty vault from the Controller's registry
 
 **Access Control**: External, only callable by admin
 
 **Parameters**:
-- `vault`: Address of the vault to deprecate
+- `vault`: Address of the vault to remove
 
 **Preconditions**:
 - Vault must exist and be registered
@@ -546,45 +556,63 @@ function initialize(
 - Caller must be admin
 
 **Logic Flow**:
-1. Validates vault exists
+1. Validates vault exists in registry
 2. Checks vault is empty via totalAssets() call
-3. Removes vault from vaultsList
-4. Removes vault from assetVaults mapping
-5. Removes vault from isVault mapping
+3. Gets vault's asset from vaultAssets mapping
+4. Removes vault from all mappings and arrays
+5. Removes vault from asset's vault list
 
 **State Changes**:
 1. Removes vault from vaultsList array
-2. Sets assetVaults[asset] = address(0)
-3. Sets isVault[vault] = false
+2. Deletes vaultSettings[vault]
+3. Deletes vaultAssets[vault]
+4. Removes vault from assetVaults[asset] array
 
 **Events**:
-- `VaultDeprecated(vault, asset)`
+- `VaultRemoved(vault, asset)`
 
 **Reverts**:
-- `VaultNotEmpty()` - When vault still has assets
 - `VaultNotFound()` - When vault is not registered
+- `VaultNotEmpty()` - When vault still has assets
 
 **Security Notes**:
-- Permanently removes vault from protocol operations
-- Cannot be undone - vault is permanently deprecated
-- Ensures no assets are lost by requiring empty vault
+- Only empty vaults can be removed
+- Ensures no assets are lost during removal
+- Asset migration should be done via rebalancing before removal
 
 ---
 
-### getVault(address asset) → address
+### getVaultsForAsset(address asset) → address[]
 
-**Description**: Returns the vault address for a specific asset
+**Description**: Returns all vault addresses for a specific asset
 
 **Access Control**: External view function
 
 **Parameters**:
 - `asset`: Address of the asset to query
 
-**Returns**: Address of the vault for the asset, or zero address if none
+**Returns**: Array of vault addresses for the asset
 
 **Implementation**: Returns assetVaults[asset]
 
-**Usage**: Used by ERC4626 functions to route operations to the asset's vault
+**Usage**: Used to get all vaults managing a specific asset
+
+---
+
+### isVault(address vault) → bool
+
+**Description**: Checks if an address is a registered and active vault
+
+**Access Control**: External view function
+
+**Parameters**:
+- `vault`: Address to check
+
+**Returns**: True if the vault is registered and active, false otherwise
+
+**Implementation**: Returns vaultSettings[vault].active
+
+**Usage**: Used to verify if an address is a valid, active vault in the registry
 
 ---
 
@@ -681,7 +709,7 @@ function initialize(
 **Returns**: Maximum amount of assets that can be deposited
 
 **Implementation**:
-1. Checks if asset has vault via getVault()
+1. Checks if asset has corresponding vault
 2. Calculates remaining vault capacity
 3. Calculates proportionality limits based on maxProportionality
 4. Returns minimum of capacity and proportionality limits
@@ -800,9 +828,9 @@ function initialize(
 4. **Yield Backing**: All distributed yield is backed by vault appreciation
 5. **Price Bounds**: Oracle prices are within acceptable deviation from market rates
 6. **Fee Consistency**: Collected fees are properly accounted for and transferred
-7. **One Vault Per Asset**: Each asset has at most one vault deployed
-8. **Vault Factory Integrity**: All vaults are deployed by Controller using built-in implementation
-9. **Deprecation Safety**: Only empty vaults can be deprecated
+7. **Multiple Vaults Per Asset**: Assets can have multiple vaults for diversified strategies
+8. **Vault Registry Integrity**: All vaults are properly registered and tracked by Controller
+9. **Removal Safety**: Only empty vaults can be removed from the registry
 
 ## 7. Gas Optimization Notes
 
@@ -815,18 +843,19 @@ function initialize(
 ## 8. Deployment & Verification
 
 ### Deployment Checklist
-- [ ] Deploy implementation contract with built-in vault implementations
+- [ ] Deploy Controller implementation contract
 - [ ] Deploy UUPS proxy
 - [ ] Initialize with correct addresses (including fee collector)
 - [ ] Configure multi-sig admin
-- [ ] Deploy initial vaults for supported assets
-- [ ] Configure vault settings for each deployment
+- [ ] Deploy and register initial vaults for supported assets
+- [ ] Configure vault settings for each vault
 - [ ] Set up asset oracles for each supported asset
 - [ ] Set up fee collector address
 - [ ] Test asset-specific oracle price feeds
 - [ ] Test fee collection mechanism
-- [ ] Test vault deployment and deprecation
-- [ ] Test upgrade mechanism with new vault versions
+- [ ] Test vault addition and removal
+- [ ] Test rebalancing between vaults of same asset
+- [ ] Test upgrade mechanism
 
 ## 9. Integration Notes
 
@@ -838,10 +867,8 @@ function initialize(
 
 ### Dependencies
 - USDM contract for share minting/burning
-- Vault implementation contracts for deployment
-- Deployed vault contracts for asset management
-- UniswapV3Swapper for rebalancing
+- Pre-deployed vault contracts for asset management
+- UniswapV3Swapper for cross-asset rebalancing
 - YieldDistributor for cross-chain operations
 - Asset-specific Price Oracles for dynamic pricing ratios
 - Fee Collector for protocol fee management
-- Clones library for minimal proxy deployment
