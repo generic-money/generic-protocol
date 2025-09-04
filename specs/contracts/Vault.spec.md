@@ -40,8 +40,8 @@ Vault (implementation)
 ```solidity
 interface IVault {
     // Events
-    event StrategyDeposit(uint256 assets);
-    event StrategyWithdraw(uint256 assets);
+    event Allocate(uint256 assets);
+    event Unallocate(uint256 assets);
     event RebalanceWithdraw(uint256 assets);
 
     // Controller Integration Functions
@@ -62,7 +62,7 @@ interface IVault {
     function convertToShares(uint256 assets) external view returns (uint256);
     function convertToAssets(uint256 shares) external view returns (uint256);
 
-    // Vault Operations (called by Controller)
+    // Vault Operations
     function deposit(uint256 assets, address receiver) external returns (uint256 shares);
     function mint(uint256 shares, address receiver) external returns (uint256 assets);
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
@@ -81,8 +81,8 @@ interface IVault {
     function maxRedeem(address owner) external view returns (uint256);
 
     // Strategy Management Functions
-    function strategyDeposit(uint256 assets) external;
-    function strategyWithdraw(uint256 assets) external;
+    function allocate(uint256 assets) external;
+    function unallocate(uint256 assets) external;
     function rebalanceWithdraw(uint256 assets) external;
 }
 ```
@@ -541,7 +541,7 @@ function previewRedeem(uint256 shares) public view returns (uint256) {
 
 ---
 
-### strategyDeposit(uint256 assets) → void
+### allocate(uint256 assets) → void
 
 **Description**: Deposits assets from vault to the yield-generating strategy
 
@@ -568,12 +568,12 @@ function previewRedeem(uint256 shares) public view returns (uint256) {
 - Strategy receives assets for yield generation
 
 **Events**:
-- `StrategyDeposit(assets)`
+- `Allocate(assets)`
 
 **Reverts**:
 - `OnlyControllerOrManager()` - When caller lacks permissions
 - `InsufficientVaultBalance()` - When vault has insufficient unallocated assets
-- `StrategyDepositFailed()` - When strategy deposit operation fails
+- `AllocationFailed()` - When strategy deposit operation fails
 
 **Security Notes**:
 - Only authorized entities can manage strategy allocations
@@ -582,7 +582,7 @@ function previewRedeem(uint256 shares) public view returns (uint256) {
 
 ---
 
-### strategyWithdraw(uint256 assets) → void
+### unallocate(uint256 assets) → void
 
 **Description**: Withdraws assets from strategy back to vault's unallocated balance
 
@@ -610,12 +610,12 @@ function previewRedeem(uint256 shares) public view returns (uint256) {
 - Strategy releases assets back to vault
 
 **Events**:
-- `StrategyWithdraw(assets)`
+- `Unallocate(assets)`
 
 **Reverts**:
 - `OnlyControllerOrManager()` - When caller lacks permissions
 - `InsufficientStrategyBalance()` - When strategy has insufficient assets
-- `StrategyWithdrawFailed()` - When strategy withdrawal operation fails
+- `UnallocationFailed()` - When strategy withdrawal operation fails
 
 **Security Notes**:
 - Only authorized entities can manage strategy allocations
@@ -655,13 +655,13 @@ function previewRedeem(uint256 shares) public view returns (uint256) {
 - Controller receives assets for rebalancing operations
 
 **Events**:
-- `StrategyWithdraw(shortfall)` - If strategy withdrawal was needed
+- `Unallocate(shortfall)` - If strategy withdrawal was needed
 - `RebalanceWithdraw(assets)` - For the rebalancing withdrawal operation
 
 **Reverts**:
 - `OnlyController()` - When caller is not Controller
 - `InsufficientTotalAssets()` - When total vault+strategy assets < requested amount
-- `StrategyWithdrawFailed()` - When required strategy withdrawal fails
+- `UnallocationFailed()` - When required strategy withdrawal fails
 
 **Security Notes**:
 - Controller-only access prevents unauthorized asset withdrawals
