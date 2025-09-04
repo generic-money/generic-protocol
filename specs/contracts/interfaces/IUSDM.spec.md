@@ -7,8 +7,7 @@ The IUSDM interface defines the external API for the USDM stablecoin token, whic
 
 ### Key Features
 - ERC20 compliance for standard token operations
-- Controlled minting functionality with access control
-- Controlled burning functionality with access control
+- Controlled minting and burning functionality with access control
 
 ## 2. Architecture
 
@@ -74,7 +73,6 @@ interface IUSDM is IOwnable2Step, IERC20 {
 **Preconditions**:
 - Caller must be the owner
 - `to` address must not be zero
-- `amount` must be greater than 0
 
 **Events**:
 - `Mint(to, amount)`
@@ -95,7 +93,6 @@ interface IUSDM is IOwnable2Step, IERC20 {
 **Preconditions**:
 - Caller must be the owner
 - `from` address must not be zero
-- `amount` must be greater than 0
 - `from` must have sufficient balance
 
 **Events**:
