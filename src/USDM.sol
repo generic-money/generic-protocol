@@ -29,11 +29,11 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
     error RenounceOwnershipDisabled();
 
     /**
-     * @notice Initializes the USDM token with metadata and sets the initial owner.
-     * @dev The initial owner address becomes the owner with mint/burn privileges.
-     * @param initialOwner Initial owner address
+     * @notice Initializes the USDM token with metadata and sets the owner.
+     * @dev The owner address gets mint/burn privileges.
+     * @param controller Address to be set as the owner
      */
-    constructor(address initialOwner) Ownable(initialOwner) ERC20("USDM Stablecoin", "USDM") {}
+    constructor(address controller) Ownable(controller) ERC20("USDM Stablecoin", "USDM") {}
 
     /**
      * @notice Mints new USDM tokens to the specified address, increasing total supply.
