@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import { USDM, Ownable, IUSDM } from "../../src/USDM.sol";
+import { USDM, Ownable, IUSDM, IController } from "../../src/USDM.sol";
 
 abstract contract USDMTest is Test {
     USDM usdm;
@@ -149,6 +149,64 @@ contract USDM_RenounceOwnership_Test is USDMTest {
         vm.prank(notOwner);
         vm.expectRevert(USDM.RenounceOwnershipDisabled.selector);
         usdm.renounceOwnership();
+    }
+
+}
+
+contract USDM_Vault_Test is USDMTest {
+
+    function _mockVault(address asset, address vault) internal {
+        vm.mockCall(
+            owner,
+            abi.encodeWithSelector(IController.vault.selector, asset),
+            abi.encode(vault)
+        );
+    }
+
+
+    function setUp() public override {
+        super.setUp();
+
+        // Default mock to return zero address for any asset
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vault.selector), abi.encode(address(0)));
+    }
+
+
+    function testFuzz_shouldReturnZeroAddress_whenNoVaultSet(address asset) public view {
+        assertEq(usdm.vault(asset), address(0));
+    }
+
+    function testFuzz_shouldReturnVault(address asset, address vault) public {
+        vm.assume(asset != address(0));
+        vm.assume(vault != address(0));
+
+        _mockVault(asset, vault);
+
+        vm.expectCall(owner, abi.encodeWithSelector(IController.vault.selector, asset));
+
+        assertEq(usdm.vault(asset), vault);
+    }
+
+}
+
+contract USDM_SupportsInterface_Test is USDMTest {
+
+    bytes4 constant INTERFACE_ID_ERC165 = 0x01ffc9a7;
+    bytes4 constant INTERFACE_ID_ERC7575Share = 0xf815c03d;
+
+    function test_shouldSupportIERC165() public view {
+        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC165));
+    }
+
+    function test_shouldSupportIERC7575Share() public view {
+        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC7575Share));
+    }
+
+    function testFuzz_shouldNotSupportRandomInterface(bytes4 interfaceId) public view {
+        vm.assume(interfaceId != INTERFACE_ID_ERC165);
+        vm.assume(interfaceId != INTERFACE_ID_ERC7575Share);
+
+        assertFalse(usdm.supportsInterface(interfaceId));
     }
 
 }
