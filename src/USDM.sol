@@ -22,7 +22,6 @@ import { IController } from "./interfaces/IController.sol";
  * - Two-step ownership transfer for secure administrative control
  */
 contract USDM is Ownable2Step, ERC20, IUSDM {
-
     /**
      * @notice Error thrown when attempting to renounce ownership.
      * @dev USDM intentionally disables ownership renunciation to ensure the contract
@@ -35,7 +34,7 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      * @dev The owner address gets mint/burn privileges.
      * @param controller Address to be set as the owner
      */
-    constructor(address controller) Ownable(controller) ERC20("USDM Stablecoin", "USDM") {}
+    constructor(address controller) Ownable(controller) ERC20("USDM Stablecoin", "USDM") { }
 
     /**
      * @notice Mints new USDM tokens to the specified address, increasing total supply.
@@ -51,7 +50,7 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      *
      * @param to Address to receive the newly minted tokens
      * @param amount Amount of tokens to mint
-     * 
+     *
      * @custom:security Owner-only access prevents unauthorized inflation
      */
     function mint(address to, uint256 amount) external onlyOwner {
@@ -111,9 +110,7 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      * @return True if the interface is supported, false otherwise
      */
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
-        return interfaceId == type(IERC165).interfaceId
-            || interfaceId == type(IERC20).interfaceId
+        return interfaceId == type(IERC165).interfaceId || interfaceId == type(IERC20).interfaceId
             || interfaceId == type(IERC7575Share).interfaceId;
     }
-
 }
