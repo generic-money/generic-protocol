@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity >=0.8.0;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
 import { IERC7575Share } from "./IERC7575Share.sol";
 
 /**
@@ -21,7 +19,7 @@ import { IERC7575Share } from "./IERC7575Share.sol";
  * - burn(): Only owner
  * - ERC20 operations: All users
  */
-interface IUSDM is IERC20, IERC7575Share {
+interface IUSDM is IERC7575Share {
     /**
      * @notice Emitted when new tokens are minted to an address.
      * @dev This event is emitted after successful execution of the mint function.
