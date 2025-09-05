@@ -28,7 +28,7 @@ Controller (UUPS Proxy implementation)
 
 ### External Dependencies
 - **IUSDM**: Share token contract for minting/burning operations
-- **IVault**: Vault contracts managing individual collateral assets
+- **IERC7575Vault**: Vault contracts managing individual collateral assets
 - **IUniswapV3Swapper**: Cross-asset swapping for rebalancing operations
 - **IYieldDistributor**: Cross-chain yield distribution to L2 networks
 - **IPriceOracle**: Price oracles for asset pricing (Chainlink or equivalent) - one per asset
@@ -507,13 +507,13 @@ function initialize(
 **Preconditions**:
 - Vault address must be non-zero
 - Vault must not already be registered
-- Vault must implement IVault interface
+- Vault must implement IERC7575Vault interface
 - Vault's asset must have configured oracle
 - Caller must be admin
 
 **Logic Flow**:
 1. Validates vault is not already registered
-2. Validates vault contract implements IVault interface
+2. Validates vault contract implements IERC7575Vault interface
 3. Gets vault's asset from vault.asset() call
 4. Validates asset has configured oracle
 5. Validates settings are within bounds
@@ -530,7 +530,7 @@ function initialize(
 
 **Reverts**:
 - `VaultAlreadyExists()` - When vault is already registered
-- `InvalidVault()` - When vault doesn't implement IVault
+- `InvalidVault()` - When vault doesn't implement IERC7575Vault
 - `OracleNotConfigured()` - When vault's asset has no oracle
 - `InvalidSettings()` - When vault settings are invalid
 

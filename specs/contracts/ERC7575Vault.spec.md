@@ -1,9 +1,9 @@
-# Contract Specification: Vault
+# Contract Specification: ERC7575Vault
 
 ## 1. Overview
 
 ### Purpose
-Vault contracts manage individual collateral assets (USDC, USDT, USDS) in the USDM protocol. Each vault is part of an ERC7575 multi-asset setup and handles asset storage and strategy management while delegating core operations to the Controller for dynamic pricing and share management. The vault handles asset transfers while the Controller manages USDM minting/burning with oracle-based pricing ratios, and automatically deploys assets to yield-generating Yearn strategies.
+ERC7575Vault contracts manage individual collateral assets (USDC, USDT, USDS) in the USDM protocol. Each vault is part of an ERC7575 multi-asset setup and handles asset storage and strategy management while delegating core operations to the Controller for dynamic pricing and share management. The vault handles asset transfers while the Controller manages USDM minting/burning with oracle-based pricing ratios, and automatically deploys assets to yield-generating Yearn strategies.
 
 ### Key Features
 - [x] Multi-asset vault design compatible with ERC7575 standard
@@ -20,9 +20,9 @@ Vault contracts manage individual collateral assets (USDC, USDT, USDS) in the US
 
 ### Contract Hierarchy
 ```
-IVault (interface)
+IERC7575Vault (interface)
     ↑
-Vault (implementation)
+ERC7575Vault (implementation)
 ```
 
 ### External Dependencies
@@ -32,13 +32,13 @@ Vault (implementation)
 - **IERC20**: Underlying asset contract (USDC/USDT/USDS)
 
 ### Inheritance Tree
-- `IVault` - Custom vault functions for controller integration
+- `IERC7575Vault` - Custom vault functions for controller integration
 - `ReentrancyGuard` - Protection against reentrancy attacks
 
 ## 3. Interface Definition
 
 ```solidity
-interface IVault {
+interface IERC7575Vault {
     // Events
     event Allocate(uint256 assets);
     event Unallocate(uint256 assets);
@@ -62,7 +62,7 @@ interface IVault {
     function convertToShares(uint256 assets) external view returns (uint256);
     function convertToAssets(uint256 shares) external view returns (uint256);
 
-    // Vault Operations
+    // ERC7575Vault Operations
     function deposit(uint256 assets, address receiver) external returns (uint256 shares);
     function mint(uint256 shares, address receiver) external returns (uint256 assets);
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
@@ -91,7 +91,7 @@ interface IVault {
 
 ### Storage Layout
 ```solidity
-// Vault-specific storage
+// ERC7575Vault-specific storage
 address public immutable controller;     // Controller contract address
 address public immutable strategy;       // Yearn strategy address
 IERC20 public immutable asset;           // Underlying asset contract
