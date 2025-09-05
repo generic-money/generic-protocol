@@ -3,8 +3,10 @@ pragma solidity 0.8.29;
 
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import { IERC165 } from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
-import { IUSDM } from "./interfaces/IUSDM.sol";
+import { IUSDM, IERC7575Share } from "./interfaces/IUSDM.sol";
+import { IController } from "./interfaces/IController.sol";
 
 /**
  * @title USDM Stablecoin
@@ -90,6 +92,27 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      */
     function renounceOwnership() public pure override {
         revert RenounceOwnershipDisabled();
+    }
+
+    /**
+     * @notice Returns the address of the Vault for the given asset.
+     * @dev Vault changes do not emit VaultChange event as this is handled by the Controller.
+     * @param asset The address of the asset.
+     * @return The address of the associated Vault.
+     */
+    function vault(address asset) external view returns (address) {
+        return IController(owner()).vault(asset);
+    }
+
+    /**
+     * @notice Checks if the contract supports a specific interface.
+     * @dev Returns true for IERC165 and IERC7575Share interfaces.
+     * @param interfaceId The interface identifier to check
+     * @return True if the interface is supported, false otherwise
+     */
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IERC165).interfaceId
+            || interfaceId == type(IERC7575Share).interfaceId;
     }
 
 }
