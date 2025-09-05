@@ -3,23 +3,26 @@
 ## 1. Overview
 
 ### Purpose
-The IUSDM interface defines the external API for the USDM stablecoin token, which is an ERC20-compliant token with controlled minting and burning capabilities. This interface extends the standard ERC20 functionality to include administrative functions for token supply management with proper access control.
+The IUSDM interface defines the external API for the USDM stablecoin token, which is an ERC20-compliant share token with controlled minting and burning capabilities. This interface extends the standard ERC20 functionality and implements the ERC7575Share standard for multi-asset vault systems, along with administrative functions for token supply management with proper access control.
 
 ### Key Features
 - ERC20 compliance for standard token operations
+- ERC7575Share compliance for multi-asset vault integration
 - Controlled minting functionality with access control
 - Controlled burning functionality with access control
+- Share token representing proportional claims on multiple underlying assets
 
 ## 2. Architecture
 
 ### Inheritance Tree
 - `IERC20` - Standard token operations (transfer, approve, allowance)
+- `IERC7575Share` - Share token functionality for multi-asset vault systems
 - `IOwnable2Step` - Two-step ownership transfer for secure administrative control
 
 ## 3. Interface Definition
 
 ```solidity
-interface IUSDM is IOwnable2Step, IERC20 {
+interface IUSDM is IOwnable2Step, IERC20, IERC7575Share {
     // Events
     event Mint(address indexed to, uint256 amount);
     event Burn(address indexed from, uint256 amount);

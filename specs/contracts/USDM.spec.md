@@ -3,10 +3,11 @@
 ## 1. Overview
 
 ### Purpose
-USDM is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements the IUSDM interface to provide controlled minting and burning capabilities with owner-based access control. The contract acts as a central token that represents claims against a diversified basket of stablecoin assets managed by various vault strategies.
+USDM is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements the IUSDM interface to provide controlled minting and burning capabilities with owner-based access control. The contract acts as a central share token that represents proportional claims against a diversified basket of stablecoin assets managed by various ERC7575Vault strategies.
 
 ### Key Features
 - [x] ERC20 compliance for standard token operations
+- [x] ERC7575Share compliance for multi-asset vault integration
 - [x] Controlled minting functionality with owner access control
 - [x] Controlled burning functionality with owner access control
 - [x] Two-step ownership transfer for secure administrative control
@@ -17,7 +18,9 @@ USDM is a synthetic asset backed by multiple stablecoin vaults, serving as the S
 ### Contract Hierarchy
 ```
 Implements Interfaces:
-└── IUSDM
+├── IUSDM
+├── IERC7575Share
+└── IERC20
 
 Inherits From:
 ├── Ownable2Step
@@ -25,7 +28,8 @@ Inherits From:
 ```
 
 ### External Dependencies
-- **IUSDM**: Custom interface defining owner-based access control
+- **IUSDM**: Custom interface defining owner-based access control and ERC7575Share compliance
+- **IERC7575Share**: Share token interface for multi-asset vault systems
 - **Ownable2Step**: Two-step ownership transfer mechanism from OpenZeppelin
 - **ERC20**: Standard ERC20 token interface from OpenZeppelin
 
@@ -218,6 +222,44 @@ constructor(string memory name_, string memory symbol_, address owner_)
 **Security Notes**:
 - Ensures the contract always has an owner for mint/burn access control
 - Prevents accidental or malicious loss of administrative control
+
+---
+
+### vault(address asset) → address
+
+**Description**: Returns the vault address for a given asset, enabling vault discovery in the ERC7575 system
+
+**Access Control**: External view function
+
+**Parameters**:
+- `asset`: Address of the asset to query
+
+**Returns**: Address of the vault managing this asset, or address(0) if not registered
+
+**Implementation**: Should return the appropriate ERC7575Vault address for the given asset
+
+**Usage**: Allows users and integrators to discover which vault to interact with for a specific asset
+
+**Security Notes**:
+- Returns address(0) for unsupported assets
+- Used for vault discovery in multi-asset systems
+
+---
+
+### supportsInterface(bytes4 interfaceId) → bool
+
+**Description**: ERC165 interface detection for IERC7575Share compliance
+
+**Access Control**: External view function
+
+**Parameters**:
+- `interfaceId`: Interface identifier to check
+
+**Returns**: True if the interface is supported
+
+**Supported Interfaces**:
+- `IERC7575Share`
+- `IERC165`
 
 ---
 
