@@ -22,7 +22,7 @@ jobs:
         uses: "foundry-rs/foundry-toolchain@v1"
 
       - name: "Lint the code"
-        run: "forge fmt --check"
+        run: "forge fmt --check && forge lint"
 
   test:
     runs-on: "ubuntu-latest"
