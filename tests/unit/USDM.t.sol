@@ -192,10 +192,15 @@ contract USDM_Vault_Test is USDMTest {
 contract USDM_SupportsInterface_Test is USDMTest {
 
     bytes4 constant INTERFACE_ID_ERC165 = 0x01ffc9a7;
+    bytes4 constant INTERFACE_ID_ERC20 = 0x36372b07;
     bytes4 constant INTERFACE_ID_ERC7575Share = 0xf815c03d;
 
     function test_shouldSupportIERC165() public view {
         assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC165));
+    }
+
+    function test_shouldSupportIERC20() public view {
+        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC20));
     }
 
     function test_shouldSupportIERC7575Share() public view {
@@ -204,6 +209,7 @@ contract USDM_SupportsInterface_Test is USDMTest {
 
     function testFuzz_shouldNotSupportRandomInterface(bytes4 interfaceId) public view {
         vm.assume(interfaceId != INTERFACE_ID_ERC165);
+        vm.assume(interfaceId != INTERFACE_ID_ERC20);
         vm.assume(interfaceId != INTERFACE_ID_ERC7575Share);
 
         assertFalse(usdm.supportsInterface(interfaceId));

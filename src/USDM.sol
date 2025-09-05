@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity 0.8.29;
 
-import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import { ERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import { IERC165 } from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
@@ -106,12 +106,13 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
 
     /**
      * @notice Checks if the contract supports a specific interface.
-     * @dev Returns true for IERC165 and IERC7575Share interfaces.
+     * @dev Returns true for IERC165, IERC20, and IERC7575Share interfaces.
      * @param interfaceId The interface identifier to check
      * @return True if the interface is supported, false otherwise
      */
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
         return interfaceId == type(IERC165).interfaceId
+            || interfaceId == type(IERC20).interfaceId
             || interfaceId == type(IERC7575Share).interfaceId;
     }
 
