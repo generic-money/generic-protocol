@@ -89,7 +89,6 @@ The share token works in conjunction with ERC7575 vaults:
 
 Contracts implementing IERC7575Share MUST:
 - Implement all functions defined in the interface
-- Emit `VaultUpdate` events when vault associations change
 - Support ERC165 interface detection
 - Be fully ERC20 compliant
 
