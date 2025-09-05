@@ -40,7 +40,7 @@ interface IERC7575Share is IERC20, IERC165 {
 **Parameters**:
 - `asset`: The ERC20 token address to query
 
-**Returns**: 
+**Returns**:
 - Vault address if registered
 - `address(0)` if no vault registered for this asset
 
@@ -89,7 +89,6 @@ The share token works in conjunction with ERC7575 vaults:
 
 Contracts implementing IERC7575Share MUST:
 - Implement all functions defined in the interface
-- Emit `VaultUpdate` events when vault associations change
 - Support ERC165 interface detection
 - Be fully ERC20 compliant
 
