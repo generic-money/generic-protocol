@@ -4,26 +4,25 @@
 
 ```mermaid
 graph TB
-    subgraph "Ethereum Mainnet"
-        USDM[USDM Token Contract]
+    subgraph "Mainnet"
+        USDM[USDM]
 
-        BridgeHub["USDMBridgeHub
+        BridgeHub["USDMBridgeHub"]
 
-        Interface["IBridgeAdapter Interface
-
-        LayerZero["LayerZero Adapter
-        (Default)"]
-        Native[Native Bridge Adapter]
-
+        Interface["IBridgeAdapter Interface"]
+        subgraph Adapters["Bridge Adapters"]
+            LayerZero["LayerZero Adapter (Default)"]
+            Native[Native Bridge Adapter]
+        end
         USDM -.->|Lock USDM| BridgeHub
         BridgeHub --> Interface
         Interface --> LayerZero
         Interface --> Native
     end
 
-    BridgeHub -->|Message to Mint| L2["L2 Chains
-    Mint USDM"]
-    L2 -->|Message to Unlock| BridgeHub
+    Adapters -->|Message to Mint| L2["L2 Chains Mint USDM"]
+    L2 -->|Message to Unlock| Adapters
+
 ```
 
 ## 1. Overview
