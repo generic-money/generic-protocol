@@ -3,7 +3,7 @@
 ## 1. Overview
 
 ### Purpose
-Standard interface that all bridge adapters must implement to integrate with the USDMBridgeHub. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.).
+Standard interface that all bridge adapters must implement to integrate with the USDMBridgeHub. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.). Adapters don't maintain routing logic or chain whitelists - the hub controls all bridging permissions. However, adapters do maintain necessary operational state like remote contract addresses and bridge-specific configuration.
 
 ## 2. Interface Definition
 
@@ -32,11 +32,6 @@ interface IBridgeAdapter {
         bytes calldata adapterParams
     ) external view returns (uint256 nativeFee);
     
-    // Chain support check
-    function isChainSupported(
-        uint256 chainId
-    ) external view returns (bool);
-    
     // Adapter identification
     function adapterType() external pure returns (string memory);
 }
@@ -45,20 +40,18 @@ interface IBridgeAdapter {
 ## 3. Function Descriptions
 
 ### bridge()
-Initiates a bridge transaction to the destination chain. Each adapter implements this differently based on its underlying protocol (LayerZero message, CCTP burn, native bridge deposit, etc.).
+Initiates a bridge transaction to the destination chain. Each adapter implements this differently based on its underlying protocol (LayerZero message, native bridge call, etc.). The adapter assumes the hub has already validated chain support.
 
 ### estimateBridgeFee()
 Returns the native token fee required for bridging. This allows the hub to collect the correct fee from users.
-
-### isChainSupported()
-Checks if this adapter supports bridging to a specific chain. The hub uses this to validate routing decisions.
 
 ### adapterType()
 Returns a string identifier for the adapter type (e.g., "LayerZero", "CCTP", "ArbitrumNative"). Used for logging and monitoring.
 
 ## 4. Implementation Requirements
 
-- Adapters must handle the actual token locking/burning based on their bridge type
+- Adapters only handle message passing, not token management
 - Must emit `BridgeInitiated` event for tracking
-- Should validate all inputs and revert with clear error messages
-- Must be stateless where possible to allow for easy upgrades
+- Should validate message parameters and revert with clear error messages
+- No routing state - no chain whitelists or routing decisions
+- Must maintain operational state - remote addresses, bridge configuration

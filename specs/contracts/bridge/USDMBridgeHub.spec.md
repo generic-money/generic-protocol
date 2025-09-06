@@ -9,7 +9,7 @@ graph TB
 
         BridgeHub[USDMBridgeHub<br/>- Locks/Unlocks USDM<br/>- Bridge Registry<br/>- Route Selection Logic<br/>- Emergency Pause]
 
-        Interface[IBridgeAdapter Interface<br/>+ bridge()<br/>+ estimateFees()<br/>+ isChainSupported()]
+        Interface[IBridgeAdapter Interface<br/>+ bridge()<br/>+ estimateFees()<br/>+ adapterType()]
 
         LayerZero[LayerZero Adapter<br/>Default]
         Native[Native Bridge Adapter]
@@ -34,8 +34,9 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 
 - Single entry point for all USDM bridging operations
 - Locks USDM on L1 when bridging out, unlocks when bridging back
+- Maintains whitelist of supported chains
 - Registry of multiple bridge adapters with hot-swap capability
-- Default LayerZero OFT with per-chain override options
+- Default LayerZero with per-chain override options
 - Emergency pause and rate limiting
 
 ## 2. Core Components
@@ -59,24 +60,26 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 5. Adapter calls `receiveMessage()` on USDMBridgeHub
 6. Hub validates and unlocks USDM to recipient
 
-### Bridge Registry
+### Chain Support & Routing
 
-- Maintains list of registered bridge adapters
-- Maps chain IDs to preferred adapters
-- Allows adding/removing adapters without affecting others
+**Key Mappings:**
+- `supportedChains[chainId]` - Whitelist of chains allowed for bridging
+- `preferredAdapter[chainId]` - Optional adapter override for specific chains
+- `defaultAdapter` - LayerZero adapter used when no preferred adapter set
 
 ### Route Selection
 
 ```
-1. Check preferredAdapter[chainId]
-2. If not set, check if chain requires native bridge
-3. Otherwise, use LayerZero (default)
+1. Require supportedChains[chainId] == true
+2. If preferredAdapter[chainId] is set, use that adapter
+3. Otherwise, use defaultAdapter (LayerZero)
 ```
 
 ### Adapter Management
 
 - All adapters implement `IBridgeAdapter` interface
-- Adapters are isolated - one failing doesn't affect others
+- Adapters are stateless - they only handle message passing
+- Hub maintains all chain support and routing logic
 - Controller can register/unregister adapters
 
 ## 3. Main Functions
@@ -85,7 +88,7 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 
 - `bridge(chainId, recipient, amount, params)` - Bridge USDM to another chain
 - `estimateBridgeFee(chainId, amount)` - Get fee estimate for bridging
-- `isChainSupported(chainId)` - Check if chain is supported
+- `isChainSupported(chainId)` - Returns `supportedChains[chainId]`
 
 ### Receiver Functions (Called by Adapters)
 
@@ -94,6 +97,7 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 
 ### Admin Functions
 
+- `setSupportedChain(chainId, supported)` - Add/remove chain from whitelist
 - `registerAdapter(adapter)` - Add new bridge adapter
 - `setPreferredAdapter(chainId, adapter)` - Set adapter for specific chain
 - `setPaused(paused)` - Emergency pause mechanism
