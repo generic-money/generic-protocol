@@ -7,48 +7,38 @@ Default bridge adapter for USDM that uses LayerZero's **OApp** (Omnichain Applic
 
 ### Key Features
 - Implements `IBridgeAdapter` interface
-- Uses LayerZero **OApp** for cross-chain messaging only
-- No routing state - doesn't maintain chain whitelists or routing logic
+- Uses LayerZero **OApp** for cross-chain messaging (to be implemented)
 - Does NOT hold tokens - only passes messages
 - Default adapter used by USDMBridgeHub
 
 ## 2. Core Functionality
 
-### Bridge Implementation (OApp Messaging)
-- Inherits from LayerZero's `OApp` base contract
-- Encodes bridge messages (recipient, amount, nonce)
-- Sends messages via LayerZero endpoint
-- Receives and decodes messages from other chains
-- Calls back to USDMBridgeHub for token operations
-- Manages gas estimation for destination chain execution
-- Provides reliable delivery with LayerZero's messaging guarantees
+### Basic Implementation
+Currently provides a minimal implementation of the IBridgeAdapter interface with:
+- `bridge()` - Initiates bridge transaction (empty implementation)
+- `estimateBridgeFee()` - Returns fee estimate (returns 0)
+- `adapterType()` - Returns adapter type identifier (returns empty string)
+- `bridgeHub()` - Returns the connected hub address (auto-generated getter)
 
-### Chain Support Philosophy
-- Adapter can technically message any LayerZero-enabled chain
-- Hub determines which chains are actually allowed
-- Adapter doesn't maintain any chain whitelist
+### State
+- `address public immutable bridgeHub` - Reference to the USDMBridgeHub contract
 
-## 3. Configuration & State
+## 3. Constructor
 
-### Constructor Parameters
-- `lzEndpoint`: LayerZero endpoint address on current chain
-- `bridgeHub`: Reference to USDMBridgeHub for callbacks
-- `delegate`: Address authorized to configure LayerZero settings
+### Parameters
+- `_bridgeHub`: Reference to USDMBridgeHub for callbacks
 
-### Operational State (Required)
-The adapter maintains essential operational configuration:
-- `mapping(uint256 => bytes32) trustedRemotes` - Maps chain IDs to remote USDM contract addresses
-- `address lzEndpoint` - LayerZero endpoint for this chain
-- `address bridgeHub` - Authorized hub that can call this adapter
-- LayerZero security settings (DVNs, executors, etc.)
+## 4. Future Implementation
 
-### Adapter Parameters
-The `adapterParams` in bridge calls can specify:
-- Gas limit for destination execution
-- Airdrop amount (for gas on destination)
-- Custom LayerZero adapter parameters
+The full LayerZero integration will include:
+- LayerZero OApp inheritance
+- Message encoding/decoding
+- Cross-chain message handling
+- Trusted remote configuration
+- Chain ID mappings
+- Security settings (DVNs, executors)
 
-## 4. Message Flow
+## 5. Message Flow (To Be Implemented)
 
 ### L1 → L2 Flow:
 1. USDMBridgeHub calls `adapter.bridge()` with recipient and amount
@@ -59,16 +49,14 @@ The `adapterParams` in bridge calls can specify:
 
 ### L2 → L1 Flow:
 1. L2 burns USDM and sends message via LayerZero
-2. L1 LayerZeroAdapter receives the message via `_lzReceive()`
+2. L1 LayerZeroAdapter receives the message
 3. Adapter decodes message (recipient, amount, nonce)
 4. Calls `bridgeHub.receiveMessage()` to trigger unlock
 5. USDMBridgeHub unlocks tokens to recipient
 
-## 5. Security Features
+## 6. Security Features (To Be Implemented)
 
 - **Trusted Remotes**: Only accepts messages from pre-configured USDM contracts on other chains
 - **Non-blocking**: Failed messages don't block the channel
-- **No Routing Logic**: Doesn't decide which chains are allowed (hub controls this)
 - **Message-only**: Adapter never holds tokens, only passes messages
-- **Rate Limiting**: Enforced by USDMBridgeHub, not the adapter
 - **Access Control**: Only callable by USDMBridgeHub

@@ -34,6 +34,9 @@ interface IBridgeAdapter {
     
     // Adapter identification
     function adapterType() external pure returns (string memory);
+    
+    // Hub reference
+    function bridgeHub() external view returns (address);
 }
 ```
 
@@ -47,6 +50,9 @@ Returns the native token fee required for bridging. This allows the hub to colle
 
 ### adapterType()
 Returns a string identifier for the adapter type (e.g., "LayerZero", "CCTP", "ArbitrumNative"). Used for logging and monitoring.
+
+### bridgeHub()
+Returns the address of the USDMBridgeHub contract this adapter is connected to. This ensures all adapters maintain a reference to their hub, enabling proper L2→L1 callbacks when messages are received from other chains.
 
 ## 4. Implementation Requirements
 

@@ -29,16 +29,15 @@ graph TB
 
 ### Purpose
 
-The USDMBridgeHub is the central vault and routing layer for all USDM cross-chain bridging operations on L1. It locks USDM tokens when bridging out and unlocks them when bridging back, while managing multiple bridge adapters through a unified interface. The hub never burns USDM - it only locks/unlocks on L1, while L2 contracts handle minting/burning.
+The USDMBridgeHub is the central vault and routing layer for all USDM cross-chain bridging operations on L1. It locks USDM tokens when bridging out and unlocks them when bridging back, while managing multiple bridge adapters through a unified interface. The hub never burns USDM - it only locks/unlocks on L1, while L2 contracts handle minting/burning. The contract is designed to be minimal with an immutable default adapter set at deployment.
 
 ### Key Features
 
 - Single entry point for all USDM bridging operations
 - Locks USDM on L1 when bridging out, unlocks when bridging back
 - Maintains whitelist of supported chains
-- Registry of multiple bridge adapters with hot-swap capability
-- Default LayerZero with per-chain override options
-- Emergency pause and rate limiting
+- Immutable default LayerZero adapter with per-chain override options
+- Minimal governance - only chain support and preferred adapters can be updated
 
 ## 2. Core Components
 
@@ -67,7 +66,7 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 
 - `supportedChains[chainId]` - Whitelist of chains allowed for bridging
 - `preferredAdapter[chainId]` - Optional adapter override for specific chains
-- `defaultAdapter` - LayerZero adapter used when no preferred adapter set
+- `defaultAdapter` - Immutable LayerZero adapter used when no preferred adapter set (set at deployment)
 
 ### Route Selection
 
@@ -82,7 +81,7 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 - All adapters implement `IBridgeAdapter` interface
 - Adapters are stateless - they only handle message passing
 - Hub maintains all chain support and routing logic
-- Controller can register/unregister adapters
+- Preferred adapters can be set per chain (default adapter is immutable)
 
 ## 3. Main Functions
 
@@ -94,30 +93,23 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 
 ### Receiver Functions (Called by Adapters)
 
-- `receiveMessage(srcChainId, sender, recipient, amount, nonce)` - Process incoming bridge message from L2
-- `processUnlock(recipient, amount, messageId)` - Internal function to unlock USDM after validation
+- `receiveMessage(srcChainId, sender, recipient, amount, nonce)` - Process incoming bridge message from L2 and unlock USDM
 
 ### Admin Functions
 
 - `setSupportedChain(chainId, supported)` - Add/remove chain from whitelist
-- `registerAdapter(adapter)` - Add new bridge adapter
 - `setPreferredAdapter(chainId, adapter)` - Set adapter for specific chain
-- `setPaused(paused)` - Emergency pause mechanism
-- `setRateLimit(limit, window)` - Configure rate limiting
 
 ## 4. Security Features
 
-- **Rate Limiting**: Per-user and global limits to prevent excessive bridging
-- **Emergency Pause**: Can halt all bridging operations
 - **Adapter Isolation**: Compromised adapter cannot affect others
-- **Access Control**: Only controller can modify adapter registry
-- **Message Validation**: Only registered adapters can call receiveMessage()
-- **Replay Protection**: Nonce tracking prevents processing same message twice
+- **Message Validation**: Only authorized adapters can call receiveMessage()
+- **Replay Protection**: Handled at the bridge protocol level (LayerZero, CCTP, etc.)
 - **Amount Verification**: Validates unlock amounts match original bridge amounts
+- **Minimal Attack Surface**: No pausable functionality, minimal governance
 
 ## 5. Integration Points
 
 - **USDM Token**: Transfers tokens to/from hub for locking/unlocking (no burn on L1)
-- **Controller**: Uses protocol controller for access control
 - **Bridge Adapters**: Each adapter handles specific bridge protocol
 - **L2 Contracts**: Separate contracts on L2 handle minting/burning USDM
