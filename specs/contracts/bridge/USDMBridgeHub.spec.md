@@ -6,28 +6,21 @@
 graph TB
     subgraph "Ethereum Mainnet"
         USDM[USDM Token Contract]
-        
+
         BridgeHub["USDMBridgeHub
-        • Locks/Unlocks USDM
-        • Bridge Registry
-        • Route Selection
-        • Emergency Pause"]
-        
+
         Interface["IBridgeAdapter Interface
-        • bridge()
-        • estimateFees()
-        • adapterType()"]
-        
+
         LayerZero["LayerZero Adapter
         (Default)"]
         Native[Native Bridge Adapter]
-        
+
         USDM -.->|Lock USDM| BridgeHub
         BridgeHub --> Interface
         Interface --> LayerZero
         Interface --> Native
     end
-    
+
     BridgeHub -->|Message to Mint| L2["L2 Chains
     Mint USDM"]
     L2 -->|Message to Unlock| BridgeHub
@@ -72,6 +65,7 @@ The USDMBridgeHub is the central vault and routing layer for all USDM cross-chai
 ### Chain Support & Routing
 
 **Key Mappings:**
+
 - `supportedChains[chainId]` - Whitelist of chains allowed for bridging
 - `preferredAdapter[chainId]` - Optional adapter override for specific chains
 - `defaultAdapter` - LayerZero adapter used when no preferred adapter set
