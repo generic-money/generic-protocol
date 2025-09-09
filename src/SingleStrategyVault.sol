@@ -13,6 +13,7 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     event Allocate(address strategy, uint256 assets);
     event Deallocate(address strategy, uint256 assets);
 
+    error ZeroStrategy();
     error CallerNotManager();
 
     constructor(
@@ -23,6 +24,8 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     )
         ControlledERC7575Vault(asset_, controller_)
     {
+        require(address(strategy_) != address(0), ZeroStrategy());
+
         _strategy = strategy_;
         _manager = manager_;
 

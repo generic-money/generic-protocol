@@ -39,6 +39,11 @@ contract SingleStrategyVault_Constructor_Test is SingleStrategyVaultTest {
         assertEq(vault.autoAllocationThreshold(), 0);
     }
 
+    function test_shouldRevert_whenZeroStrategy() public {
+        vm.expectRevert(Vault.ZeroStrategy.selector);
+        new VaultHarness(IERC20(asset), IController(controller), IYearnTokenizedStrategy(address(0)), manager);
+    }
+
     function test_shouldApproveStrategy() public {
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, strategy, type(uint256).max));
 
