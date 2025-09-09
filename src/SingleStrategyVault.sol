@@ -8,6 +8,8 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     IYearnTokenizedStrategy private immutable _strategy;
     address private immutable _manager;
 
+    uint256 public autoAllocationThreshold;
+
     event Allocate(address strategy, uint256 assets);
     event Deallocate(address strategy, uint256 assets);
 
@@ -47,6 +49,11 @@ contract SingleStrategyVault is ControlledERC7575Vault {
         return _deallocate(assets);
     }
 
+    function setAutoAllocationThreshold(uint256 threshold) external {
+        require(msg.sender == _manager, CallerNotManager());
+        autoAllocationThreshold = threshold;
+    }
+
     // Private Functions
     function _allocate(uint256 assets) private returns (uint256 shares) {
         shares = _strategy.deposit(assets, address(this));
@@ -75,7 +82,8 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     }
 
     function _afterDeposit(uint256 assets) internal override {
-        // todo: allocated only if above threshold
-        _allocate(assets);
+        if (assets >= autoAllocationThreshold) {
+            _allocate(assets);
+        }
     }
 }

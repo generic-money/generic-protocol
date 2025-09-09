@@ -36,6 +36,7 @@ contract SingleStrategyVault_Constructor_Test is SingleStrategyVaultTest {
         assertEq(address(vault.controller()), controller);
         assertEq(address(vault.strategy()), strategy);
         assertEq(address(vault.manager()), manager);
+        assertEq(vault.autoAllocationThreshold(), 0);
     }
 
     function test_shouldApproveStrategy() public {
@@ -113,6 +114,21 @@ contract SingleStrategyVault_Deallocate_Test is SingleStrategyVaultTest {
     }
 }
 
+contract SingleStrategyVault_SetAutoAllocationThreshold_Test is SingleStrategyVaultTest {
+    function test_shouldRevert_whenCallerNotManager() public {
+        vm.prank(makeAddr("notManager"));
+        vm.expectRevert(Vault.CallerNotManager.selector);
+        vault.setAutoAllocationThreshold(1);
+    }
+
+    function test_shouldSetThreshold(uint256 threshold) public {
+        vm.prank(manager);
+        vault.setAutoAllocationThreshold(threshold);
+
+        assertEq(vault.autoAllocationThreshold(), threshold);
+    }
+}
+
 contract SingleStrategyVault_AdditionalOwnedAssets_Test is SingleStrategyVaultTest {
     function testFuzz_shouldReturnAllocatedAssets(uint256 allocatedAssets) public {
         vm.mockCall(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(shares));
@@ -135,7 +151,7 @@ contract SingleStrategyVault_AdditionalAvailableAssets_Test is SingleStrategyVau
 }
 
 contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
-    function testFuzz_shouldCallDeallocate_whenInsufficientUnallocated(
+    function testFuzz_shouldDeallocateFromStrategy_whenInsufficientUnallocated(
         uint256 withdrawAssets,
         uint256 unallocatedAssets
     )
@@ -157,7 +173,7 @@ contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
         vault.exposed_beforeWithdraw(withdrawAssets);
     }
 
-    function testFuzz_shouldNotCallDeallocate_whenSufficientUnallocated(
+    function testFuzz_shouldNotDeallocateFromStrategy_whenSufficientUnallocated(
         uint256 withdrawAssets,
         uint256 unallocatedAssets
     )
@@ -177,10 +193,30 @@ contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
 }
 
 contract SingleStrategyVault_AfterDeposit_Test is SingleStrategyVaultTest {
-    function testFuzz_shouldCallAllocate(uint256 depositAssets) public {
+    uint256 threshold = 10e18;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.prank(manager);
+        vault.setAutoAllocationThreshold(threshold);
+    }
+
+    function testFuzz_shouldAllocateToStrategy_whenAboveThreshold(uint256 depositAssets) public {
+        vm.assume(depositAssets >= threshold);
+
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector), abi.encode(shares));
 
         vm.expectCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector, depositAssets, address(vault)));
+
+        vault.exposed_afterDeposit(depositAssets);
+    }
+
+    function testFuzz_shouldNotAllocateToStrategy_whenBelowThreshold(uint256 depositAssets) public {
+        vm.assume(depositAssets < threshold);
+
+        // expect no call
+        vm.expectCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector), 0);
 
         vault.exposed_afterDeposit(depositAssets);
     }
