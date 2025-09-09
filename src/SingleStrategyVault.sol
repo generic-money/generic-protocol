@@ -25,6 +25,15 @@ contract SingleStrategyVault is ControlledERC7575Vault {
         SafeERC20.forceApprove(_asset, address(_strategy), type(uint256).max);
     }
 
+    // View Functions
+    function strategy() external view returns (address) {
+        return address(_strategy);
+    }
+
+    function manager() external view returns (address) {
+        return _manager;
+    }
+
     // Asset Management
     function allocate(uint256 assets) external returns (uint256 shares) {
         require(msg.sender == _manager, CallerNotManager());
