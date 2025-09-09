@@ -55,6 +55,14 @@ contract ControlledERC7575Vault_Constructor_Test is ControlledERC7575VaultTest {
         new Vault(IERC20(asset), IController(address(0)));
     }
 
+    function testFuzz_shouldRevert_whenAssetDecimalsTooHigh(uint256 decimals) public {
+        decimals = bound(decimals, vault.NORMALIZED_ASSET_DECIMALS() + 1, type(uint8).max);
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(decimals));
+
+        vm.expectRevert(Vault.AssetDecimalsTooHigh.selector);
+        new Vault(IERC20(asset), IController(controller));
+    }
+
     function testFuzz_shouldSetDecimalsOffset(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
 

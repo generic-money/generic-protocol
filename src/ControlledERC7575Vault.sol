@@ -12,12 +12,15 @@ import { tryGetAssetDecimals } from "./utils/tryGetAssetDecimals.sol";
 contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     using SafeERC20 for IERC20;
 
+    uint8 public constant NORMALIZED_ASSET_DECIMALS = 18;
+
     IERC20 internal immutable _asset;
     IController internal immutable _controller;
     uint8 internal immutable _decimalsOffset;
 
     error ZeroAsset();
     error ZeroController();
+    error AssetDecimalsTooHigh();
 
     constructor(IERC20 asset_, IController controller_) {
         require(address(asset_) != address(0), ZeroAsset());
@@ -27,7 +30,10 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
         _controller = controller_;
 
         (bool success, uint8 assetDecimals) = tryGetAssetDecimals(asset_);
-        _decimalsOffset = success ? 18 - assetDecimals : 0;
+        if (success) {
+            require(assetDecimals <= NORMALIZED_ASSET_DECIMALS, AssetDecimalsTooHigh());
+            _decimalsOffset = NORMALIZED_ASSET_DECIMALS - assetDecimals;
+        }
     }
 
     // View Functions
