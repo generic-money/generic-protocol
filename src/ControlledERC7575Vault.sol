@@ -27,21 +27,35 @@ import { tryGetAssetDecimals } from "./utils/tryGetAssetDecimals.sol";
 contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     using SafeERC20 for IERC20;
 
-    /** @notice The standardized decimal precision used for all normalized asset calculations */
+    /**
+     * @notice The standardized decimal precision used for all normalized asset calculations
+     */
     uint8 public constant NORMALIZED_ASSET_DECIMALS = 18;
 
-    /** @notice The underlying ERC20 asset managed by this vault */
+    /**
+     * @notice The underlying ERC20 asset managed by this vault
+     */
     IERC20 internal immutable _asset;
-    /** @notice The controller contract that manages this vault */
+    /**
+     * @notice The controller contract that manages this vault
+     */
     IController internal immutable _controller;
-    /** @notice The decimal offset used to normalize asset amounts to 18 decimals */
+    /**
+     * @notice The decimal offset used to normalize asset amounts to 18 decimals
+     */
     uint8 internal immutable _decimalsOffset;
 
-    /** @notice Thrown when attempting to create a vault with a zero address asset */
+    /**
+     * @notice Thrown when attempting to create a vault with a zero address asset
+     */
     error ZeroAsset();
-    /** @notice Thrown when attempting to create a vault with a zero address controller */
+    /**
+     * @notice Thrown when attempting to create a vault with a zero address controller
+     */
     error ZeroController();
-    /** @notice Thrown when the underlying asset has more decimals than the normalized standard */
+    /**
+     * @notice Thrown when the underlying asset has more decimals than the normalized standard
+     */
     error AssetDecimalsTooHigh();
 
     /**

@@ -12,22 +12,36 @@ import { IYearnTokenizedStrategy } from "./interfaces/IYearnTokenizedStrategy.so
  * and deallocates assets when withdrawals require more than the available unallocated balance
  */
 contract SingleStrategyVault is ControlledERC7575Vault {
-    /** @notice The Yearn V3 tokenized strategy used for yield generation */
+    /**
+     * @notice The Yearn V3 tokenized strategy used for yield generation
+     */
     IYearnTokenizedStrategy private immutable _strategy;
-    /** @notice The address authorized to manage allocations and vault parameters */
+    /**
+     * @notice The address authorized to manage allocations and vault parameters
+     */
     address private immutable _manager;
 
-    /** @notice The minimum amount of assets that triggers automatic allocation to the strategy */
+    /**
+     * @notice The minimum amount of assets that triggers automatic allocation to the strategy
+     */
     uint256 public autoAllocationThreshold;
 
-    /** @notice Emitted when assets are allocated to the strategy */
+    /**
+     * @notice Emitted when assets are allocated to the strategy
+     */
     event Allocate(address strategy, uint256 assets);
-    /** @notice Emitted when assets are deallocated from the strategy */
+    /**
+     * @notice Emitted when assets are deallocated from the strategy
+     */
     event Deallocate(address strategy, uint256 assets);
 
-    /** @notice Thrown when the strategy address is zero */
+    /**
+     * @notice Thrown when the strategy address is zero
+     */
     error ZeroStrategy();
-    /** @notice Thrown when caller is not the authorized manager */
+    /**
+     * @notice Thrown when caller is not the authorized manager
+     */
     error CallerNotManager();
 
     /**
