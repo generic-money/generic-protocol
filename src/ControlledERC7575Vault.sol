@@ -14,9 +14,15 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
 
     IERC20 internal immutable _asset;
     IController internal immutable _controller;
-    uint8 private immutable _decimalsOffset;
+    uint8 internal immutable _decimalsOffset;
+
+    error ZeroAsset();
+    error ZeroController();
 
     constructor(IERC20 asset_, IController controller_) {
+        require(address(asset_) != address(0), ZeroAsset());
+        require(address(controller_) != address(0), ZeroController());
+
         _asset = asset_;
         _controller = controller_;
 
