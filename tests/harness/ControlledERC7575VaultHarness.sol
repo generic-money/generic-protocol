@@ -4,7 +4,6 @@ pragma solidity 0.8.29;
 import { ControlledERC7575Vault, IController, IERC20 } from "../../src/ControlledERC7575Vault.sol";
 
 contract ControlledERC7575VaultHarness is ControlledERC7575Vault {
-
     uint256 private __additionalOwnedAssets;
     uint256 private __additionalAvailableAssets;
 
@@ -32,20 +31,20 @@ contract ControlledERC7575VaultHarness is ControlledERC7575Vault {
 
     // Override internal functions to make them accessible for testing
 
-    function _additionalOwnedAssets() override internal view returns (uint256) {
+    function _additionalOwnedAssets() internal view override returns (uint256) {
         return __additionalOwnedAssets;
     }
 
-    function _additionalAvailableAssets() override internal view returns (uint256) {
+    function _additionalAvailableAssets() internal view override returns (uint256) {
         return __additionalAvailableAssets;
     }
 
-    function _afterDeposit(uint256 assets) override internal {
+    function _afterDeposit(uint256 assets) internal override {
         afterDepositCallback.called = true;
         afterDepositCallback.assets = assets;
     }
 
-    function _beforeWithdraw(uint256 assets) override internal {
+    function _beforeWithdraw(uint256 assets) internal override {
         beforeWithdrawCallback.called = true;
         beforeWithdrawCallback.assets = assets;
     }

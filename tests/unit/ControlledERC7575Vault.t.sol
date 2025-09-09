@@ -69,7 +69,12 @@ contract ControlledERC7575Vault_TotalAssets_Test is ControlledERC7575VaultTest {
         assertEq(vault.totalAssets(), balance);
     }
 
-    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(uint256 balance, uint256 additional) public {
+    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(
+        uint256 balance,
+        uint256 additional
+    )
+        public
+    {
         vm.assume(type(uint256).max - balance >= additional); // prevent overflow
 
         vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(balance));
@@ -194,9 +199,7 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerMint() public {
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.mint.selector, address(vault), shares, receiver)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.mint.selector, address(vault), shares, receiver));
 
         vm.prank(caller);
         vault.mint(shares, receiver);
@@ -206,7 +209,9 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
         decimals = _mockDecimals(decimals);
         uint256 originalAssets = assets / 10 ** (18 - decimals);
 
-        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, caller, address(vault), originalAssets));
+        vm.expectCall(
+            asset, abi.encodeWithSelector(IERC20.transferFrom.selector, caller, address(vault), originalAssets)
+        );
 
         vm.prank(caller);
         vault.mint(shares, receiver);
@@ -383,9 +388,7 @@ contract ControlledERC7575Vault_PreviewMint_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerPreviewMint_withShares() public {
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.previewMint.selector, address(vault), shares)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewMint.selector, address(vault), shares));
 
         vault.previewMint(shares);
     }
@@ -435,9 +438,7 @@ contract ControlledERC7575Vault_PreviewRedeem_Test is ControlledERC7575VaultTest
     }
 
     function test_shouldCallControllerPreviewRedeem_withShares() public {
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.previewRedeem.selector, address(vault), shares)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewRedeem.selector, address(vault), shares));
 
         vault.previewRedeem(shares);
     }
@@ -483,7 +484,7 @@ contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
     function testFuzz_shouldReturnControllerMaxWithdraw_withAvailableBalance(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
 
-        uint256 availableAssets = 1_000e18;
+        uint256 availableAssets = 1000e18;
         vm.mockCall(
             asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(availableAssets)
         );
@@ -498,9 +499,7 @@ contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
         );
 
         uint256 normalizedAssets = 420e18;
-        vm.mockCall(
-            controller, abi.encodeWithSelector(IController.maxWithdraw.selector), abi.encode(normalizedAssets)
-        );
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxWithdraw.selector), abi.encode(normalizedAssets));
 
         uint256 assets = normalizedAssets / 10 ** (18 - decimals);
         assertEq(vault.maxWithdraw(owner), assets);
@@ -511,7 +510,7 @@ contract ControlledERC7575Vault_MaxRedeem_Test is ControlledERC7575VaultTest {
     function testFuzz_shouldReturnControllerMaxRedeem_withAvailableBalance(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
 
-        uint256 availableAssets = 1_000e18;
+        uint256 availableAssets = 1000e18;
         vm.mockCall(
             asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(availableAssets)
         );

@@ -18,7 +18,9 @@ contract SingleStrategyVault is ControlledERC7575Vault {
         IController controller_,
         IYearnTokenizedStrategy strategy_,
         address manager_
-    ) ControlledERC7575Vault(asset_, controller_) {
+    )
+        ControlledERC7575Vault(asset_, controller_)
+    {
         _strategy = strategy_;
         _manager = manager_;
 
@@ -57,22 +59,22 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     }
 
     // Virtual Functions
-    function _additionalOwnedAssets() override internal view returns (uint256) {
+    function _additionalOwnedAssets() internal view override returns (uint256) {
         return _strategy.convertToAssets(_strategy.balanceOf(address(this)));
     }
 
-    function _additionalAvailableAssets() override internal view returns (uint256) {
+    function _additionalAvailableAssets() internal view override returns (uint256) {
         return _strategy.maxWithdraw(address(this));
     }
 
-    function _beforeWithdraw(uint256 assets) override internal {
+    function _beforeWithdraw(uint256 assets) internal override {
         uint256 unallocated = _asset.balanceOf(address(this));
         if (assets > unallocated) {
             _deallocate(assets - unallocated);
         }
     }
 
-    function _afterDeposit(uint256 assets) override internal {
+    function _afterDeposit(uint256 assets) internal override {
         // todo: allocated only if above threshold
         _allocate(assets);
     }

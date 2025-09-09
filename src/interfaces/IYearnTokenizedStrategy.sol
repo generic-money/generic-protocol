@@ -28,7 +28,9 @@ interface IYearnTokenizedStrategy is IERC4626 {
         address receiver,
         address owner,
         uint256 maxLoss
-    ) external returns (uint256 shares);
+    )
+        external
+        returns (uint256 shares);
 
     /**
      * @notice Redeems a specific amount of shares for underlying assets

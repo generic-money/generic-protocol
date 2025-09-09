@@ -150,11 +150,11 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     }
 
     // Virtual Functions (to be overridden by child contracts)
-    function _additionalOwnedAssets() internal virtual view returns (uint256) {
+    function _additionalOwnedAssets() internal view virtual returns (uint256) {
         return 0;
     }
 
-    function _additionalAvailableAssets() internal virtual view returns (uint256) {
+    function _additionalAvailableAssets() internal view virtual returns (uint256) {
         return 0;
     }
 
