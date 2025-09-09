@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.29;
+
+import { Test } from "forge-std/Test.sol";
+
+import { IERC20Metadata } from "@openzeppelin/contracts/interfaces/IERC20Metadata.sol";
+
+import {
+    ControlledERC7575Vault as Vault,
+    IController,
+    IERC20,
+    IERC7575Vault,
+    IControlledVault
+} from "../../src/ControlledERC7575Vault.sol";
+
+import { ControlledERC7575VaultHarness as VaultHarness } from "../harness/ControlledERC7575VaultHarness.sol";
+
+abstract contract ControlledERC7575VaultTest is Test {
+    VaultHarness vault;
+
+    address asset = makeAddr("asset");
+    address controller = makeAddr("controller");
+
+    function _mockDecimals(uint256 decimals) internal returns (uint256) {
+        decimals = bound(decimals, 0, 18);
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(decimals));
+        vault = new VaultHarness(IERC20(asset), IController(controller));
+        return decimals;
+    }
+
+    function setUp() public virtual {
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(18));
+
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector), abi.encode(0));
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector), abi.encode(true));
+
+        vault = new VaultHarness(IERC20(asset), IController(controller));
+    }
+}
+
+contract ControlledERC7575Vault_Constructor_Test is ControlledERC7575VaultTest {
+    function test_shouldSetInitialValues() public view {
+        assertEq(vault.asset(), asset);
+        assertEq(vault.controller(), controller);
+    }
+
+    function test_shouldRevert_whenZeroAsset() public {
+        vm.expectRevert(Vault.ZeroAsset.selector);
+        new Vault(IERC20(address(0)), IController(controller));
+    }
+
+    function test_shouldRevert_whenZeroController() public {
+        vm.expectRevert(Vault.ZeroController.selector);
+        new Vault(IERC20(asset), IController(address(0)));
+    }
+
+    function testFuzz_shouldSetDecimalsOffset(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        assertEq(vault.exposed_decimalsOffset(), 18 - decimals);
+    }
+}
+
+contract ControlledERC7575Vault_TotalAssets_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnTotalAssets_whenNoAdditionalOwnedAssets(uint256 balance) public {
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(balance));
+
+        assertEq(vault.totalAssets(), balance);
+    }
+
+    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(uint256 balance, uint256 additional) public {
+        vm.assume(type(uint256).max - balance >= additional); // prevent overflow
+
+        vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(balance));
+        vault.workaround_setAdditionalOwnedAssets(additional);
+
+        assertEq(vault.totalAssets(), balance + additional);
+    }
+}
+
+contract ControlledERC7575Vault_TotalNormalizedAssets_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnTotalNormalizedAssets_whenNoAdditionalOwnedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        uint256 balance = 420;
+        vm.mockCall(
+            asset,
+            abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)),
+            abi.encode(balance * 10 ** decimals)
+        );
+
+        assertEq(vault.totalNormalizedAssets(), balance * 10 ** 18);
+    }
+
+    function testFuzz_shouldReturnTotalNormalizedAssets_whenWithAdditionalOwnedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        uint256 balance = 420;
+        vm.mockCall(
+            asset,
+            abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)),
+            abi.encode(balance * 10 ** decimals)
+        );
+        uint256 additional = 180;
+        vault.workaround_setAdditionalOwnedAssets(additional * 10 ** decimals);
+
+        assertEq(vault.totalNormalizedAssets(), uint256(balance + additional) * 10 ** 18);
+    }
+}
+
+contract ControlledERC7575Vault_ConvertToShares_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnShares(uint256 assets, uint256 decimals) public {
+        assets = bound(assets, 1, type(uint256).max / 10 ** 18);
+        decimals = _mockDecimals(decimals);
+
+        assertEq(vault.convertToShares(assets), assets * 10 ** (18 - decimals));
+    }
+}
+
+contract ControlledERC7575Vault_ConvertToAssets_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnAssets(uint256 shares, uint256 decimals) public {
+        shares = bound(shares, 1, type(uint256).max / 10 ** 18);
+        decimals = _mockDecimals(decimals);
+
+        assertEq(vault.convertToAssets(shares), shares / 10 ** (18 - decimals));
+    }
+}
+
+contract ControlledERC7575Vault_Deposit_Test is ControlledERC7575VaultTest {
+    address caller = makeAddr("caller");
+    address receiver = makeAddr("receiver");
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.deposit.selector), abi.encode(shares));
+    }
+
+    function testFuzz_shouldCallControllerDeposit_withNormalizedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 normalizedAssets = assets * 10 ** (18 - decimals);
+
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.deposit.selector, address(vault), normalizedAssets, receiver)
+        );
+
+        vm.prank(caller);
+        vault.deposit(assets, receiver);
+    }
+
+    function test_shouldTransferAssetsToVault() public {
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, caller, address(vault), assets));
+
+        vm.prank(caller);
+        vault.deposit(assets, receiver);
+    }
+
+    function test_shouldCallDepositCallback() public {
+        vm.prank(caller);
+        vault.deposit(assets, receiver);
+
+        (bool called, uint256 callbackAssets) = vault.afterDepositCallback();
+        assertTrue(called);
+        assertEq(callbackAssets, assets);
+    }
+
+    function test_shouldEmit_Deposit() public {
+        vm.expectEmit();
+        emit IERC7575Vault.Deposit(caller, receiver, assets, shares);
+
+        vm.prank(caller);
+        vault.deposit(assets, receiver);
+    }
+
+    function test_shouldReturnShares() public {
+        vm.prank(caller);
+        assertEq(vault.deposit(assets, receiver), shares);
+    }
+}
+
+contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
+    address caller = makeAddr("caller");
+    address receiver = makeAddr("receiver");
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.mint.selector), abi.encode(assets));
+    }
+
+    function test_shouldCallControllerMint() public {
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.mint.selector, address(vault), shares, receiver)
+        );
+
+        vm.prank(caller);
+        vault.mint(shares, receiver);
+    }
+
+    function testFuzz_shouldTransferOriginalAssetsToVault(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 originalAssets = assets / 10 ** (18 - decimals);
+
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, caller, address(vault), originalAssets));
+
+        vm.prank(caller);
+        vault.mint(shares, receiver);
+    }
+
+    function test_shouldCallDepositCallback() public {
+        vm.prank(caller);
+        vault.mint(shares, receiver);
+
+        (bool called, uint256 callbackAssets) = vault.afterDepositCallback();
+        assertTrue(called);
+        assertEq(callbackAssets, assets);
+    }
+
+    function test_shouldEmit_Deposit() public {
+        vm.expectEmit();
+        emit IERC7575Vault.Deposit(caller, receiver, assets, shares);
+
+        vm.prank(caller);
+        vault.mint(shares, receiver);
+    }
+
+    function test_shouldReturnAssets() public {
+        vm.prank(caller);
+        assertEq(vault.mint(shares, receiver), assets);
+    }
+}
+
+contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
+    address caller = makeAddr("caller");
+    address receiver = makeAddr("receiver");
+    address owner = makeAddr("owner");
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.withdraw.selector), abi.encode(shares));
+    }
+
+    function testFuzz_shouldCallControllerWithdraw_withNormalizedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 normalizedAssets = assets * 10 ** (18 - decimals);
+
+        vm.expectCall(
+            controller,
+            abi.encodeWithSelector(IController.withdraw.selector, address(vault), normalizedAssets, receiver, owner)
+        );
+
+        vm.prank(caller);
+        vault.withdraw(assets, receiver, owner);
+    }
+
+    function test_shouldTransferAssetsToReceiver() public {
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, receiver, assets));
+
+        vm.prank(caller);
+        vault.withdraw(assets, receiver, owner);
+    }
+
+    function test_shouldCallWithdrawCallback() public {
+        vm.prank(caller);
+        vault.withdraw(assets, receiver, owner);
+
+        (bool called, uint256 callbackAssets) = vault.beforeWithdrawCallback();
+        assertTrue(called);
+        assertEq(callbackAssets, assets);
+    }
+
+    function test_shouldEmit_Withdraw() public {
+        vm.expectEmit();
+        emit IERC7575Vault.Withdraw(caller, receiver, owner, assets, shares);
+
+        vm.prank(caller);
+        vault.withdraw(assets, receiver, owner);
+    }
+
+    function test_shouldReturnShares() public {
+        vm.prank(caller);
+        assertEq(vault.withdraw(assets, receiver, owner), shares);
+    }
+}
+
+contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
+    address caller = makeAddr("caller");
+    address receiver = makeAddr("receiver");
+    address owner = makeAddr("owner");
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.redeem.selector), abi.encode(assets));
+    }
+
+    function test_shouldCallControllerRedeem() public {
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.redeem.selector, address(vault), shares, receiver, owner)
+        );
+
+        vm.prank(caller);
+        vault.redeem(shares, receiver, owner);
+    }
+
+    function testFuzz_shouldTransferOriginalAssetsToReceiver(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 originalAssets = assets / 10 ** (18 - decimals);
+
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, receiver, originalAssets));
+
+        vm.prank(caller);
+        vault.redeem(shares, receiver, owner);
+    }
+
+    function test_shouldCallWithdrawCallback() public {
+        vm.prank(caller);
+        vault.redeem(shares, receiver, owner);
+
+        (bool called, uint256 callbackAssets) = vault.beforeWithdrawCallback();
+        assertTrue(called);
+        assertEq(callbackAssets, assets);
+    }
+
+    function test_shouldEmit_Withdraw() public {
+        vm.expectEmit();
+        emit IERC7575Vault.Withdraw(caller, receiver, owner, assets, shares);
+
+        vm.prank(caller);
+        vault.redeem(shares, receiver, owner);
+    }
+
+    function test_shouldReturnAssets() public {
+        vm.prank(caller);
+        assertEq(vault.redeem(shares, receiver, owner), assets);
+    }
+}
+
+contract ControlledERC7575Vault_PreviewDeposit_Test is ControlledERC7575VaultTest {
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewDeposit.selector), abi.encode(shares));
+    }
+
+    function testFuzz_shouldCallControllerPreviewDeposit_withNormalizedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 normalizedAssets = assets * 10 ** (18 - decimals);
+
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.previewDeposit.selector, address(vault), normalizedAssets)
+        );
+
+        vault.previewDeposit(assets);
+    }
+
+    function test_shouldReturnShares() public view {
+        assertEq(vault.previewDeposit(assets), shares);
+    }
+}
+
+contract ControlledERC7575Vault_PreviewMint_Test is ControlledERC7575VaultTest {
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewMint.selector), abi.encode(assets));
+    }
+
+    function test_shouldCallControllerPreviewMint_withShares() public {
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.previewMint.selector, address(vault), shares)
+        );
+
+        vault.previewMint(shares);
+    }
+
+    function testFuzz_shouldReturnOriginalAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 originalAssets = assets / 10 ** (18 - decimals);
+
+        assertEq(vault.previewMint(shares), originalAssets);
+    }
+}
+
+contract ControlledERC7575Vault_PreviewWithdraw_Test is ControlledERC7575VaultTest {
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewWithdraw.selector), abi.encode(shares));
+    }
+
+    function testFuzz_shouldCallControllerPreviewWithdraw_withNormalizedAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 normalizedAssets = assets * 10 ** (18 - decimals);
+
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.previewWithdraw.selector, address(vault), normalizedAssets)
+        );
+
+        vault.previewWithdraw(assets);
+    }
+
+    function test_shouldReturnShares() public view {
+        assertEq(vault.previewWithdraw(assets), shares);
+    }
+}
+
+contract ControlledERC7575Vault_PreviewRedeem_Test is ControlledERC7575VaultTest {
+    uint256 assets = 420e18;
+    uint256 shares = 2 * assets;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewRedeem.selector), abi.encode(assets));
+    }
+
+    function test_shouldCallControllerPreviewRedeem_withShares() public {
+        vm.expectCall(
+            controller, abi.encodeWithSelector(IController.previewRedeem.selector, address(vault), shares)
+        );
+
+        vault.previewRedeem(shares);
+    }
+
+    function testFuzz_shouldReturnOriginalAssets(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 originalAssets = assets / 10 ** (18 - decimals);
+
+        assertEq(vault.previewRedeem(shares), originalAssets);
+    }
+}
+
+contract ControlledERC7575Vault_MaxDeposit_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnControllerMaxDeposit(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        address receiver = makeAddr("receiver");
+        uint256 normalizedAssets = 420e18;
+        uint256 originalAssets = normalizedAssets / 10 ** (18 - decimals);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector), abi.encode(normalizedAssets));
+
+        vm.expectCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector, address(vault), receiver));
+
+        assertEq(vault.maxDeposit(receiver), originalAssets);
+    }
+}
+
+contract ControlledERC7575Vault_MaxMint_Test is ControlledERC7575VaultTest {
+    function test_shouldReturnControllerMaxMint() public {
+        address receiver = makeAddr("receiver");
+        uint256 shares = 420e18;
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxMint.selector), abi.encode(shares));
+
+        vm.expectCall(controller, abi.encodeWithSelector(IController.maxMint.selector, address(vault), receiver));
+
+        assertEq(vault.maxMint(receiver), shares);
+    }
+}
+
+contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnControllerMaxWithdraw_withAvailableBalance(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        uint256 availableAssets = 1_000e18;
+        vm.mockCall(
+            asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(availableAssets)
+        );
+        uint256 additionalBalance = 500e18;
+        vault.workaround_setAdditionalAvailableAssets(additionalBalance);
+
+        address owner = makeAddr("owner");
+        uint256 normalizedAvailableAssets = (availableAssets + additionalBalance) * 10 ** (18 - decimals);
+        vm.expectCall(
+            controller,
+            abi.encodeWithSelector(IController.maxWithdraw.selector, address(vault), owner, normalizedAvailableAssets)
+        );
+
+        uint256 normalizedAssets = 420e18;
+        vm.mockCall(
+            controller, abi.encodeWithSelector(IController.maxWithdraw.selector), abi.encode(normalizedAssets)
+        );
+
+        uint256 assets = normalizedAssets / 10 ** (18 - decimals);
+        assertEq(vault.maxWithdraw(owner), assets);
+    }
+}
+
+contract ControlledERC7575Vault_MaxRedeem_Test is ControlledERC7575VaultTest {
+    function testFuzz_shouldReturnControllerMaxRedeem_withAvailableBalance(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+
+        uint256 availableAssets = 1_000e18;
+        vm.mockCall(
+            asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(availableAssets)
+        );
+        uint256 additionalBalance = 500e18;
+        vault.workaround_setAdditionalAvailableAssets(additionalBalance);
+
+        uint256 shares = 420e18;
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxRedeem.selector), abi.encode(shares));
+
+        address owner = makeAddr("owner");
+        uint256 normalizedAvailableAssets = (availableAssets + additionalBalance) * 10 ** (18 - decimals);
+        vm.expectCall(
+            controller,
+            abi.encodeWithSelector(IController.maxRedeem.selector, address(vault), owner, normalizedAvailableAssets)
+        );
+
+        assertEq(vault.maxRedeem(owner), shares);
+    }
+}
+
+contract ControlledERC7575Vault_RebalanceWithdraw_Test is ControlledERC7575VaultTest {
+    uint256 normalizedAssets = 420e18;
+
+    function test_shouldRevert_whenCallerNotController() public {
+        vm.prank(makeAddr("notController"));
+        vm.expectRevert(IControlledVault.CallerNotController.selector);
+        vault.rebalanceWithdraw(normalizedAssets);
+    }
+
+    function testFuzz_shouldCallBeforeWithdrawCallback(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        uint256 assets = normalizedAssets / 10 ** (18 - decimals);
+
+        vm.prank(controller);
+        vault.rebalanceWithdraw(normalizedAssets);
+
+        (bool called, uint256 callbackAssets) = vault.beforeWithdrawCallback();
+        assertTrue(called);
+        assertEq(callbackAssets, assets);
+    }
+
+    function test_shouldTransferAssetsToController() public {
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, controller, normalizedAssets));
+
+        vm.prank(controller);
+        vault.rebalanceWithdraw(normalizedAssets);
+    }
+
+    function test_shouldEmit_RebalanceWithdraw() public {
+        vm.expectEmit();
+        emit IControlledVault.RebalanceWithdraw(normalizedAssets);
+
+        vm.prank(controller);
+        vault.rebalanceWithdraw(normalizedAssets);
+    }
+}
