@@ -57,30 +57,22 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     // ERC7575Vault Operations
     function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
         shares = _controller.deposit(address(this), _upscaleDecimals(assets), receiver);
-        _asset.safeTransferFrom(msg.sender, address(this), assets);
-        _afterDeposit(assets);
-        emit Deposit(msg.sender, receiver, assets, shares);
+        _deposit(receiver, assets, shares);
     }
 
     function mint(uint256 shares, address receiver) external returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.mint(address(this), shares, receiver));
-        _asset.safeTransferFrom(msg.sender, address(this), assets);
-        _afterDeposit(assets);
-        emit Deposit(msg.sender, receiver, assets, shares);
+        _deposit(receiver, assets, shares);
     }
 
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares) {
         shares = _controller.withdraw(address(this), _upscaleDecimals(assets), receiver, owner);
-        _beforeWithdraw(assets);
-        _asset.safeTransfer(receiver, assets);
-        emit Withdraw(msg.sender, receiver, owner, assets, shares);
+        _withdraw(receiver, owner, assets, shares);
     }
 
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.redeem(address(this), shares, receiver, owner));
-        _beforeWithdraw(assets);
-        _asset.safeTransfer(receiver, assets);
-        emit Withdraw(msg.sender, receiver, owner, assets, shares);
+        _withdraw(receiver, owner, assets, shares);
     }
 
     // Preview Functions
@@ -127,6 +119,18 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     }
 
     // Private Functions
+    function _deposit(address receiver, uint256 assets, uint256 shares) private {
+        _asset.safeTransferFrom(msg.sender, address(this), assets);
+        _afterDeposit(assets);
+        emit Deposit(msg.sender, receiver, assets, shares);
+    }
+
+    function _withdraw(address receiver, address owner, uint256 assets, uint256 shares) private {
+        _beforeWithdraw(assets);
+        _asset.safeTransfer(receiver, assets);
+        emit Withdraw(msg.sender, receiver, owner, assets, shares);
+    }
+
     function _availableAssets() private view returns (uint256) {
         return _asset.balanceOf(address(this)) + _additionalAvailableAssets();
     }
