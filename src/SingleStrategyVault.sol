@@ -26,24 +26,24 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     }
 
     // Asset Management
-    function allocate(uint256 assets) external {
+    function allocate(uint256 assets) external returns (uint256 shares) {
         require(msg.sender == _manager, CallerNotManager());
-        _allocate(assets);
+        return _allocate(assets);
     }
 
-    function deallocate(uint256 assets) external {
+    function deallocate(uint256 assets) external returns (uint256 shares) {
         require(msg.sender == _manager, CallerNotManager());
-        _deallocate(assets);
+        return _deallocate(assets);
     }
 
     // Private Functions
-    function _allocate(uint256 assets) private {
-        _strategy.deposit(assets, address(this));
+    function _allocate(uint256 assets) private returns (uint256 shares) {
+        shares = _strategy.deposit(assets, address(this));
         emit Allocate(address(_strategy), assets);
     }
 
-    function _deallocate(uint256 assets) private {
-        _strategy.withdraw(assets, address(this), address(this));
+    function _deallocate(uint256 assets) private returns (uint256 shares) {
+        shares = _strategy.withdraw(assets, address(this), address(this));
         emit Deallocate(address(_strategy), assets);
     }
 
