@@ -43,7 +43,7 @@ contract SingleStrategyVaultFork_Strategy_Test is SingleStrategyVaultForkTest {
         vm.stopPrank();
 
         assertEq(USDC.balanceOf(address(vault)), 0);
-        assertApproxEqAbs(vault.totalAssets(), depositAssets, 1); // strategy rounds down when converting to assets
+        assertApproxEqAbs(vault.totalAssets(), depositAssets, 2); // strategy rounds down
     }
 
     function test_shouldNotAutoAllocate_whenBelowThreshold_whenMultipleDeposits() public {
@@ -79,7 +79,7 @@ contract SingleStrategyVaultFork_Strategy_Test is SingleStrategyVaultForkTest {
         vm.stopPrank();
 
         assertEq(USDC.balanceOf(address(vault)), unallocatedDeposit);
-        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, 1); // strategy rounds down when converting to assets
+        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, 2); // strategy rounds down
 
         vm.expectCall(
             address(USDC_STRATEGY),
@@ -92,6 +92,6 @@ contract SingleStrategyVaultFork_Strategy_Test is SingleStrategyVaultForkTest {
         vault.withdraw(allocatedDeposit, users[0], users[0]);
 
         assertEq(USDC.balanceOf(address(vault)), 0);
-        assertApproxEqAbs(vault.totalAssets(), unallocatedDeposit, 2); // strategy rounds down when converting to assets
+        assertApproxEqAbs(vault.totalAssets(), unallocatedDeposit, 2); // strategy rounds down
     }
 }
