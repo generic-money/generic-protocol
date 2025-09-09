@@ -1,0 +1,477 @@
+# Contract Specification: ControlledERC7575Vault
+
+## 1. Overview
+
+### Purpose
+ControlledERC7575Vault is a base vault implementation that manages individual collateral assets (USDC, USDT, USDS) in the USDM protocol. Each vault is part of an ERC7575 multi-asset setup and handles asset storage while delegating core operations to the Controller for dynamic pricing and share management. The vault automatically normalizes all asset amounts to 18 decimals for consistent cross-vault calculations, regardless of the underlying asset's actual decimal places.
+
+### Key Features
+- [x] ERC7575 compliant vault operations (deposit, mint, withdraw, redeem)
+- [x] Automatic decimal normalization to 18 decimals for cross-vault consistency
+- [x] Controller-based delegation for all user operations with dynamic pricing
+- [x] Controller integration for USDM minting/burning with dynamic pricing ratios
+- [x] Extensible hooks for custom vault implementations (strategy integration, etc.)
+- [x] Rebalancing support for cross-vault operations
+- [x] Safe asset transfers using OpenZeppelin's SafeERC20
+- [x] Immutable implementation for security
+
+## 2. Architecture
+
+### Contract Hierarchy
+```
+IERC7575Vault (interface)
+    ↑
+IControlledVault (interface)
+    ↑
+ControlledERC7575Vault (implementation)
+```
+
+### External Dependencies
+- **IController**: Central controller for all vault operations and dynamic pricing
+- **IERC20**: Underlying asset contract (USDC/USDT/USDS)
+- **SafeERC20**: OpenZeppelin's safe ERC20 transfer utilities
+
+### Inheritance Tree
+- `IERC7575Vault` - ERC7575 standard vault interface
+- `IControlledVault` - Controller integration interface for rebalancing
+
+## 3. Interface Definition
+
+```solidity
+interface IERC7575Vault {
+    // Events
+    event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares);
+    event Withdraw(address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares);
+
+    // Core Vault Information
+    function share() external view returns (address);
+    function asset() external view returns (address);
+    function totalAssets() external view returns (uint256);
+
+    // Conversion Functions
+    function convertToShares(uint256 assets) external view returns (uint256);
+    function convertToAssets(uint256 shares) external view returns (uint256);
+
+    // Core Operations
+    function deposit(uint256 assets, address receiver) external returns (uint256 shares);
+    function mint(uint256 shares, address receiver) external returns (uint256 assets);
+    function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
+    function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets);
+
+    // Preview Functions
+    function previewDeposit(uint256 assets) external view returns (uint256 shares);
+    function previewMint(uint256 shares) external view returns (uint256 assets);
+    function previewWithdraw(uint256 assets) external view returns (uint256 shares);
+    function previewRedeem(uint256 shares) external view returns (uint256 assets);
+
+    // Limit Functions
+    function maxDeposit(address receiver) external view returns (uint256);
+    function maxMint(address receiver) external view returns (uint256);
+    function maxWithdraw(address owner) external view returns (uint256);
+    function maxRedeem(address owner) external view returns (uint256);
+}
+
+interface IControlledVault {
+    // Events
+    event RebalanceWithdraw(uint256 assets);
+
+    // Errors
+    error CallerNotController();
+
+    // Controller Integration Functions
+    function controller() external view returns (address);
+    function totalNormalizedAssets() external view returns (uint256);
+    function rebalanceWithdraw(uint256 normalizedAssets) external;
+}
+```
+
+## 4. State Variables
+
+### Constants
+```solidity
+uint8 public constant NORMALIZED_ASSET_DECIMALS = 18;  // Standardized decimal precision
+```
+
+### Immutables
+```solidity
+IERC20 internal immutable _asset;       // Underlying ERC20 asset managed by vault
+IController internal immutable _controller;  // Controller contract that manages this vault
+uint8 internal immutable _decimalsOffset;   // Decimal offset for normalization to 18 decimals
+```
+
+### Errors
+```solidity
+error ZeroAsset();              // Thrown when asset address is zero
+error ZeroController();         // Thrown when controller address is zero
+error AssetDecimalsTooHigh();   // Thrown when asset has more than 18 decimals
+```
+
+## 5. Functions Specification
+
+### Constructor
+
+```solidity
+constructor(IERC20 asset_, IController controller_)
+```
+
+**Description**: Initializes the vault with asset and controller, automatically determining decimal offset for normalization
+
+**Parameters**:
+- `asset_`: The ERC20 token that this vault will manage
+- `controller_`: The controller contract that will manage this vault
+
+**Validation**:
+- `asset_` must not be the zero address
+- `controller_` must not be the zero address
+- If asset decimals can be determined, they must not exceed 18
+
+**State Changes**:
+- Sets immutable asset and controller addresses
+- Calculates and sets decimal offset for 18-decimal normalization
+- If asset decimals cannot be determined, offset defaults to 0 (assumes 18 decimals)
+
+---
+
+### share() → address
+
+**Description**: Returns the address of the share token (USDM)
+
+**Access Control**: External view
+
+**Returns**: The address of the USDM token contract managed by the controller
+
+---
+
+### asset() → address
+
+**Description**: Returns the address of the underlying asset token
+
+**Access Control**: External view
+
+**Returns**: The address of the underlying asset ERC20 contract
+
+---
+
+### totalAssets() → uint256
+
+**Description**: Returns total amount of underlying assets managed by vault (direct balance + additional owned assets)
+
+**Access Control**: External view
+
+**Implementation**: Combines direct asset balance with additional assets from strategies via `_additionalOwnedAssets()` hook
+
+**Returns**: Total assets in vault's native decimals
+
+---
+
+### totalNormalizedAssets() → uint256
+
+**Description**: Returns total assets normalized to 18 decimals for controller operations
+
+**Access Control**: External view (IControlledVault)
+
+**Implementation**: Calls `totalAssets()` and upscales to 18 decimals
+
+**Returns**: Total assets normalized to 18 decimals
+
+---
+
+### deposit(uint256 assets, address receiver) → uint256 shares
+
+**Description**: Deposits assets into vault and mints USDM shares using controller's dynamic pricing
+
+**Access Control**: External, callable by users
+
+**Parameters**:
+- `assets`: Amount of assets to deposit (in asset's native decimals)
+- `receiver`: Address to receive USDM shares
+
+**Implementation Flow**:
+1. Delegates to controller for share calculation and minting (normalizes assets to 18 decimals)
+2. Transfers assets from caller to vault
+3. Calls `_afterDeposit()` hook for custom logic (e.g., strategy allocation)
+4. Emits Deposit event
+
+**State Changes**:
+- Vault receives assets from user
+- Controller mints USDM shares to receiver
+- May trigger strategy allocation via hooks
+
+**Returns**: Number of USDM shares minted (normalized to 18 decimals)
+
+---
+
+### mint(uint256 shares, address receiver) → uint256 assets
+
+**Description**: Mints specific amount of USDM shares by depositing required assets calculated via controller
+
+**Access Control**: External, callable by users
+
+**Parameters**:
+- `shares`: Amount of USDM shares to mint (normalized to 18 decimals)
+- `receiver`: Address to receive USDM shares
+
+**Implementation Flow**:
+1. Delegates to controller for asset calculation and share minting
+2. Transfers calculated assets from caller to vault
+3. Calls `_afterDeposit()` hook for custom logic
+4. Emits Deposit event
+
+**State Changes**:
+- Vault receives calculated assets from user
+- Controller mints USDM shares to receiver
+- May trigger strategy allocation via hooks
+
+**Returns**: Number of assets required and deposited (in asset's native decimals)
+
+---
+
+### withdraw(uint256 assets, address receiver, address owner) → uint256 shares
+
+**Description**: Withdraws specific amount of assets by burning required USDM shares calculated via controller
+
+**Access Control**: External, callable by users (with allowance check if caller ≠ owner)
+
+**Parameters**:
+- `assets`: Amount of assets to withdraw (in asset's native decimals)
+- `receiver`: Address to receive withdrawn assets
+- `owner`: Address that owns the shares to be burned
+
+**Implementation Flow**:
+1. Delegates to controller for share calculation and burning (normalizes assets to 18 decimals)
+2. Calls `_beforeWithdraw()` hook to prepare liquidity (e.g., strategy withdrawal)
+3. Transfers assets from vault to receiver
+4. Emits Withdraw event
+
+**State Changes**:
+- Controller burns USDM shares from owner
+- Vault transfers assets to receiver
+- May trigger strategy withdrawal via hooks
+
+**Returns**: Number of USDM shares burned (normalized to 18 decimals)
+
+---
+
+### redeem(uint256 shares, address receiver, address owner) → uint256 assets
+
+**Description**: Burns USDM shares and withdraws calculated amount of assets via controller
+
+**Access Control**: External, callable by users (with allowance check if caller ≠ owner)
+
+**Parameters**:
+- `shares`: Amount of USDM shares to burn (normalized to 18 decimals)
+- `receiver`: Address to receive withdrawn assets
+- `owner`: Address that owns the shares to be burned
+
+**Implementation Flow**:
+1. Delegates to controller for asset calculation and share burning
+2. Calls `_beforeWithdraw()` hook to prepare liquidity
+3. Transfers calculated assets from vault to receiver
+4. Emits Withdraw event
+
+**State Changes**:
+- Controller burns USDM shares from owner
+- Vault transfers calculated assets to receiver
+- May trigger strategy withdrawal via hooks
+
+**Returns**: Number of assets withdrawn (in asset's native decimals)
+
+---
+
+### rebalanceWithdraw(uint256 normalizedAssets)
+
+**Description**: Withdraws assets for rebalancing operations
+
+**Access Control**: External, only callable by controller
+
+**Parameters**:
+- `normalizedAssets`: Amount of normalized assets to withdraw (in 18 decimals)
+
+**Implementation Flow**:
+1. Validates caller is controller
+2. Converts normalized amount to asset's native decimals
+3. Calls `_beforeWithdraw()` hook to prepare liquidity
+4. Transfers assets to controller
+5. Emits RebalanceWithdraw event
+
+**State Changes**:
+- Vault transfers assets to controller
+- May trigger strategy withdrawal via hooks
+
+---
+
+### Preview Functions
+
+**previewDeposit(uint256 assets) → uint256 shares**
+- Simulates deposit, delegates to controller with normalized assets
+- Returns shares that would be minted (18 decimals)
+
+**previewMint(uint256 shares) → uint256 assets**
+- Simulates mint, delegates to controller and denormalizes result
+- Returns assets required (native decimals)
+
+**previewWithdraw(uint256 assets) → uint256 shares**
+- Simulates withdrawal, delegates to controller with normalized assets
+- Returns shares that would be burned (18 decimals)
+
+**previewRedeem(uint256 shares) → uint256 assets**
+- Simulates redemption, delegates to controller and denormalizes result
+- Returns assets that would be withdrawn (native decimals)
+
+---
+
+### Limit Functions
+
+**maxDeposit(address receiver) → uint256 assets**
+- Delegates to controller and denormalizes result
+- Returns maximum assets that can be deposited (native decimals)
+
+**maxMint(address receiver) → uint256 shares**
+- Delegates to controller
+- Returns maximum shares that can be minted (18 decimals)
+
+**maxWithdraw(address owner) → uint256 assets**
+- Considers available assets vs controller limit, denormalizes result
+- Returns maximum assets that can be withdrawn (native decimals)
+
+**maxRedeem(address owner) → uint256 shares**
+- Considers available assets vs controller limit
+- Returns maximum shares that can be redeemed (18 decimals)
+
+---
+
+### Virtual Hooks (for extension by child contracts)
+
+**_additionalOwnedAssets() → uint256**
+- Hook for child contracts to report assets in strategies
+- Base implementation returns 0
+- Should return amount in asset's native decimals
+
+**_additionalAvailableAssets() → uint256**
+- Hook for child contracts to report immediately available strategy assets
+- Base implementation returns 0
+- Should return amount in asset's native decimals
+
+**_beforeWithdraw(uint256 assets)**
+- Hook called before withdrawals to prepare liquidity
+- Base implementation is empty
+- Child contracts can override for strategy withdrawal logic
+
+**_afterDeposit(uint256 assets)**
+- Hook called after deposits for post-deposit processing
+- Base implementation is empty
+- Child contracts can override for strategy allocation logic
+
+---
+
+## 6. Internal Helper Functions
+
+### _upscaleDecimals(uint256 value) → uint256
+
+**Description**: Converts asset amount to normalized 18 decimals
+
+**Parameters**:
+- `value`: The amount in asset's native decimals
+
+**Implementation**: Multiplies by 10^decimalsOffset to scale up to 18 decimals
+
+**Returns**: The amount scaled up to 18 decimals
+
+---
+
+### _downscaleDecimals(uint256 value) → uint256
+
+**Description**: Converts normalized amount back to asset's native decimals
+
+**Parameters**:
+- `value`: The amount in normalized 18 decimals
+
+**Implementation**: Divides by 10^decimalsOffset to scale down to native decimals
+
+**Returns**: The amount scaled down to asset's native decimals
+
+---
+
+### _deposit(address receiver, uint256 assets, uint256 shares)
+
+**Description**: Internal function handling asset transfer and event emission for deposits
+
+**Parameters**:
+- `receiver`: Address receiving the USDM shares
+- `assets`: Amount of assets being deposited (native decimals)
+- `shares`: Amount of shares being minted (18 decimals)
+
+**Implementation Flow**:
+1. Transfers assets from caller to vault using SafeERC20
+2. Calls `_afterDeposit()` hook for custom post-deposit logic
+3. Emits Deposit event
+
+---
+
+### _withdraw(address receiver, address owner, uint256 assets, uint256 shares)
+
+**Description**: Internal function handling asset transfer and event emission for withdrawals
+
+**Parameters**:
+- `receiver`: Address receiving the withdrawn assets
+- `owner`: Address owning the shares being burned
+- `assets`: Amount of assets being withdrawn (native decimals)
+- `shares`: Amount of shares being burned (18 decimals)
+
+**Implementation Flow**:
+1. Calls `_beforeWithdraw()` hook for liquidity preparation
+2. Transfers assets from vault to receiver using SafeERC20
+3. Emits Withdraw event
+
+---
+
+## 7. Integration Patterns
+
+### Decimal Normalization Flow
+```
+User Input (Native Decimals) → _upscaleDecimals() → Controller (18 decimals)
+Controller (18 decimals) → _downscaleDecimals() → User Output (Native Decimals)
+```
+
+### Controller Delegation Flow
+```
+User Call → Vault → Controller (for pricing/shares) → Vault (for assets)
+```
+
+### Hook Extension Flow
+```
+Base Operation → Virtual Hook → Child Contract Override → Custom Logic
+```
+
+## 8. Security Considerations
+
+### Decimal Handling
+- Automatic normalization prevents decimal-related vulnerabilities
+- Consistent 18-decimal standard across all controller operations
+- Safe scaling prevents overflow/underflow issues
+
+### Controller Integration
+- All pricing decisions delegated to controller for consistency
+- Controller-only rebalancing functions protect vault integrity
+- Immutable controller prevents unauthorized changes
+
+### Access Control
+- Constructor validation ensures non-zero addresses
+- Controller-only functions prevent unauthorized rebalancing
+- Hook system allows extension without compromising base security
+
+## 9. Extensibility
+
+### Virtual Hooks
+The contract provides four virtual hooks for child contracts to override:
+
+1. **_additionalOwnedAssets()** - Include strategy/external assets in total
+2. **_additionalAvailableAssets()** - Include liquid external assets
+3. **_beforeWithdraw()** - Prepare liquidity before withdrawals
+4. **_afterDeposit()** - Process assets after deposits
+
+### Implementation Guidelines
+- Child contracts should maintain decimal consistency (native decimals for hooks)
+- Hook implementations should handle edge cases gracefully
+- Strategy integrations should use SafeERC20 for transfers
+- Access control should be maintained in child contracts
