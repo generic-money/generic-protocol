@@ -32,6 +32,10 @@
   tab_width = 4
   wrap_comments = true
 
+[lint]
+  exclude_lints = ["screaming-snake-case-immutable"]
+  ignore = ["**/*Harness.sol"]
+
 [rpc_endpoints]
   arbitrum = "https://arbitrum-one-rpc.publicnode.com"
   avalanche = "https://avalanche-c-chain-rpc.publicnode.com"
