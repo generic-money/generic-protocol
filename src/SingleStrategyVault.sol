@@ -48,12 +48,12 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     }
 
     // Virtual Functions
-    function _totalAssets() override internal virtual view returns (uint256) {
-        return super._totalAssets() + _strategy.convertToAssets(_strategy.balanceOf(address(this)));
+    function _additionalOwnedAssets() override internal view returns (uint256) {
+        return _strategy.convertToAssets(_strategy.balanceOf(address(this)));
     }
 
-    function _availableAssets() override internal virtual view returns (uint256) {
-        return super._availableAssets() + _strategy.maxWithdraw(address(this));
+    function _additionalAvailableAssets() override internal view returns (uint256) {
+        return _strategy.maxWithdraw(address(this));
     }
 
     function _beforeWithdraw(uint256 assets) override internal {

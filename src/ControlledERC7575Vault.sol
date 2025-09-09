@@ -33,8 +33,8 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
         return address(_asset);
     }
 
-    function totalAssets() external view returns (uint256) {
-        return _totalAssets();
+    function totalAssets() public view returns (uint256) {
+        return _asset.balanceOf(address(this)) + _additionalOwnedAssets();
     }
 
     function controller() external view returns (address) {
@@ -42,7 +42,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     }
 
     function totalNormalizedAssets() external view returns (uint256) {
-        return _upscaleDecimals(_totalAssets());
+        return _upscaleDecimals(totalAssets());
     }
 
     // Conversion Functions
@@ -126,7 +126,11 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
         emit RebalanceWithdraw(assets);
     }
 
-    // Internal Functions
+    // Private Functions
+    function _availableAssets() private view returns (uint256) {
+        return _asset.balanceOf(address(this)) + _additionalAvailableAssets();
+    }
+
     function _upscaleDecimals(uint256 value) private view returns (uint256) {
         return value * 10 ** _decimalsOffset;
     }
@@ -136,12 +140,12 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     }
 
     // Virtual Functions (to be overridden by child contracts)
-    function _totalAssets() internal virtual view returns (uint256) {
-        return _asset.balanceOf(address(this));
+    function _additionalOwnedAssets() internal virtual view returns (uint256) {
+        return 0;
     }
 
-    function _availableAssets() internal virtual view returns (uint256) {
-        return _asset.balanceOf(address(this));
+    function _additionalAvailableAssets() internal virtual view returns (uint256) {
+        return 0;
     }
 
     function _beforeWithdraw(uint256 assets) internal virtual { }
