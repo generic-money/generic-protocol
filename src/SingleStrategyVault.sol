@@ -9,7 +9,7 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     address private immutable _manager;
 
     event Allocate(address strategy, uint256 assets);
-    event Unallocate(address strategy, uint256 assets);
+    event Deallocate(address strategy, uint256 assets);
 
     error CallerNotManager();
 
@@ -28,23 +28,23 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     // Asset Management
     function allocate(uint256 assets) external {
         require(msg.sender == _manager, CallerNotManager());
-        _deposit(assets);
+        _allocate(assets);
     }
 
-    function unallocate(uint256 assets) external {
+    function deallocate(uint256 assets) external {
         require(msg.sender == _manager, CallerNotManager());
-        _withdraw(assets);
+        _deallocate(assets);
     }
 
     // Private Functions
-    function _deposit(uint256 assets) private {
+    function _allocate(uint256 assets) private {
         _strategy.deposit(assets, address(this));
         emit Allocate(address(_strategy), assets);
     }
 
-    function _withdraw(uint256 assets) private {
+    function _deallocate(uint256 assets) private {
         _strategy.withdraw(assets, address(this), address(this));
-        emit Unallocate(address(_strategy), assets);
+        emit Deallocate(address(_strategy), assets);
     }
 
     // Virtual Functions
@@ -56,15 +56,15 @@ contract SingleStrategyVault is ControlledERC7575Vault {
         return super._availableAssets() + _strategy.maxWithdraw(address(this));
     }
 
-    function _beforeWithdraw(uint256 assets) override internal virtual {
+    function _beforeWithdraw(uint256 assets) override internal {
         uint256 unallocated = _asset.balanceOf(address(this));
         if (assets > unallocated) {
-            _withdraw(assets - unallocated);
+            _deallocate(assets - unallocated);
         }
     }
 
-    function _afterDeposit(uint256 assets) override internal virtual {
+    function _afterDeposit(uint256 assets) override internal {
         // todo: allocated only if above threshold
-        _deposit(assets);
+        _allocate(assets);
     }
 }
