@@ -14,63 +14,55 @@ contract DummyController is IController {
         return address(0);
     }
 
-    function usdm() external view returns (address) {
+    function usdm() external pure returns (address) {
         return address(0);
     }
 
-    function deposit(address vault, uint256 assets, address receiver) external returns (uint256 shares) {
+    function deposit(address, uint256 assets, address) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function mint(address vault, uint256 shares, address receiver) external returns (uint256 assets) {
+    function mint(address, uint256 shares, address) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function withdraw(
-        address vault,
-        uint256 assets,
-        address receiver,
-        address owner
-    )
-        external
-        returns (uint256 shares)
-    {
+    function withdraw(address, uint256 assets, address, address) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function redeem(address vault, uint256 shares, address receiver, address owner) external returns (uint256 assets) {
+    function redeem(address, uint256 shares, address, address) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function previewDeposit(address vault, uint256 assets) external view returns (uint256 shares) {
+    function previewDeposit(address, uint256 assets) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function previewMint(address vault, uint256 shares) external view returns (uint256 assets) {
+    function previewMint(address, uint256 shares) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function previewWithdraw(address vault, uint256 assets) external view returns (uint256 shares) {
+    function previewWithdraw(address, uint256 assets) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function previewRedeem(address vault, uint256 shares) external view returns (uint256 assets) {
+    function previewRedeem(address, uint256 shares) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function maxDeposit(address vault, address receiver) external view returns (uint256) {
+    function maxDeposit(address, address) external pure returns (uint256) {
         return type(uint256).max;
     }
 
-    function maxMint(address vault, address receiver) external view returns (uint256) {
+    function maxMint(address, address) external pure returns (uint256) {
         return type(uint256).max;
     }
 
-    function maxWithdraw(address vault, address owner, uint256 availableAssets) external view returns (uint256) {
+    function maxWithdraw(address, address, uint256 availableAssets) external pure returns (uint256) {
         return availableAssets;
     }
 
-    function maxRedeem(address vault, address owner, uint256 availableAssets) external view returns (uint256) {
+    function maxRedeem(address, address, uint256 availableAssets) external pure returns (uint256) {
         return availableAssets;
     }
 }

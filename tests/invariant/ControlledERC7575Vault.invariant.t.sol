@@ -16,7 +16,7 @@ contract ControlledERC7575VaultInvariantTest is Test {
         excludeContract(address(vault.controller()));
     }
 
-    function invariant_zeroOutputForNonZeroInput() public {
+    function invariant_zeroOutputForNonZeroInput() public view {
         assertFalse(vault.zeroOutputForNonZeroInput());
     }
 }
