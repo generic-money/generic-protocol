@@ -61,6 +61,8 @@ uint8 internal immutable _decimalsOffset;   // Decimal offset for normalization 
 error ZeroAsset();              // Thrown when asset address is zero
 error ZeroController();         // Thrown when controller address is zero
 error AssetDecimalsTooHigh();   // Thrown when asset has more than 18 decimals
+error RoundingAssetsToZero();   // Thrown when rounding non-zero normalized assets to zero
+error CallerNotController();    // Thrown when non-controller tries to call controller-only functions (from IControlledVault)
 ```
 
 ## 5. Functions Specification
@@ -170,9 +172,14 @@ constructor(IERC20 asset_, IController controller_)
 
 **Implementation Flow**:
 1. Delegates to controller for asset calculation and share minting
-2. Transfers calculated assets from caller to vault
-3. Calls `_afterDeposit()` hook for custom logic
-4. Emits Deposit event
+2. Validates rounding protection: if shares > 0, then calculated assets must be > 0
+3. Transfers calculated assets from caller to vault
+4. Calls `_afterDeposit()` hook for custom logic
+5. Emits Deposit event
+
+**Validation**:
+- If `shares` > 0, then calculated `assets` must be > 0 (prevents free share minting)
+- Reverts with `RoundingAssetsToZero` if non-zero shares would result in zero assets
 
 **State Changes**:
 - Vault receives calculated assets from user
@@ -222,9 +229,14 @@ constructor(IERC20 asset_, IController controller_)
 
 **Implementation Flow**:
 1. Delegates to controller for asset calculation and share burning
-2. Calls `_beforeWithdraw()` hook to prepare liquidity
-3. Transfers calculated assets from vault to receiver
-4. Emits Withdraw event
+2. Validates rounding protection: if shares > 0, then calculated assets must be > 0
+3. Calls `_beforeWithdraw()` hook to prepare liquidity
+4. Transfers calculated assets from vault to receiver
+5. Emits Withdraw event
+
+**Validation**:
+- If `shares` > 0, then calculated `assets` must be > 0 (prevents burning shares for zero assets)
+- Reverts with `RoundingAssetsToZero` if non-zero shares would result in zero assets
 
 **State Changes**:
 - Controller burns USDM shares from owner
@@ -245,7 +257,7 @@ constructor(IERC20 asset_, IController controller_)
 - `normalizedAssets`: Amount of normalized assets to withdraw (in 18 decimals)
 
 **Implementation Flow**:
-1. Validates caller is controller
+1. Validates caller is controller (reverts with `CallerNotController` if not)
 2. Converts normalized amount to asset's native decimals
 3. Calls `_beforeWithdraw()` hook to prepare liquidity
 4. Transfers assets to controller
@@ -266,6 +278,7 @@ constructor(IERC20 asset_, IController controller_)
 **previewMint(uint256 shares) → uint256 assets**
 - Simulates mint, delegates to controller and denormalizes result
 - Returns assets required (native decimals)
+- **Rounding Behavior**: Can return 0 assets for non-zero shares due to rounding down during decimal conversion. Unlike the actual `mint` function, this preview does not revert when rounding occurs. Callers should be aware that a preview returning 0 assets for non-zero shares would cause the actual `mint` function to revert with `RoundingAssetsToZero`.
 
 **previewWithdraw(uint256 assets) → uint256 shares**
 - Simulates withdrawal, delegates to controller with normalized assets
@@ -274,6 +287,7 @@ constructor(IERC20 asset_, IController controller_)
 **previewRedeem(uint256 shares) → uint256 assets**
 - Simulates redemption, delegates to controller and denormalizes result
 - Returns assets that would be withdrawn (native decimals)
+- **Rounding Behavior**: Can return 0 assets for non-zero shares due to rounding down during decimal conversion. Unlike the actual `redeem` function, this preview does not revert when rounding occurs. Callers should be aware that a preview returning 0 assets for non-zero shares would cause the actual `redeem` function to revert with `RoundingAssetsToZero`.
 
 ---
 
@@ -405,7 +419,7 @@ Base Operation → Virtual Hook → Child Contract Override → Custom Logic
 ### Decimal Handling
 - Automatic normalization prevents decimal-related vulnerabilities
 - Consistent 18-decimal standard across all controller operations
-- Safe scaling prevents overflow/underflow issues
+- `mint()` and `redeem()` functions include validation to prevent rounding non-zero normalized assets to zero, which could lead to free share minting or burning shares without receiving assets
 
 ### Controller Integration
 - All pricing decisions delegated to controller for consistency
