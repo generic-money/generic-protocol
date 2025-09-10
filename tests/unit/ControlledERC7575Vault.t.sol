@@ -254,7 +254,7 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
         public
     {
         decimals = _mockDecimals(decimals);
-        vm.assume(decimals < 18); // prevent division by zero
+        vm.assume(decimals < 18);
         normalizedAssets = bound(normalizedAssets, 1, 10 ** (18 - decimals) - 1);
 
         vm.mockCall(controller, abi.encodeWithSelector(IController.mint.selector), abi.encode(normalizedAssets));
@@ -382,7 +382,7 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
         public
     {
         decimals = _mockDecimals(decimals);
-        vm.assume(decimals < 18); // prevent division by zero
+        vm.assume(decimals < 18);
         normalizedAssets = bound(normalizedAssets, 1, 10 ** (18 - decimals) - 1);
 
         vm.mockCall(controller, abi.encodeWithSelector(IController.redeem.selector), abi.encode(normalizedAssets));
