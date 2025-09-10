@@ -34,6 +34,10 @@ contract SingleStrategyVault is ControlledERC7575Vault {
      * @notice Emitted when assets are deallocated from the strategy
      */
     event Deallocate(address strategy, uint256 assets);
+    /**
+     * @notice Emitted when the auto-allocation threshold is updated
+     */
+    event SetAutoAllocationThreshold(uint256 threshold);
 
     /**
      * @notice Thrown when the strategy address is zero
@@ -122,6 +126,7 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     function setAutoAllocationThreshold(uint256 threshold) external {
         require(msg.sender == _manager, CallerNotManager());
         autoAllocationThreshold = threshold;
+        emit SetAutoAllocationThreshold(threshold);
     }
 
     /**

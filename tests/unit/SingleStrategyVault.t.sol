@@ -132,6 +132,14 @@ contract SingleStrategyVault_SetAutoAllocationThreshold_Test is SingleStrategyVa
 
         assertEq(vault.autoAllocationThreshold(), threshold);
     }
+
+    function test_shouldEmit_SetAutoAllocationThreshold(uint256 threshold) public {
+        vm.expectEmit();
+        emit Vault.SetAutoAllocationThreshold(threshold);
+
+        vm.prank(manager);
+        vault.setAutoAllocationThreshold(threshold);
+    }
 }
 
 contract SingleStrategyVault_AdditionalOwnedAssets_Test is SingleStrategyVaultTest {
