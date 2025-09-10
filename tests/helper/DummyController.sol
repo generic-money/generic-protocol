@@ -10,7 +10,7 @@ import { IController } from "../../src/interfaces/IController.sol";
  * or input parameters, providing predictable and stable rate calculations for testing purposes
  */
 contract DummyController is IController {
-    function vault(address asset) external view returns (address) {
+    function vaultFor(address) external pure returns (address) {
         return address(0);
     }
 

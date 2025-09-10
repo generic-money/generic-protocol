@@ -14,7 +14,7 @@ interface IController {
      * @param asset The address of the asset
      * @return The address of the associated Vault
      */
-    function vault(address asset) external view returns (address);
+    function vaultFor(address asset) external view returns (address);
 
     /**
      * @notice Returns the address of the USDM token contract

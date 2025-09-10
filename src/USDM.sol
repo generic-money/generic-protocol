@@ -100,7 +100,7 @@ contract USDM is Ownable2Step, ERC20, IUSDM {
      * @return The address of the associated Vault.
      */
     function vault(address asset) external view returns (address) {
-        return IController(owner()).vault(asset);
+        return IController(owner()).vaultFor(asset);
     }
 
     /**

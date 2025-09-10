@@ -145,14 +145,14 @@ contract USDM_RenounceOwnership_Test is USDMTest {
 
 contract USDM_Vault_Test is USDMTest {
     function _mockVault(address asset, address vault) internal {
-        vm.mockCall(owner, abi.encodeWithSelector(IController.vault.selector, asset), abi.encode(vault));
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset), abi.encode(vault));
     }
 
     function setUp() public override {
         super.setUp();
 
         // Default mock to return zero address for any asset
-        vm.mockCall(owner, abi.encodeWithSelector(IController.vault.selector), abi.encode(address(0)));
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector), abi.encode(address(0)));
     }
 
     function testFuzz_shouldReturnZeroAddress_whenNoVaultSet(address asset) public view {
@@ -165,7 +165,7 @@ contract USDM_Vault_Test is USDMTest {
 
         _mockVault(asset, vault);
 
-        vm.expectCall(owner, abi.encodeWithSelector(IController.vault.selector, asset));
+        vm.expectCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset));
 
         assertEq(usdm.vault(asset), vault);
     }
