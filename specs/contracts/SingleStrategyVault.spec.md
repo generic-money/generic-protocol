@@ -44,6 +44,7 @@ SingleStrategyVault (strategy integration)
 // Additional Events
 event Allocate(address strategy, uint256 assets);
 event Deallocate(address strategy, uint256 assets);
+event SetAutoAllocationThreshold(uint256 threshold);
 
 // Additional Errors
 error ZeroStrategy();
@@ -212,9 +213,13 @@ constructor(
 **Implementation Flow**:
 1. Validates caller is manager
 2. Updates autoAllocationThreshold state variable
+3. Emits SetAutoAllocationThreshold event
 
 **State Changes**:
 - Updates autoAllocationThreshold
+
+**Events Emitted**:
+- `SetAutoAllocationThreshold(threshold)`: Emitted when the threshold is successfully updated
 
 **Usage**: When deposits equal or exceed this threshold, assets are automatically allocated to the strategy
 
