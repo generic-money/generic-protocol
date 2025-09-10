@@ -57,6 +57,10 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Thrown when the underlying asset has more decimals than the normalized standard
      */
     error AssetDecimalsTooHigh();
+    /**
+     * @notice Thrown when rounding non-zero normalized assets to zero
+     */
+    error RoundingAssetsToZero();
 
     /**
      * @notice Constructs a new ControlledERC7575Vault
@@ -181,10 +185,14 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Mints a specific amount of shares and deposits the required assets
      * @dev Calculates the required assets through the controller, then transfers assets
      * from the caller. The controller handles the actual USDM token minting.
+     * If `shares` is non-zero, the calculated `assets` must also be non-zero to prevent
+     * rounding down to zero, which would result in free share minting. The function
+     * reverts with `RoundingAssetsToZero` if this condition is violated.
      *
      * Requirements:
      * - Caller must have approved this contract to spend the calculated `assets` amount
      * - `shares` must not exceed the maximum mint limit
+     * - If `shares` > 0, then calculated `assets` must be > 0 (no rounding to zero)
      *
      * Emits:
      * - {Deposit} event with the deposit details
@@ -195,6 +203,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     function mint(uint256 shares, address receiver) external returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.mint(address(this), shares, receiver));
+        if (shares > 0) require(assets > 0, RoundingAssetsToZero());
         _deposit(receiver, assets, shares);
     }
 
@@ -225,11 +234,15 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Redeems a specific amount of shares for assets
      * @dev Burns shares from the owner through the controller, calculates the assets
      * to withdraw, then transfers assets to the receiver.
+     * If `shares` is non-zero, the calculated `assets` must also be non-zero to prevent
+     * burning shares without receiving any assets in return due to rounding down to zero.
+     * The function reverts with `RoundingAssetsToZero` if this condition is violated.
      *
      * Requirements:
      * - If caller is not the owner, they must have sufficient allowance
      * - `shares` must not exceed the maximum redemption limit
      * - Vault must have sufficient available assets
+     * - If `shares` > 0, then calculated `assets` must be > 0 (no rounding to zero)
      *
      * Emits:
      * - {Withdraw} event with the withdrawal details
@@ -241,6 +254,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.redeem(address(this), shares, receiver, owner));
+        if (shares > 0) require(assets > 0, RoundingAssetsToZero());
         _withdraw(receiver, owner, assets, shares);
     }
 
@@ -259,6 +273,13 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Previews the amount of assets required to mint a given amount of shares
      * @dev Simulates a mint operation without executing it. Delegates to the controller
      * for asset calculation based on current pricing, then denormalizes the result.
+     *
+     * Note: This function can return 0 assets even for non-zero shares input due to
+     * rounding down during decimal conversion. Unlike the actual `mint` function, this
+     * preview does not revert when rounding occurs - it simply returns the rounded result.
+     * Callers should be aware that a preview returning 0 assets for non-zero shares
+     * would cause the actual `mint` function to revert with `RoundingAssetsToZero`.
+     *
      * @param shares The amount of shares to preview minting (normalized to 18 decimals)
      * @return assets The amount of assets that would be required (in asset's native decimals)
      */
@@ -281,6 +302,13 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Previews the amount of assets that would be withdrawn for a given share redemption
      * @dev Simulates a redemption operation without executing it. Delegates to the controller
      * for asset calculation based on current pricing, then denormalizes the result.
+     *
+     * Note: This function can return 0 assets even for non-zero shares input due to
+     * rounding down during decimal conversion. Unlike the actual `redeem` function, this
+     * preview does not revert when rounding occurs - it simply returns the rounded result.
+     * Callers should be aware that a preview returning 0 assets for non-zero shares
+     * would cause the actual `redeem` function to revert with `RoundingAssetsToZero`.
+     *
      * @param shares The amount of shares to preview redeeming (normalized to 18 decimals)
      * @return assets The amount of assets that would be withdrawn (in asset's native decimals)
      */
