@@ -18,6 +18,14 @@ interface IControlledVault {
     event RebalanceWithdraw(uint256 assets);
 
     /**
+     * @notice Emitted when assets are deposited into the vault during a rebalance operation
+     * @dev This event is triggered when the controller deposits assets back into the vault
+     * following a rebalancing action
+     * @param assets The amount of assets deposited into the vault
+     */
+    event RebalanceDeposit(uint256 assets);
+
+    /**
      * @notice Thrown when a caller other than the designated controller attempts to perform
      * a controller-only operation
      * @dev This error ensures that only the authorized controller can execute sensitive
@@ -52,4 +60,14 @@ interface IControlledVault {
      * @param normalizedAssets The amount of normalized assets to withdraw (in 18 decimals)
      */
     function rebalanceWithdraw(uint256 normalizedAssets) external;
+
+    /**
+     * @notice Deposits a specified amount of normalized assets into the vault after rebalancing
+     * @dev This function can only be called by the designated controller contract.
+     * It's typically used to add assets back into the vault following a rebalancing operation.
+     * The normalized asset amount uses 18 decimals regardless of the underlying asset's
+     * actual decimals - the vault handles the decimal scaling internally.
+     * @param normalizedAssets The amount of normalized assets to deposit (in 18 decimals)
+     */
+    function rebalanceDeposit(uint256 normalizedAssets) external;
 }
