@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { IERC20Metadata } from "@openzeppelin/contracts/interfaces/IERC20Metadata.sol";
 
-import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/SingleStrategyVault.sol";
+import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/vault/SingleStrategyVault.sol";
 import { IYearnTokenizedStrategy, IERC4626 } from "../../src/interfaces/IYearnTokenizedStrategy.sol";
 
 import { SingleStrategyVaultHarness as VaultHarness } from "../harness/SingleStrategyVaultHarness.sol";

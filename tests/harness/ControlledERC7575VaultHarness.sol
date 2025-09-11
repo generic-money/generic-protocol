@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { ControlledERC7575Vault, IController, IERC20 } from "../../src/ControlledERC7575Vault.sol";
+import { ControlledERC7575Vault, IController, IERC20 } from "../../src/vault/ControlledERC7575Vault.sol";
 
 contract ControlledERC7575VaultHarness is ControlledERC7575Vault {
     uint256 private __additionalOwnedAssets;

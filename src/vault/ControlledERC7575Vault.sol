@@ -4,10 +4,10 @@ pragma solidity 0.8.29;
 import { IERC20 } from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-import { IControlledVault } from "./interfaces/IControlledVault.sol";
-import { IController } from "./interfaces/IController.sol";
-import { IERC7575Vault } from "./interfaces/IERC7575Vault.sol";
-import { tryGetAssetDecimals } from "./utils/tryGetAssetDecimals.sol";
+import { IControlledVault } from "../interfaces/IControlledVault.sol";
+import { IController } from "../interfaces/IController.sol";
+import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
+import { tryGetAssetDecimals } from "../utils/tryGetAssetDecimals.sol";
 
 /**
  * @title ControlledERC7575Vault

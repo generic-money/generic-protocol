@@ -11,7 +11,7 @@ import {
     IERC20,
     IERC7575Vault,
     IControlledVault
-} from "../../src/ControlledERC7575Vault.sol";
+} from "../../src/vault/ControlledERC7575Vault.sol";
 
 import { ControlledERC7575VaultHarness as VaultHarness } from "../harness/ControlledERC7575VaultHarness.sol";
 

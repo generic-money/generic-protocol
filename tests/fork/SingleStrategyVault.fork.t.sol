@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/SingleStrategyVault.sol";
+import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/vault/SingleStrategyVault.sol";
 import { IYearnTokenizedStrategy, IERC4626 } from "../../src/interfaces/IYearnTokenizedStrategy.sol";
 
 abstract contract SingleStrategyVaultForkTest is Test {

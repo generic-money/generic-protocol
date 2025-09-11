@@ -2,7 +2,7 @@
 pragma solidity 0.8.29;
 
 import { ControlledERC7575Vault, SafeERC20, IERC20, IController } from "./ControlledERC7575Vault.sol";
-import { IYearnTokenizedStrategy } from "./interfaces/IYearnTokenizedStrategy.sol";
+import { IYearnTokenizedStrategy } from "../interfaces/IYearnTokenizedStrategy.sol";
 
 /**
  * @title SingleStrategyVault

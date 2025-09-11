@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { ControlledERC7575Vault, IController, IERC20 } from "../../../src/ControlledERC7575Vault.sol";
+import { ControlledERC7575Vault, IController, IERC20 } from "../../../src/vault/ControlledERC7575Vault.sol";
 
 import { DummyController } from "../../helper/DummyController.sol";
 import { MockERC20 } from "../../helper/MockERC20.sol";
