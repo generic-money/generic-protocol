@@ -3,9 +3,9 @@ pragma solidity >=0.8.0;
 
 /**
  * @title IERC7575Vault
- * @notice Interface for ERC7575-compliant vault contracts in the USDM protocol
+ * @notice Interface for ERC7575-compliant vault contracts
  * @dev This interface defines the core vault operations for managing individual collateral assets
- * within the multi-asset USDM ecosystem.
+ * within the multi-asset ecosystem.
  */
 interface IERC7575Vault {
     /**
@@ -14,7 +14,7 @@ interface IERC7575Vault {
      * @param sender The address that initiated the deposit transaction
      * @param owner The address that will own the minted shares (same as receiver in this implementation)
      * @param assets The amount of underlying assets deposited
-     * @param shares The amount of USDM shares minted (calculated using dynamic pricing)
+     * @param shares The amount of shares minted (calculated using dynamic pricing)
      */
     event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares);
 
@@ -25,16 +25,15 @@ interface IERC7575Vault {
      * @param receiver The address that receives the withdrawn assets
      * @param owner The address that owns the shares being redeemed
      * @param assets The amount of underlying assets withdrawn
-     * @param shares The amount of USDM shares burned (calculated using dynamic pricing)
+     * @param shares The amount of shares burned (calculated using dynamic pricing)
      */
     event Withdraw(
         address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares
     );
 
     /**
-     * @notice Returns the address of the share token (USDM)
-     * @dev In the USDM protocol, all vaults share the same USDM token as their share representation
-     * @return The address of the USDM token contract
+     * @notice Returns the address of the share token
+     * @return The address of the share token contract
      */
     function share() external view returns (address);
 
@@ -58,7 +57,7 @@ interface IERC7575Vault {
      * Always returns a 1:1 ratio because to calculate the proper value via dynamic pricing,
      * the contract would need to know if it's a deposit or withdraw operation.
      * @param assets The amount of underlying assets to convert
-     * @return The equivalent amount of USDM shares
+     * @return The equivalent amount of shares
      */
     function convertToShares(uint256 assets) external view returns (uint256);
 
@@ -67,77 +66,77 @@ interface IERC7575Vault {
      * @dev Returns the exchange rate between vault shares and underlying assets.
      * Always returns a 1:1 ratio because to calculate the proper value via dynamic pricing,
      * the contract would need to know if it's a deposit or withdraw operation.
-     * @param shares The amount of USDM shares to convert
+     * @param shares The amount of shares to convert
      * @return The equivalent amount of underlying assets
      */
     function convertToAssets(uint256 shares) external view returns (uint256);
 
     /**
-     * @notice Deposits assets into the vault and mints USDM shares to the receiver
+     * @notice Deposits assets into the vault and mints shares to the receiver
      * @param assets The amount of underlying assets to deposit
-     * @param receiver The address that will receive the minted USDM shares
-     * @return shares The amount of USDM shares minted (calculated using dynamic pricing)
+     * @param receiver The address that will receive the minted shares
+     * @return shares The amount of shares minted (calculated using dynamic pricing)
      */
     function deposit(uint256 assets, address receiver) external returns (uint256 shares);
 
     /**
-     * @notice Mints a specific amount of USDM shares by depositing the required assets
-     * @param shares The exact amount of USDM shares to mint
-     * @param receiver The address that will receive the minted USDM shares
+     * @notice Mints a specific amount of shares by depositing the required assets
+     * @param shares The exact amount of shares to mint
+     * @param receiver The address that will receive the minted shares
      * @return assets The amount of underlying assets required and deposited
      */
     function mint(uint256 shares, address receiver) external returns (uint256 assets);
 
     /**
-     * @notice Withdraws a specific amount of assets by burning the required USDM shares
+     * @notice Withdraws a specific amount of assets by burning the required shares
      * @param assets The exact amount of underlying assets to withdraw
      * @param receiver The address that will receive the withdrawn assets
-     * @param owner The address that owns the USDM shares to be burned
-     * @return shares The amount of USDM shares burned (calculated using dynamic pricing)
+     * @param owner The address that owns the shares to be burned
+     * @return shares The amount of shares burned (calculated using dynamic pricing)
      */
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
 
     /**
-     * @notice Burns USDM shares and withdraws the equivalent amount of assets
-     * @param shares The amount of USDM shares to burn
+     * @notice Burns shares and withdraws the equivalent amount of assets
+     * @param shares The amount of shares to burn
      * @param receiver The address that will receive the withdrawn assets
-     * @param owner The address that owns the USDM shares to be burned
+     * @param owner The address that owns the shares to be burned
      * @return assets The amount of underlying assets withdrawn (calculated using dynamic pricing)
      */
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets);
 
     /**
      * @notice Simulates the effects of a deposit without executing it
-     * @dev Calculates how many USDM shares would be minted for a given asset deposit
+     * @dev Calculates how many shares would be minted for a given asset deposit
      * using current dynamic pricing from the Controller
      * @param assets The amount of underlying assets to simulate depositing
-     * @return shares The amount of USDM shares that would be minted
+     * @return shares The amount of shares that would be minted
      */
     function previewDeposit(uint256 assets) external view returns (uint256 shares);
 
     /**
      * @notice Simulates the effects of a mint without executing it
-     * @dev Calculates how many assets would be required to mint a given amount of USDM shares
+     * @dev Calculates how many assets would be required to mint a given amount of shares
      * using current dynamic pricing from the Controller
-     * @param shares The amount of USDM shares to simulate minting
+     * @param shares The amount of shares to simulate minting
      * @return assets The amount of underlying assets that would be required
      */
     function previewMint(uint256 shares) external view returns (uint256 assets);
 
     /**
      * @notice Simulates the effects of a withdrawal without executing it
-     * @dev Calculates how many USDM shares would be burned for a given asset withdrawal
+     * @dev Calculates how many shares would be burned for a given asset withdrawal
      * using current dynamic pricing from the Controller
      * @param assets The amount of underlying assets to simulate withdrawing
-     * @return shares The amount of USDM shares that would be burned
+     * @return shares The amount of shares that would be burned
      */
     function previewWithdraw(uint256 assets) external view returns (uint256 shares);
 
     /**
      * @notice Simulates the effects of a redemption without executing it
-     * @dev Calculates how many assets would be withdrawn for a given amount of USDM shares
+     * @dev Calculates how many assets would be withdrawn for a given amount of shares
      * using current dynamic pricing from the Controller
-     * @param shares The amount of USDM shares to simulate redeeming
+     * @param shares The amount of shares to simulate redeeming
      * @return assets The amount of underlying assets that would be withdrawn
      */
     function previewRedeem(uint256 shares) external view returns (uint256 assets);
@@ -151,26 +150,26 @@ interface IERC7575Vault {
     function maxDeposit(address receiver) external view returns (uint256);
 
     /**
-     * @notice Returns the maximum amount of USDM shares that can be minted for a given receiver
+     * @notice Returns the maximum amount of shares that can be minted for a given receiver
      * @dev Takes into account vault capacity limits
      * @param receiver The address that would receive the minted shares
-     * @return The maximum amount of USDM shares that can be minted
+     * @return The maximum amount of shares that can be minted
      */
     function maxMint(address receiver) external view returns (uint256);
 
     /**
      * @notice Returns the maximum amount of assets that can be withdrawn by a given owner
      * @dev Takes into account owner's share balance and vault capacity limits
-     * @param owner The address that owns the USDM shares to be burned
+     * @param owner The address that owns the shares to be burned
      * @return The maximum amount of underlying assets that can be withdrawn
      */
     function maxWithdraw(address owner) external view returns (uint256);
 
     /**
-     * @notice Returns the maximum amount of USDM shares that can be redeemed by a given owner
+     * @notice Returns the maximum amount of shares that can be redeemed by a given owner
      * @dev Takes into account owner's share balance and vault capacity limits
-     * @param owner The address that owns the USDM shares to be burned
-     * @return The maximum amount of USDM shares that can be redeemed
+     * @param owner The address that owns the shares to be burned
+     * @return The maximum amount of shares that can be redeemed
      */
     function maxRedeem(address owner) external view returns (uint256);
 }

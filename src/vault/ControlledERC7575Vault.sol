@@ -12,7 +12,7 @@ import { tryGetAssetDecimals } from "../utils/tryGetAssetDecimals.sol";
 /**
  * @title ControlledERC7575Vault
  * @notice A base vault implementation that conforms to ERC7575 standards and can be managed by a controller
- * @dev This contract serves as the foundation for individual asset vaults in the USDM ecosystem.
+ * @dev This contract serves as the foundation for individual asset vaults in the ecosystem.
  * It handles decimal normalization, controller integration, and implements the core ERC7575 vault operations.
  * The vault automatically normalizes all asset amounts to 18 decimals for consistent cross-vault calculations,
  * regardless of the underlying asset's actual decimal places.
@@ -91,9 +91,9 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     }
 
     /**
-     * @notice Returns the address of the share token (USDM)
-     * @dev All vaults share the same USDM token as their share representation
-     * @return The address of the USDM token contract managed by the controller
+     * @notice Returns the address of the share token
+     * @dev All vaults share the same share token as their share representation
+     * @return The address of the share token contract managed by the controller
      */
     function share() external view returns (address) {
         return _controller.usdm();
@@ -162,7 +162,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     /**
      * @notice Deposits assets into the vault and mints shares to the receiver
      * @dev Transfers assets from the caller, normalizes the amount, and delegates to the controller
-     * for share minting. The controller handles the actual USDM token minting and any
+     * for share minting. The controller handles the actual share token minting and any
      * cross-vault considerations like dynamic pricing.
      *
      * Requirements:
@@ -184,7 +184,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     /**
      * @notice Mints a specific amount of shares and deposits the required assets
      * @dev Calculates the required assets through the controller, then transfers assets
-     * from the caller. The controller handles the actual USDM token minting.
+     * from the caller. The controller handles the actual share token minting.
      * If `shares` is non-zero, the calculated `assets` must also be non-zero to prevent
      * rounding down to zero, which would result in free share minting. The function
      * reverts with `RoundingAssetsToZero` if this condition is violated.

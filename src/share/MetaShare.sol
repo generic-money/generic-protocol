@@ -9,7 +9,7 @@ import { IMetaShare, IERC7575Share } from "../interfaces/IMetaShare.sol";
 import { IController } from "../interfaces/IController.sol";
 
 /**
- * @title USDM Stablecoin
+ * @title MetaShare Token
  * @notice A synthetic asset backed by multiple stablecoin vaults, serving as the Share contract
  * in the ERC7575 Multi-asset vault standard.
  * @dev This contract implements controlled minting and burning capabilities with owner-based
@@ -24,20 +24,20 @@ import { IController } from "../interfaces/IController.sol";
 contract MetaShare is Ownable2Step, ERC20, IMetaShare {
     /**
      * @notice Error thrown when attempting to renounce ownership.
-     * @dev USDM intentionally disables ownership renunciation to ensure the contract
+     * @dev MetaShare intentionally disables ownership renunciation to ensure the contract
      * always has an owner for mint/burn access control.
      */
     error RenounceOwnershipDisabled();
 
     /**
-     * @notice Initializes the USDM token with metadata and sets the owner.
+     * @notice Initializes the MetaShare token with metadata and sets the owner.
      * @dev The owner address gets mint/burn privileges.
      * @param controller Address to be set as the owner
      */
     constructor(address controller, string memory name, string memory symbol) Ownable(controller) ERC20(name, symbol) { }
 
     /**
-     * @notice Mints new USDM tokens to the specified address, increasing total supply.
+     * @notice Mints new MetaShare tokens to the specified address, increasing total supply.
      * @dev Only callable by the owner. Increases both total supply and recipient balance.
      *
      * Requirements:
@@ -82,7 +82,7 @@ contract MetaShare is Ownable2Step, ERC20, IMetaShare {
     }
 
     /**
-     * @notice Renouncing ownership is intentionally disabled for USDM.
+     * @notice Renouncing ownership is intentionally disabled for MetaShare.
      * @dev This function always reverts to ensure the contract always has an owner
      * for mint/burn access control. This prevents accidental or malicious loss
      * of administrative control.
