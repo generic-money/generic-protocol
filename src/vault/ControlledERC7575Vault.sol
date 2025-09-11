@@ -96,7 +96,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return The address of the share token contract managed by the controller
      */
     function share() external view returns (address) {
-        return _controller.usdm();
+        return _controller.share();
     }
 
     /**

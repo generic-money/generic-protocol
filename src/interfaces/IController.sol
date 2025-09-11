@@ -20,7 +20,7 @@ interface IController {
      * @notice Returns the address of the share token contract
      * @return The address of the share token
      */
-    function usdm() external view returns (address);
+    function share() external view returns (address);
 
     /**
      * @notice Calculates shares to mint and mints share tokens based on deposited assets

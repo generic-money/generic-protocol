@@ -14,7 +14,7 @@ contract DummyController is IController {
         return address(0);
     }
 
-    function usdm() external pure returns (address) {
+    function share() external pure returns (address) {
         return address(0);
     }
 
