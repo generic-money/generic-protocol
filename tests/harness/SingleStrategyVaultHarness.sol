@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { SingleStrategyVault, IController, IERC20, IYearnTokenizedStrategy } from "../../src/vault/SingleStrategyVault.sol";
+import {
+    SingleStrategyVault, IController, IERC20, IYearnTokenizedStrategy
+} from "../../src/vault/SingleStrategyVault.sol";
 
 contract SingleStrategyVaultHarness is SingleStrategyVault {
     constructor(
