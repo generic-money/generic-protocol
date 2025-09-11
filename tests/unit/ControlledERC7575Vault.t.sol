@@ -247,21 +247,14 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
         assertEq(vault.mint(shares, receiver), assets);
     }
 
-    function testFuzz_shouldRevert_whenRoundingNonZeroNormalizedAssetsToZero(
-        uint256 decimals,
-        uint256 normalizedAssets
-    )
-        public
-    {
+    function testFuzz_shouldApplyCeilRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
         vm.assume(decimals < 18);
-        normalizedAssets = bound(normalizedAssets, 1, 10 ** (18 - decimals) - 1);
 
-        vm.mockCall(controller, abi.encodeWithSelector(IController.mint.selector), abi.encode(normalizedAssets));
+        vm.mockCall(controller, abi.encodeWithSelector(IController.mint.selector), abi.encode(10 ** 18 + 1));
 
-        vm.expectRevert(abi.encodeWithSelector(Vault.RoundingAssetsToZero.selector));
         vm.prank(caller);
-        vault.mint(shares, receiver);
+        assertEq(vault.mint(shares, receiver), 10 ** decimals + 1);
     }
 }
 
@@ -391,6 +384,16 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
         vm.prank(caller);
         vault.redeem(shares, receiver, owner);
     }
+
+    function testFuzz_shouldApplyFloorRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        vm.assume(decimals < 18);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.redeem.selector), abi.encode(10 ** 18 + 1));
+
+        vm.prank(caller);
+        assertEq(vault.redeem(shares, receiver, owner), 10 ** decimals);
+    }
 }
 
 contract ControlledERC7575Vault_PreviewDeposit_Test is ControlledERC7575VaultTest {
@@ -440,6 +443,15 @@ contract ControlledERC7575Vault_PreviewMint_Test is ControlledERC7575VaultTest {
         uint256 originalAssets = assets / 10 ** (18 - decimals);
 
         assertEq(vault.previewMint(shares), originalAssets);
+    }
+
+    function testFuzz_shouldApplyCeilRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        vm.assume(decimals < 18);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewMint.selector), abi.encode(10 ** 18 + 1));
+
+        assertEq(vault.previewMint(shares), 10 ** decimals + 1);
     }
 }
 
@@ -491,13 +503,23 @@ contract ControlledERC7575Vault_PreviewRedeem_Test is ControlledERC7575VaultTest
 
         assertEq(vault.previewRedeem(shares), originalAssets);
     }
+
+    function testFuzz_shouldApplyFloorRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        vm.assume(decimals < 18);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.previewRedeem.selector), abi.encode(10 ** 18 + 1));
+
+        assertEq(vault.previewRedeem(shares), 10 ** decimals);
+    }
 }
 
 contract ControlledERC7575Vault_MaxDeposit_Test is ControlledERC7575VaultTest {
+    address receiver = makeAddr("receiver");
+
     function testFuzz_shouldReturnControllerMaxDeposit(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
 
-        address receiver = makeAddr("receiver");
         uint256 normalizedAssets = 420e18;
         uint256 originalAssets = normalizedAssets / 10 ** (18 - decimals);
 
@@ -506,6 +528,15 @@ contract ControlledERC7575Vault_MaxDeposit_Test is ControlledERC7575VaultTest {
         vm.expectCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector, address(vault), receiver));
 
         assertEq(vault.maxDeposit(receiver), originalAssets);
+    }
+
+    function testFuzz_shouldApplyFloorRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        vm.assume(decimals < 18);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector), abi.encode(10 ** 18 + 1));
+
+        assertEq(vault.maxDeposit(receiver), 10 ** decimals);
     }
 }
 
@@ -523,6 +554,8 @@ contract ControlledERC7575Vault_MaxMint_Test is ControlledERC7575VaultTest {
 }
 
 contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
+    address owner = makeAddr("owner");
+
     function testFuzz_shouldReturnControllerMaxWithdraw_withAvailableBalance(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
 
@@ -533,7 +566,6 @@ contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
         uint256 additionalBalance = 500e18;
         vault.workaround_setAdditionalAvailableAssets(additionalBalance);
 
-        address owner = makeAddr("owner");
         uint256 normalizedAvailableAssets = (availableAssets + additionalBalance) * 10 ** (18 - decimals);
         vm.expectCall(
             controller,
@@ -545,6 +577,15 @@ contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
 
         uint256 assets = normalizedAssets / 10 ** (18 - decimals);
         assertEq(vault.maxWithdraw(owner), assets);
+    }
+
+    function testFuzz_shouldApplyFloorRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
+        decimals = _mockDecimals(decimals);
+        vm.assume(decimals < 18);
+
+        vm.mockCall(controller, abi.encodeWithSelector(IController.maxWithdraw.selector), abi.encode(10 ** 18 + 1));
+
+        assertEq(vault.maxWithdraw(owner), 10 ** decimals);
     }
 }
 
