@@ -574,20 +574,17 @@ contract ControlledERC7575Vault_MaxRedeem_Test is ControlledERC7575VaultTest {
 }
 
 contract ControlledERC7575Vault_RebalanceWithdraw_Test is ControlledERC7575VaultTest {
-    uint256 normalizedAssets = 420e18;
+    uint256 assets = 420e18;
 
     function test_shouldRevert_whenCallerNotController() public {
         vm.prank(makeAddr("notController"));
         vm.expectRevert(IControlledVault.CallerNotController.selector);
-        vault.rebalanceWithdraw(normalizedAssets);
+        vault.rebalanceWithdraw(assets);
     }
 
-    function testFuzz_shouldCallBeforeWithdrawCallback(uint256 decimals) public {
-        decimals = _mockDecimals(decimals);
-        uint256 assets = normalizedAssets / 10 ** (18 - decimals);
-
+    function test_shouldCallBeforeWithdrawCallback() public {
         vm.prank(controller);
-        vault.rebalanceWithdraw(normalizedAssets);
+        vault.rebalanceWithdraw(assets);
 
         (bool called, uint256 callbackAssets) = vault.beforeWithdrawCallback();
         assertTrue(called);
@@ -595,51 +592,33 @@ contract ControlledERC7575Vault_RebalanceWithdraw_Test is ControlledERC7575Vault
     }
 
     function test_shouldTransferAssetsToController() public {
-        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, controller, normalizedAssets));
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, controller, assets));
 
         vm.prank(controller);
-        vault.rebalanceWithdraw(normalizedAssets);
+        vault.rebalanceWithdraw(assets);
     }
 
     function test_shouldEmit_RebalanceWithdraw() public {
         vm.expectEmit();
-        emit IControlledVault.RebalanceWithdraw(normalizedAssets);
+        emit IControlledVault.RebalanceWithdraw(assets);
 
         vm.prank(controller);
-        vault.rebalanceWithdraw(normalizedAssets);
+        vault.rebalanceWithdraw(assets);
     }
 }
 
 contract ControlledERC7575Vault_RebalanceDeposit_Test is ControlledERC7575VaultTest {
-    uint256 normalizedAssets = 420e18;
+    uint256 assets = 420e18;
 
     function test_shouldRevert_whenCallerNotController() public {
         vm.prank(makeAddr("notController"));
         vm.expectRevert(IControlledVault.CallerNotController.selector);
-        vault.rebalanceDeposit(normalizedAssets);
+        vault.rebalanceDeposit(assets);
     }
 
-    function testFuzz_shouldRevert_whenRoundingNonZeroNormalizedAssetsToZero(
-        uint256 decimals,
-        uint256 normalizedAssets_
-    )
-        public
-    {
-        decimals = _mockDecimals(decimals);
-        vm.assume(decimals < 18);
-        normalizedAssets = bound(normalizedAssets_, 1, 10 ** (18 - decimals) - 1);
-
-        vm.expectRevert(abi.encodeWithSelector(Vault.RoundingAssetsToZero.selector));
+    function test_shouldCallAfterDepositCallback() public {
         vm.prank(controller);
-        vault.rebalanceDeposit(normalizedAssets);
-    }
-
-    function testFuzz_shouldCallAfterDepositCallback(uint256 decimals) public {
-        decimals = _mockDecimals(decimals);
-        uint256 assets = normalizedAssets / 10 ** (18 - decimals);
-
-        vm.prank(controller);
-        vault.rebalanceDeposit(normalizedAssets);
+        vault.rebalanceDeposit(assets);
 
         (bool called, uint256 callbackAssets) = vault.afterDepositCallback();
         assertTrue(called);
@@ -648,9 +627,9 @@ contract ControlledERC7575Vault_RebalanceDeposit_Test is ControlledERC7575VaultT
 
     function test_shouldEmit_RebalanceDeposit() public {
         vm.expectEmit();
-        emit IControlledVault.RebalanceDeposit(normalizedAssets);
+        emit IControlledVault.RebalanceDeposit(assets);
 
         vm.prank(controller);
-        vault.rebalanceDeposit(normalizedAssets);
+        vault.rebalanceDeposit(assets);
     }
 }

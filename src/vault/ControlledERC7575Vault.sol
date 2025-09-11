@@ -365,8 +365,8 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Withdraws assets from the vault for rebalancing purposes
      * @dev This function can only be called by the designated controller contract.
      * It's used during rebalancing operations to redistribute assets across
-     * different vaults in the protocol. The function handles decimal conversion
-     * and executes any necessary pre-withdrawal hooks.
+     * different vaults in the protocol. The function executes any necessary
+     * pre-withdrawal hooks.
      *
      * Requirements:
      * - Can only be called by the controller contract
@@ -375,13 +375,12 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * Emits:
      * - {RebalanceWithdraw} event with the withdrawn asset amount
      *
-     * @param normalizedAssets The amount of normalized assets to withdraw (in 18 decimals)
+     * @param assets The amount of assets to withdraw (in asset's native decimals)
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset drainage
      */
-    function rebalanceWithdraw(uint256 normalizedAssets) external {
+    function rebalanceWithdraw(uint256 assets) external {
         require(msg.sender == address(_controller), CallerNotController());
-        uint256 assets = _downscaleDecimals(normalizedAssets);
         _beforeWithdraw(assets);
         _asset.safeTransfer(address(_controller), assets);
         emit RebalanceWithdraw(assets);
@@ -392,8 +391,8 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @dev This function can only be called by the designated controller contract.
      * It's used during rebalancing operations to allocate assets that are already
      * present in the vault. The controller is expected to transfer the assets into
-     * the vault before calling this function. The function handles decimal conversion
-     * and executes any necessary post-deposit hooks to properly allocate the assets.
+     * the vault before calling this function. The function executes any necessary
+     * post-deposit hooks to properly allocate the assets.
      *
      * Requirements:
      * - Can only be called by the controller contract
@@ -401,14 +400,12 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * Emits:
      * - {RebalanceDeposit} event with the deposited asset amount
      *
-     * @param normalizedAssets The amount of normalized assets to deposit (in 18 decimals)
+     * @param assets The amount of assets to deposit (in asset's native decimals)
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset manipulation
      */
-    function rebalanceDeposit(uint256 normalizedAssets) external {
+    function rebalanceDeposit(uint256 assets) external {
         require(msg.sender == address(_controller), CallerNotController());
-        uint256 assets = _downscaleDecimals(normalizedAssets);
-        if (normalizedAssets > 0) require(assets > 0, RoundingAssetsToZero());
         _afterDeposit(assets);
         emit RebalanceDeposit(assets);
     }
