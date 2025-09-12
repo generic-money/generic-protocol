@@ -156,9 +156,7 @@ contract ControlledERC7575Vault_Deposit_Test is ControlledERC7575VaultTest {
         decimals = _mockDecimals(decimals);
         uint256 normalizedAssets = assets * 10 ** (18 - decimals);
 
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.deposit.selector, address(vault), normalizedAssets, receiver)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.deposit.selector, normalizedAssets, receiver));
 
         vm.prank(caller);
         vault.deposit(assets, receiver);
@@ -207,7 +205,7 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerMint() public {
-        vm.expectCall(controller, abi.encodeWithSelector(IController.mint.selector, address(vault), shares, receiver));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.mint.selector, shares, receiver));
 
         vm.prank(caller);
         vault.mint(shares, receiver);
@@ -276,8 +274,7 @@ contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
         uint256 normalizedAssets = assets * 10 ** (18 - decimals);
 
         vm.expectCall(
-            controller,
-            abi.encodeWithSelector(IController.withdraw.selector, address(vault), normalizedAssets, receiver, owner)
+            controller, abi.encodeWithSelector(IController.withdraw.selector, normalizedAssets, receiver, owner)
         );
 
         vm.prank(caller);
@@ -328,9 +325,7 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerRedeem() public {
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.redeem.selector, address(vault), shares, receiver, owner)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.redeem.selector, shares, receiver, owner));
 
         vm.prank(caller);
         vault.redeem(shares, receiver, owner);
@@ -410,9 +405,7 @@ contract ControlledERC7575Vault_PreviewDeposit_Test is ControlledERC7575VaultTes
         decimals = _mockDecimals(decimals);
         uint256 normalizedAssets = assets * 10 ** (18 - decimals);
 
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.previewDeposit.selector, address(vault), normalizedAssets)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewDeposit.selector, normalizedAssets));
 
         vault.previewDeposit(assets);
     }
@@ -433,7 +426,7 @@ contract ControlledERC7575Vault_PreviewMint_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerPreviewMint_withShares() public {
-        vm.expectCall(controller, abi.encodeWithSelector(IController.previewMint.selector, address(vault), shares));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewMint.selector, shares));
 
         vault.previewMint(shares);
     }
@@ -469,9 +462,7 @@ contract ControlledERC7575Vault_PreviewWithdraw_Test is ControlledERC7575VaultTe
         decimals = _mockDecimals(decimals);
         uint256 normalizedAssets = assets * 10 ** (18 - decimals);
 
-        vm.expectCall(
-            controller, abi.encodeWithSelector(IController.previewWithdraw.selector, address(vault), normalizedAssets)
-        );
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewWithdraw.selector, normalizedAssets));
 
         vault.previewWithdraw(assets);
     }
@@ -492,7 +483,7 @@ contract ControlledERC7575Vault_PreviewRedeem_Test is ControlledERC7575VaultTest
     }
 
     function test_shouldCallControllerPreviewRedeem_withShares() public {
-        vm.expectCall(controller, abi.encodeWithSelector(IController.previewRedeem.selector, address(vault), shares));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.previewRedeem.selector, shares));
 
         vault.previewRedeem(shares);
     }
@@ -525,7 +516,7 @@ contract ControlledERC7575Vault_MaxDeposit_Test is ControlledERC7575VaultTest {
 
         vm.mockCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector), abi.encode(normalizedAssets));
 
-        vm.expectCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector, address(vault), receiver));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.maxDeposit.selector, receiver));
 
         assertEq(vault.maxDeposit(receiver), originalAssets);
     }
@@ -547,7 +538,7 @@ contract ControlledERC7575Vault_MaxMint_Test is ControlledERC7575VaultTest {
 
         vm.mockCall(controller, abi.encodeWithSelector(IController.maxMint.selector), abi.encode(shares));
 
-        vm.expectCall(controller, abi.encodeWithSelector(IController.maxMint.selector, address(vault), receiver));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.maxMint.selector, receiver));
 
         assertEq(vault.maxMint(receiver), shares);
     }
@@ -568,8 +559,7 @@ contract ControlledERC7575Vault_MaxWithdraw_Test is ControlledERC7575VaultTest {
 
         uint256 normalizedAvailableAssets = (availableAssets + additionalBalance) * 10 ** (18 - decimals);
         vm.expectCall(
-            controller,
-            abi.encodeWithSelector(IController.maxWithdraw.selector, address(vault), owner, normalizedAvailableAssets)
+            controller, abi.encodeWithSelector(IController.maxWithdraw.selector, owner, normalizedAvailableAssets)
         );
 
         uint256 normalizedAssets = 420e18;
@@ -606,8 +596,7 @@ contract ControlledERC7575Vault_MaxRedeem_Test is ControlledERC7575VaultTest {
         address owner = makeAddr("owner");
         uint256 normalizedAvailableAssets = (availableAssets + additionalBalance) * 10 ** (18 - decimals);
         vm.expectCall(
-            controller,
-            abi.encodeWithSelector(IController.maxRedeem.selector, address(vault), owner, normalizedAvailableAssets)
+            controller, abi.encodeWithSelector(IController.maxRedeem.selector, owner, normalizedAvailableAssets)
         );
 
         assertEq(vault.maxRedeem(owner), shares);

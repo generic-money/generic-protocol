@@ -178,7 +178,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The amount of shares minted (normalized to 18 decimals)
      */
     function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
-        shares = _controller.deposit(address(this), _upscaleDecimals(assets), receiver);
+        shares = _controller.deposit(_upscaleDecimals(assets), receiver);
         _deposit(receiver, assets, shares);
     }
 
@@ -201,7 +201,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return assets The amount of assets deposited (in asset's native decimals)
      */
     function mint(uint256 shares, address receiver) external returns (uint256 assets) {
-        assets = _downscaleDecimals(_controller.mint(address(this), shares, receiver), Math.Rounding.Ceil);
+        assets = _downscaleDecimals(_controller.mint(shares, receiver), Math.Rounding.Ceil);
         _deposit(receiver, assets, shares);
     }
 
@@ -224,7 +224,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The amount of shares burned (normalized to 18 decimals)
      */
     function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares) {
-        shares = _controller.withdraw(address(this), _upscaleDecimals(assets), receiver, owner);
+        shares = _controller.withdraw(_upscaleDecimals(assets), receiver, owner);
         _withdraw(receiver, owner, assets, shares);
     }
 
@@ -251,7 +251,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return assets The amount of assets withdrawn (in asset's native decimals)
      */
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets) {
-        assets = _downscaleDecimals(_controller.redeem(address(this), shares, receiver, owner), Math.Rounding.Floor);
+        assets = _downscaleDecimals(_controller.redeem(shares, receiver, owner), Math.Rounding.Floor);
         if (shares > 0) require(assets > 0, RoundingAssetsToZero());
         _withdraw(receiver, owner, assets, shares);
     }
@@ -264,7 +264,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The amount of shares that would be minted (normalized to 18 decimals)
      */
     function previewDeposit(uint256 assets) external view returns (uint256 shares) {
-        return _controller.previewDeposit(address(this), _upscaleDecimals(assets));
+        return _controller.previewDeposit(_upscaleDecimals(assets));
     }
 
     /**
@@ -282,7 +282,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return assets The amount of assets that would be required (in asset's native decimals)
      */
     function previewMint(uint256 shares) external view returns (uint256 assets) {
-        return _downscaleDecimals(_controller.previewMint(address(this), shares), Math.Rounding.Ceil);
+        return _downscaleDecimals(_controller.previewMint(shares), Math.Rounding.Ceil);
     }
 
     /**
@@ -293,7 +293,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The amount of shares that would be burned (normalized to 18 decimals)
      */
     function previewWithdraw(uint256 assets) external view returns (uint256 shares) {
-        return _controller.previewWithdraw(address(this), _upscaleDecimals(assets));
+        return _controller.previewWithdraw(_upscaleDecimals(assets));
     }
 
     /**
@@ -311,7 +311,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return assets The amount of assets that would be withdrawn (in asset's native decimals)
      */
     function previewRedeem(uint256 shares) external view returns (uint256 assets) {
-        return _downscaleDecimals(_controller.previewRedeem(address(this), shares), Math.Rounding.Floor);
+        return _downscaleDecimals(_controller.previewRedeem(shares), Math.Rounding.Floor);
     }
 
     /**
@@ -322,7 +322,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return assets The maximum amount of assets that can be deposited (in asset's native decimals)
      */
     function maxDeposit(address receiver) external view returns (uint256 assets) {
-        return _downscaleDecimals(_controller.maxDeposit(address(this), receiver), Math.Rounding.Floor);
+        return _downscaleDecimals(_controller.maxDeposit(receiver), Math.Rounding.Floor);
     }
 
     /**
@@ -333,7 +333,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The maximum amount of shares that can be minted (normalized to 18 decimals)
      */
     function maxMint(address receiver) external view returns (uint256 shares) {
-        return _controller.maxMint(address(this), receiver);
+        return _controller.maxMint(receiver);
     }
 
     /**
@@ -346,7 +346,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     function maxWithdraw(address owner) external view returns (uint256 assets) {
         return _downscaleDecimals(
-            _controller.maxWithdraw(address(this), owner, _upscaleDecimals(_availableAssets())), Math.Rounding.Floor
+            _controller.maxWithdraw(owner, _upscaleDecimals(_availableAssets())), Math.Rounding.Floor
         );
     }
 
@@ -358,7 +358,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @return shares The maximum amount of shares that can be redeemed (normalized to 18 decimals)
      */
     function maxRedeem(address owner) external view returns (uint256 shares) {
-        return _controller.maxRedeem(address(this), owner, _upscaleDecimals(_availableAssets()));
+        return _controller.maxRedeem(owner, _upscaleDecimals(_availableAssets()));
     }
 
     /**

@@ -18,51 +18,51 @@ contract DummyController is IController {
         return address(0);
     }
 
-    function deposit(address, uint256 assets, address) external pure returns (uint256 shares) {
+    function deposit(uint256 assets, address) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function mint(address, uint256 shares, address) external pure returns (uint256 assets) {
+    function mint(uint256 shares, address) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function withdraw(address, uint256 assets, address, address) external pure returns (uint256 shares) {
+    function withdraw(uint256 assets, address, address) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function redeem(address, uint256 shares, address, address) external pure returns (uint256 assets) {
+    function redeem(uint256 shares, address, address) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function previewDeposit(address, uint256 assets) external pure returns (uint256 shares) {
+    function previewDeposit(uint256 assets) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function previewMint(address, uint256 shares) external pure returns (uint256 assets) {
+    function previewMint(uint256 shares) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function previewWithdraw(address, uint256 assets) external pure returns (uint256 shares) {
+    function previewWithdraw(uint256 assets) external pure returns (uint256 shares) {
         return assets;
     }
 
-    function previewRedeem(address, uint256 shares) external pure returns (uint256 assets) {
+    function previewRedeem(uint256 shares) external pure returns (uint256 assets) {
         return shares;
     }
 
-    function maxDeposit(address, address) external pure returns (uint256) {
+    function maxDeposit(address) external pure returns (uint256) {
         return type(uint256).max;
     }
 
-    function maxMint(address, address) external pure returns (uint256) {
+    function maxMint(address) external pure returns (uint256) {
         return type(uint256).max;
     }
 
-    function maxWithdraw(address, address, uint256 availableAssets) external pure returns (uint256) {
+    function maxWithdraw(address, uint256 availableAssets) external pure returns (uint256) {
         return availableAssets;
     }
 
-    function maxRedeem(address, address, uint256 availableAssets) external pure returns (uint256) {
+    function maxRedeem(address, uint256 availableAssets) external pure returns (uint256) {
         return availableAssets;
     }
 }
