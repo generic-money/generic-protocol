@@ -55,6 +55,10 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     error ZeroController();
     /**
+    * @notice Thrown when the asset's decimals cannot be fetched
+     */
+    error NoDecimals();
+    /**
      * @notice Thrown when the underlying asset has more decimals than the normalized standard
      */
     error AssetDecimalsTooHigh();
@@ -85,10 +89,9 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
         _controller = controller_;
 
         (bool success, uint8 assetDecimals) = tryGetAssetDecimals(asset_);
-        if (success) {
-            require(assetDecimals <= NORMALIZED_ASSET_DECIMALS, AssetDecimalsTooHigh());
-            _decimalsOffset = NORMALIZED_ASSET_DECIMALS - assetDecimals;
-        }
+        require(success, NoDecimals());
+        require(assetDecimals <= NORMALIZED_ASSET_DECIMALS, AssetDecimalsTooHigh());
+        _decimalsOffset = NORMALIZED_ASSET_DECIMALS - assetDecimals;
     }
 
     /**
