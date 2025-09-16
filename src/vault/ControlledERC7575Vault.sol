@@ -66,6 +66,10 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Thrown when rounding non-zero normalized assets to zero
      */
     error RoundingAssetsToZero();
+    /**
+     * @notice Thrown when attempting to deposit or withdraw zero assets or shares
+     */
+    error ZeroAssetsOrShares();
 
     /**
      * @notice Constructs a new ControlledERC7575Vault
@@ -418,6 +422,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @custom:security Uses SafeERC20 for secure token transfers
      */
     function _deposit(address receiver, uint256 assets, uint256 shares) private {
+        require(assets > 0 && shares > 0, ZeroAssetsOrShares());
         _asset.safeTransferFrom(msg.sender, address(this), assets);
         _afterDeposit(assets);
         emit Deposit(msg.sender, receiver, assets, shares);
@@ -436,6 +441,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @custom:security Uses SafeERC20 for secure token transfers
      */
     function _withdraw(address receiver, address owner, uint256 assets, uint256 shares) private {
+        require(assets > 0 && shares > 0, ZeroAssetsOrShares());
         _beforeWithdraw(assets);
         _asset.safeTransfer(receiver, assets);
         emit Withdraw(msg.sender, receiver, owner, assets, shares);

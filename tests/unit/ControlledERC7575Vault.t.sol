@@ -169,6 +169,20 @@ contract ControlledERC7575Vault_Deposit_Test is ControlledERC7575VaultTest {
         vault.deposit(assets, receiver);
     }
 
+    function test_shouldRevert_whenZeroAssets() public {
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.deposit(0, receiver);
+    }
+
+    function test_shouldRevert_whenZeroShares() public {
+        vm.mockCall(controller, abi.encodeWithSelector(IController.deposit.selector), abi.encode(0));
+
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.deposit(assets, receiver);
+    }
+
     function test_shouldTransferAssetsToVault() public {
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, caller, address(vault), assets));
 
@@ -216,6 +230,20 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
 
         vm.prank(caller);
         vault.mint(shares, receiver);
+    }
+
+    function test_shouldRevert_whenZeroAssets() public {
+        vm.mockCall(controller, abi.encodeWithSelector(IController.mint.selector), abi.encode(0));
+
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.mint(shares, receiver);
+    }
+
+    function test_shouldRevert_whenZeroShares() public {
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.mint(0, receiver);
     }
 
     function testFuzz_shouldTransferOriginalAssetsToVault(uint256 decimals) public {
@@ -288,6 +316,20 @@ contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
         vault.withdraw(assets, receiver, owner);
     }
 
+    function test_shouldRevert_whenZeroAssets() public {
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.withdraw(0, receiver, owner);
+    }
+
+    function test_shouldRevert_whenZeroShares() public {
+        vm.mockCall(controller, abi.encodeWithSelector(IController.withdraw.selector), abi.encode(0));
+
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.withdraw(assets, receiver, owner);
+    }
+
     function test_shouldTransferAssetsToReceiver() public {
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, receiver, assets));
 
@@ -336,6 +378,20 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
 
         vm.prank(caller);
         vault.redeem(shares, receiver, owner);
+    }
+
+    function test_shouldRevert_whenZeroAssets() public {
+        vm.mockCall(controller, abi.encodeWithSelector(IController.redeem.selector), abi.encode(0));
+
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.redeem(shares, receiver, owner);
+    }
+
+    function test_shouldRevert_whenZeroShares() public {
+        vm.prank(caller);
+        vm.expectRevert(Vault.ZeroAssetsOrShares.selector);
+        vault.redeem(0, receiver, owner);
     }
 
     function testFuzz_shouldTransferOriginalAssetsToReceiver(uint256 decimals) public {
