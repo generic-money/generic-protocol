@@ -274,13 +274,6 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Previews the amount of assets required to mint a given amount of shares
      * @dev Simulates a mint operation without executing it. Delegates to the controller
      * for asset calculation based on current pricing, then denormalizes the result.
-     *
-     * Note: This function can return 0 assets even for non-zero shares input due to
-     * rounding down during decimal conversion. Unlike the actual `mint` function, this
-     * preview does not revert when rounding occurs - it simply returns the rounded result.
-     * Callers should be aware that a preview returning 0 assets for non-zero shares
-     * would cause the actual `mint` function to revert with `RoundingAssetsToZero`.
-     *
      * @param shares The amount of shares to preview minting (normalized to 18 decimals)
      * @return assets The amount of assets that would be required (in asset's native decimals)
      */
