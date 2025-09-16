@@ -70,13 +70,12 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
     /**
      * @notice Constructs a new ControlledERC7575Vault
      * @dev Initializes the vault with the specified asset and controller. Automatically determines
-     * the decimal offset needed to normalize asset amounts to 18 decimals. If the asset's
-     * decimals cannot be determined, the offset defaults to 0 (assuming 18 decimals).
+     * the decimal offset needed to normalize asset amounts to 18 decimals.
      *
      * Requirements:
      * - `asset_` must not be the zero address
      * - `controller_` must not be the zero address
-     * - If asset decimals can be determined, they must not exceed 18
+     * - asset decimals must not exceed 18
      *
      * @param asset_ The ERC20 token that this vault will manage
      * @param controller_ The controller contract that will manage this vault
@@ -291,13 +290,6 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Previews the amount of assets that would be withdrawn for a given share redemption
      * @dev Simulates a redemption operation without executing it. Delegates to the controller
      * for asset calculation based on current pricing, then denormalizes the result.
-     *
-     * Note: This function can return 0 assets even for non-zero shares input due to
-     * rounding down during decimal conversion. Unlike the actual `redeem` function, this
-     * preview does not revert when rounding occurs - it simply returns the rounded result.
-     * Callers should be aware that a preview returning 0 assets for non-zero shares
-     * would cause the actual `redeem` function to revert with `ZeroAssetsOrShares`.
-     *
      * @param shares The amount of shares to preview redeeming (normalized to 18 decimals)
      * @return assets The amount of assets that would be withdrawn (in asset's native decimals)
      */
