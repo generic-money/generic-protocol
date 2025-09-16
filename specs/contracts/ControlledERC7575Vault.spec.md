@@ -19,6 +19,8 @@ ControlledERC7575Vault is a base vault implementation that manages individual co
 
 ### Contract Hierarchy
 ```
+ReentrancyGuardTransient (OpenZeppelin)
+    ↑
 IERC7575Vault (interface)
     ↑
 IControlledVault (interface)
@@ -60,8 +62,9 @@ uint8 internal immutable _decimalsOffset;   // Decimal offset for normalization 
 ```solidity
 error ZeroAsset();              // Thrown when asset address is zero
 error ZeroController();         // Thrown when controller address is zero
+error NoDecimals();             // Thrown when the asset's decimals cannot be fetched
 error AssetDecimalsTooHigh();   // Thrown when asset has more than 18 decimals
-error RoundingAssetsToZero();   // Thrown when rounding non-zero normalized assets to zero
+error ZeroAssetsOrShares();     // Thrown when attempting to deposit or withdraw zero assets or shares
 error CallerNotController();    // Thrown when non-controller tries to call controller-only functions (from IControlledVault)
 ```
 
@@ -82,12 +85,13 @@ constructor(IERC20 asset_, IController controller_)
 **Validation**:
 - `asset_` must not be the zero address
 - `controller_` must not be the zero address
-- If asset decimals can be determined, they must not exceed 18
+- Asset decimals must be successfully fetchable
+- Asset decimals must not exceed 18
 
 **State Changes**:
 - Sets immutable asset and controller addresses
 - Calculates and sets decimal offset for 18-decimal normalization
-- If asset decimals cannot be determined, offset defaults to 0 (assumes 18 decimals)
+- Reverts with `NoDecimals` if asset decimals cannot be determined
 
 ---
 
@@ -108,6 +112,16 @@ constructor(IERC20 asset_, IController controller_)
 **Access Control**: External view
 
 **Returns**: The address of the underlying asset ERC20 contract
+
+---
+
+### controller() → address
+
+**Description**: Returns the address of the controller contract that manages this vault
+
+**Access Control**: External view
+
+**Returns**: The address of the controller contract
 
 ---
 
@@ -132,6 +146,36 @@ constructor(IERC20 asset_, IController controller_)
 **Implementation**: Calls `totalAssets()` and upscales to 18 decimals
 
 **Returns**: Total assets normalized to 18 decimals
+
+---
+
+### convertToShares(uint256 assets) → uint256
+
+**Description**: Converts an amount of assets to the equivalent amount of shares
+
+**Access Control**: External view
+
+**Parameters**:
+- `assets`: The amount of assets to convert (in asset's native decimals)
+
+**Implementation**: In this implementation, shares are 1:1 with normalized assets (18 decimals) due to missing dynamic pricing context that would be required for more complex calculations
+
+**Returns**: The equivalent amount of shares (normalized to 18 decimals)
+
+---
+
+### convertToAssets(uint256 shares) → uint256
+
+**Description**: Converts an amount of shares to the equivalent amount of assets
+
+**Access Control**: External view
+
+**Parameters**:
+- `shares`: The amount of shares to convert (normalized 18 decimals)
+
+**Implementation**: In this implementation, shares are 1:1 with normalized assets (18 decimals) due to missing dynamic pricing context that would be required for more complex calculations. Uses floor rounding when converting back to native decimals.
+
+**Returns**: The equivalent amount of assets (in asset's native decimals)
 
 ---
 
@@ -171,15 +215,13 @@ constructor(IERC20 asset_, IController controller_)
 - `receiver`: Address to receive USDM shares
 
 **Implementation Flow**:
-1. Delegates to controller for asset calculation and share minting
-2. Validates rounding protection: if shares > 0, then calculated assets must be > 0
-3. Transfers calculated assets from caller to vault
-4. Calls `_afterDeposit()` hook for custom logic
-5. Emits Deposit event
+1. Delegates to controller for asset calculation and share minting (uses ceiling rounding for assets calculation)
+2. Transfers calculated assets from caller to vault
+3. Calls `_afterDeposit()` hook for custom logic
+4. Emits Deposit event
 
 **Validation**:
-- If `shares` > 0, then calculated `assets` must be > 0 (prevents free share minting)
-- Reverts with `RoundingAssetsToZero` if non-zero shares would result in zero assets
+- Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
 
 **State Changes**:
 - Vault receives calculated assets from user
@@ -207,6 +249,9 @@ constructor(IERC20 asset_, IController controller_)
 3. Transfers assets from vault to receiver
 4. Emits Withdraw event
 
+**Validation**:
+- Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
+
 **State Changes**:
 - Controller burns USDM shares from owner
 - Vault transfers assets to receiver
@@ -228,15 +273,13 @@ constructor(IERC20 asset_, IController controller_)
 - `owner`: Address that owns the shares to be burned
 
 **Implementation Flow**:
-1. Delegates to controller for asset calculation and share burning
-2. Validates rounding protection: if shares > 0, then calculated assets must be > 0
-3. Calls `_beforeWithdraw()` hook to prepare liquidity
-4. Transfers calculated assets from vault to receiver
-5. Emits Withdraw event
+1. Delegates to controller for asset calculation and share burning (uses floor rounding for assets calculation)
+2. Calls `_beforeWithdraw()` hook to prepare liquidity
+3. Transfers calculated assets from vault to receiver
+4. Emits Withdraw event
 
 **Validation**:
-- If `shares` > 0, then calculated `assets` must be > 0 (prevents burning shares for zero assets)
-- Reverts with `RoundingAssetsToZero` if non-zero shares would result in zero assets
+- Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
 
 **State Changes**:
 - Controller burns USDM shares from owner
@@ -247,25 +290,45 @@ constructor(IERC20 asset_, IController controller_)
 
 ---
 
-### rebalanceWithdraw(uint256 normalizedAssets)
+### rebalanceWithdraw(uint256 assets)
 
 **Description**: Withdraws assets for rebalancing operations
 
 **Access Control**: External, only callable by controller
 
 **Parameters**:
-- `normalizedAssets`: Amount of normalized assets to withdraw (in 18 decimals)
+- `assets`: Amount of assets to withdraw (in asset's native decimals)
 
 **Implementation Flow**:
 1. Validates caller is controller (reverts with `CallerNotController` if not)
-2. Converts normalized amount to asset's native decimals
-3. Calls `_beforeWithdraw()` hook to prepare liquidity
-4. Transfers assets to controller
-5. Emits RebalanceWithdraw event
+2. Calls `_beforeWithdraw()` hook to prepare liquidity
+3. Transfers assets to controller
+4. Emits RebalanceWithdraw event
 
 **State Changes**:
 - Vault transfers assets to controller
 - May trigger strategy withdrawal via hooks
+
+---
+
+### rebalanceDeposit(uint256 assets)
+
+**Description**: Deposits assets into the vault during rebalancing operations
+
+**Access Control**: External, only callable by controller
+
+**Parameters**:
+- `assets`: Amount of assets to deposit (in asset's native decimals)
+
+**Implementation Flow**:
+1. Validates caller is controller (reverts with `CallerNotController` if not)
+2. Calls `_afterDeposit()` hook for post-deposit processing
+3. Emits RebalanceDeposit event
+
+**Note**: The controller is expected to transfer the assets into the vault before calling this function
+
+**State Changes**:
+- May trigger strategy allocation via hooks
 
 ---
 
@@ -276,18 +339,16 @@ constructor(IERC20 asset_, IController controller_)
 - Returns shares that would be minted (18 decimals)
 
 **previewMint(uint256 shares) → uint256 assets**
-- Simulates mint, delegates to controller and denormalizes result
+- Simulates mint, delegates to controller and denormalizes result using ceiling rounding
 - Returns assets required (native decimals)
-- **Rounding Behavior**: Can return 0 assets for non-zero shares due to rounding down during decimal conversion. Unlike the actual `mint` function, this preview does not revert when rounding occurs. Callers should be aware that a preview returning 0 assets for non-zero shares would cause the actual `mint` function to revert with `RoundingAssetsToZero`.
 
 **previewWithdraw(uint256 assets) → uint256 shares**
 - Simulates withdrawal, delegates to controller with normalized assets
 - Returns shares that would be burned (18 decimals)
 
 **previewRedeem(uint256 shares) → uint256 assets**
-- Simulates redemption, delegates to controller and denormalizes result
+- Simulates redemption, delegates to controller and denormalizes result using floor rounding
 - Returns assets that would be withdrawn (native decimals)
-- **Rounding Behavior**: Can return 0 assets for non-zero shares due to rounding down during decimal conversion. Unlike the actual `redeem` function, this preview does not revert when rounding occurs. Callers should be aware that a preview returning 0 assets for non-zero shares would cause the actual `redeem` function to revert with `RoundingAssetsToZero`.
 
 ---
 
@@ -350,14 +411,15 @@ constructor(IERC20 asset_, IController controller_)
 
 ---
 
-### _downscaleDecimals(uint256 value) → uint256
+### _downscaleDecimals(uint256 value, Math.Rounding rounding) → uint256
 
 **Description**: Converts normalized amount back to asset's native decimals
 
 **Parameters**:
 - `value`: The amount in normalized 18 decimals
+- `rounding`: The rounding mode to use (Floor or Ceil)
 
-**Implementation**: Divides by 10^decimalsOffset to scale down to native decimals
+**Implementation**: Divides by 10^decimalsOffset to scale down to native decimals, applying the specified rounding mode
 
 **Returns**: The amount scaled down to asset's native decimals
 
@@ -372,10 +434,14 @@ constructor(IERC20 asset_, IController controller_)
 - `assets`: Amount of assets being deposited (native decimals)
 - `shares`: Amount of shares being minted (18 decimals)
 
+**Validation**:
+- Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
+
 **Implementation Flow**:
-1. Transfers assets from caller to vault using SafeERC20
-2. Calls `_afterDeposit()` hook for custom post-deposit logic
-3. Emits Deposit event
+1. Validates assets and shares are non-zero
+2. Transfers assets from caller to vault using SafeERC20
+3. Calls `_afterDeposit()` hook for custom post-deposit logic
+4. Emits Deposit event
 
 ---
 
@@ -389,10 +455,14 @@ constructor(IERC20 asset_, IController controller_)
 - `assets`: Amount of assets being withdrawn (native decimals)
 - `shares`: Amount of shares being burned (18 decimals)
 
+**Validation**:
+- Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
+
 **Implementation Flow**:
-1. Calls `_beforeWithdraw()` hook for liquidity preparation
-2. Transfers assets from vault to receiver using SafeERC20
-3. Emits Withdraw event
+1. Validates assets and shares are non-zero
+2. Calls `_beforeWithdraw()` hook for liquidity preparation
+3. Transfers assets from vault to receiver using SafeERC20
+4. Emits Withdraw event
 
 ---
 
@@ -419,7 +489,8 @@ Base Operation → Virtual Hook → Child Contract Override → Custom Logic
 ### Decimal Handling
 - Automatic normalization prevents decimal-related vulnerabilities
 - Consistent 18-decimal standard across all controller operations
-- `mint()` and `redeem()` functions include validation to prevent rounding non-zero normalized assets to zero, which could lead to free share minting or burning shares without receiving assets
+- `mint()` and `redeem()` functions include validation to prevent zero asset/share operations via `ZeroAssetsOrShares` error
+- Proper rounding modes used in calculations (ceiling for mint, floor for redeem)
 
 ### Controller Integration
 - All pricing decisions delegated to controller for consistency
