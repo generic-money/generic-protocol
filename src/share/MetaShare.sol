@@ -66,18 +66,21 @@ contract MetaShare is Ownable2Step, ERC20, IMetaShare {
      * - Caller must be the owner
      * - `from` cannot be the zero address
      * - `from` must have sufficient balance
+     * - If `from` is different from `spender`, `spender` must have allowance for `from`'s tokens
      *
      * Emits:
      * - {Burn} event with source address and amount
      * - {Transfer} event from source address to zero address
      *
      * @param from Address to burn tokens from
+     * @param spender Address initiating the burn (for allowance checks if different from `from`)
      * @param amount Amount of tokens to burn
      *
      * @custom:security Owner-only access prevents unauthorized deflation
      */
-    function burn(address from, uint256 amount) external onlyOwner {
+    function burn(address from, address spender, uint256 amount) external onlyOwner {
         _burn(from, amount);
+        if (from != spender) _spendAllowance(from, spender, amount);
         emit Burn(from, amount);
     }
 
