@@ -73,6 +73,7 @@ contract MetaShare_Mint_Test is MetaShareTest {
 
 contract MetaShare_Burn_Test is MetaShareTest {
     address from = makeAddr("from");
+    address spender = from;
     uint256 initialBalance = 100 ether;
 
     function setUp() public override {
@@ -86,10 +87,25 @@ contract MetaShare_Burn_Test is MetaShareTest {
         amount = bound(amount, 0, initialBalance);
 
         vm.prank(owner);
-        share.burn(from, amount);
+        share.burn(from, spender, amount);
 
         assertEq(share.totalSupply(), initialBalance - amount);
         assertEq(share.balanceOf(from), initialBalance - amount);
+    }
+
+    function test_shouldSpendAllowance() public {
+        uint256 amount = initialBalance / 2;
+        spender = makeAddr("spender");
+
+        vm.prank(from);
+        share.approve(spender, amount);
+
+        vm.prank(owner);
+        share.burn(from, spender, amount);
+
+        assertEq(share.totalSupply(), initialBalance - amount);
+        assertEq(share.balanceOf(from), initialBalance - amount);
+        assertEq(share.allowance(from, spender), 0);
     }
 
     function testFuzz_shouldEmit_Burn(uint256 amount) public {
@@ -99,7 +115,7 @@ contract MetaShare_Burn_Test is MetaShareTest {
         emit IMetaShare.Burn(from, amount);
 
         vm.prank(owner);
-        share.burn(from, amount);
+        share.burn(from, spender, amount);
     }
 
     function testFuzz_shouldRevert_whenNotOwner(address notOwner) public {
@@ -107,13 +123,13 @@ contract MetaShare_Burn_Test is MetaShareTest {
 
         vm.prank(notOwner);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        share.burn(from, 1);
+        share.burn(from, spender, 1);
     }
 
     function test_shouldRevert_whenFromZero() public {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidSender.selector, address(0)));
-        share.burn(address(0), 1);
+        share.burn(address(0), spender, 1);
     }
 
     function testFuzz_shouldRevert_whenInsufficientBalance(uint256 amount) public {
@@ -123,7 +139,17 @@ contract MetaShare_Burn_Test is MetaShareTest {
         vm.expectRevert(
             abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, from, initialBalance, amount)
         );
-        share.burn(from, amount);
+        share.burn(from, spender, amount);
+    }
+
+    function test_shouldRevert_whenSpenderNotApproved() public {
+        spender = makeAddr("spender");
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, spender, 0, initialBalance)
+        );
+        vm.prank(owner);
+        share.burn(from, spender, initialBalance);
     }
 }
 

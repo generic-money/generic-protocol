@@ -337,7 +337,7 @@ contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
         uint256 normalizedAssets = assets * 10 ** (18 - decimals);
 
         vm.expectCall(
-            controller, abi.encodeWithSelector(IController.withdraw.selector, normalizedAssets, receiver, owner)
+            controller, abi.encodeWithSelector(IController.withdraw.selector, normalizedAssets, caller, owner)
         );
 
         vm.prank(caller);
@@ -416,7 +416,7 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
     }
 
     function test_shouldCallControllerRedeem() public {
-        vm.expectCall(controller, abi.encodeWithSelector(IController.redeem.selector, shares, receiver, owner));
+        vm.expectCall(controller, abi.encodeWithSelector(IController.redeem.selector, shares, caller, owner));
 
         vm.prank(caller);
         vault.redeem(shares, receiver, owner);

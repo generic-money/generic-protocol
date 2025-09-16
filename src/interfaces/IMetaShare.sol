@@ -65,13 +65,15 @@ interface IMetaShare is IERC7575Share {
      * - Caller must be the owner
      * - `from` address must not be zero
      * - `from` must have sufficient balance
+     * - If `from` is different from `spender`, `spender` must have allowance for `from`'s tokens
      *
      * Emits:
      * - {Burn} event with source address and amount
      * - {Transfer} event from source address to zero address
      *
      * @param from Address to burn tokens from
+     * @param spender Address initiating the burn (for allowance checks if different from `from`)
      * @param amount Amount of tokens to burn
      */
-    function burn(address from, uint256 amount) external;
+    function burn(address from, address spender, uint256 amount) external;
 }
