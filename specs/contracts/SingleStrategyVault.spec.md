@@ -22,6 +22,8 @@ IERC7575Vault (interface)
     ↑
 IControlledVault (interface)
     ↑
+ReentrancyGuardTransient (OpenZeppelin security)
+    ↑
 ControlledERC7575Vault (base implementation)
     ↑
 SingleStrategyVault (strategy integration)
@@ -34,7 +36,7 @@ SingleStrategyVault (strategy integration)
 - **SafeERC20**: OpenZeppelin's safe ERC20 transfer utilities
 
 ### Inheritance Tree
-- `ControlledERC7575Vault` - Base ERC7575 vault with controller integration and decimal normalization
+- `ControlledERC7575Vault` - Base ERC7575 vault with controller integration, decimal normalization, and reentrancy protection
 
 ## 3. Interface Definition
 
@@ -103,7 +105,7 @@ constructor(
 )
 ```
 
-**Description**: Initializes the SingleStrategyVault with asset, controller, strategy, and manager
+**Description**: Constructs a new SingleStrategyVault with asset, controller, strategy, and manager. Approves the strategy to spend unlimited vault assets for efficient deposits. Manager can be zero address, in which case manual allocation/deallocation and threshold setting are disabled. All deposits are automatically deployed to the strategy as default autoAllocationThreshold is zero.
 
 **Parameters**:
 - `asset_`: The underlying ERC20 asset that the vault accepts
@@ -229,7 +231,7 @@ constructor(
 
 ### _additionalOwnedAssets() → uint256
 
-**Description**: Calculates assets owned by the vault through strategy allocation
+**Description**: Calculates assets owned by the vault but not held directly in the vault
 
 **Override**: From ControlledERC7575Vault base implementation
 
@@ -378,6 +380,10 @@ totalAssets() → vault balance + _additionalOwnedAssets()
 - Automatic deallocation ensures withdrawals can always be fulfilled
 - Available assets calculation includes strategy liquidity
 - Hooks provide flexible asset management without breaking core vault operations
+
+### Reentrancy Protection
+- Inherits reentrancy protection from `ReentrancyGuardTransient` via `ControlledERC7575Vault`
+- Transient storage optimization reduces gas costs for reentrancy checks
 
 ## 10. Gas Optimization
 
