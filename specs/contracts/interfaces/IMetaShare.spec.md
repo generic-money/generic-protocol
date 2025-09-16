@@ -68,15 +68,17 @@ interface IMetaShare is IERC7575Share {
      * - Caller must be the owner
      * - `from` address must not be zero
      * - `from` must have sufficient balance
+     * - If `from` is different from `spender`, `spender` must have allowance for `from`'s tokens
      *
      * Emits:
      * - {Burn} event with source address and amount
      * - {Transfer} event from source address to zero address
      *
      * @param from Address to burn tokens from
+     * @param spender Address initiating the burn (for allowance checks if different from `from`)
      * @param amount Amount of tokens to burn
      */
-    function burn(address from, uint256 amount) external;
+    function burn(address from, address spender, uint256 amount) external;
 }
 ```
 
@@ -144,7 +146,7 @@ interface IMetaShare is IERC7575Share {
 
 ---
 
-### burn(address from, uint256 amount)
+### burn(address from, address spender, uint256 amount)
 
 **Description**: Burns tokens from the specified address, decreasing total supply
 
@@ -152,16 +154,19 @@ interface IMetaShare is IERC7575Share {
 
 **Parameters**:
 - `from`: Address to burn tokens from
+- `spender`: Address initiating the burn (for allowance checks if different from `from`)
 - `amount`: Amount of tokens to burn
 
 **Requirements**:
 - Caller must be the owner
 - `from` address must not be zero
 - `from` must have sufficient balance
+- If `from` is different from `spender`, `spender` must have allowance for `from`'s tokens
 
 **State Changes**:
 - Decreases total supply by `amount`
 - Decreases `from` address balance by `amount`
+- If `from` != `spender`, decreases allowance of `spender` for `from` by `amount`
 
 **Events**:
 - `Burn(from, amount)`
@@ -169,7 +174,8 @@ interface IMetaShare is IERC7575Share {
 
 **Implementation Notes**:
 - This function decreases both the total supply and the target address's balance
-- The implementing contract must handle access control and balance validation
+- When `from` != `spender`, the function checks and decreases the allowance
+- The implementing contract must handle access control and balance/allowance validation
 
 ## 6. Inherited Functionality
 
@@ -212,6 +218,8 @@ Standard ERC20 functions:
 - Owner: ✅ (must be enforced by implementing contract)
 - User: ❌
 - External Contract: ❌
+
+**Note**: The burn function includes allowance checks when `from` != `spender`, allowing authorized burning of tokens on behalf of another address.
 
 **ERC20 Operations**:
 - Owner: ✅

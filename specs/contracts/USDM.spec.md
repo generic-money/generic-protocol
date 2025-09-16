@@ -68,7 +68,7 @@ All functionality is inherited from MetaShare. See MetaShare specification for d
 
 ### Core Functions (from MetaShare)
 - `mint(address to, uint256 amount)` - Owner-only minting
-- `burn(address from, uint256 amount)` - Owner-only burning
+- `burn(address from, address spender, uint256 amount)` - Owner-only burning with allowance checks
 - `vault(address asset)` - Returns vault address for an asset
 - `supportsInterface(bytes4 interfaceId)` - Interface detection
 - `renounceOwnership()` - Disabled, always reverts
@@ -95,7 +95,7 @@ USDM serves as:
 ### Controller Relationship
 The controller (owner) can:
 - Mint USDM tokens when users deposit assets
-- Burn USDM tokens when users redeem assets
+- Burn USDM tokens when users redeem assets (with allowance checks if burning on behalf of another address)
 - Manage the relationship between assets and their corresponding vaults
 - Coordinate rebalancing operations across vaults
 

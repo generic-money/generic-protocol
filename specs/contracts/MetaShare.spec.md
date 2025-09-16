@@ -126,7 +126,7 @@ constructor(address controller, string memory name, string memory symbol)
 
 ---
 
-### burn(address from, uint256 amount)
+### burn(address from, address spender, uint256 amount)
 
 **Description**: Burns tokens from the specified address, decreasing total supply
 
@@ -134,21 +134,25 @@ constructor(address controller, string memory name, string memory symbol)
 
 **Parameters**:
 - `from`: Address to burn tokens from
+- `spender`: Address initiating the burn (for allowance checks if different from `from`)
 - `amount`: Amount of tokens to burn
 
 **Requirements**:
 - Caller must be the owner
 - `from` cannot be the zero address (enforced by ERC20 `_burn`)
 - `from` must have sufficient balance (enforced by ERC20 `_burn`)
+- If `from` is different from `spender`, `spender` must have allowance for `from`'s tokens
 
 **Implementation Flow**:
 1. Validates caller is owner (via `onlyOwner`)
 2. Calls internal `_burn(from, amount)` from ERC20
-3. Emits custom `Burn(from, amount)` event
+3. If `from != spender`, calls `_spendAllowance(from, spender, amount)` to check and decrease allowance
+4. Emits custom `Burn(from, amount)` event
 
 **State Changes**:
 - Decreases `_totalSupply` by `amount`
 - Decreases `_balances[from]` by `amount`
+- If `from != spender`, decreases `_allowances[from][spender]` by `amount`
 
 **Events Emitted**:
 - `Burn(from, amount)` - Custom event for burning transparency
@@ -158,10 +162,12 @@ constructor(address controller, string memory name, string memory symbol)
 - `OwnableUnauthorizedAccount(address account)` - When caller is not owner
 - `ERC20InsufficientBalance(address from, uint256 balance, uint256 needed)` - When insufficient balance
 - `ERC20InvalidSender(address sender)` - When `from` is zero address
+- `ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)` - When insufficient allowance
 
 **Security Notes**:
 - Owner-only access prevents unauthorized deflation
-- Uses OpenZeppelin's battle-tested `_burn` implementation
+- Uses OpenZeppelin's battle-tested `_burn` and `_spendAllowance` implementations
+- Allowance checks ensure proper authorization when burning on behalf of another address
 
 ---
 
@@ -309,6 +315,8 @@ return interfaceId == type(IERC165).interfaceId
 - User: ❌
 - External Contract: ❌
 
+**Note**: The burn function includes allowance checks when `from` != `spender`, allowing authorized burning of tokens on behalf of another address.
+
 **Ownership Management**:
 - Owner: ✅ (two-step transfer only)
 - renounceOwnership: ❌ (always reverts)
@@ -357,7 +365,7 @@ contract Controller {
 
     function redeem(uint256 shares) external {
         // Burn MetaShare tokens from user
-        metaShare.burn(user, shares);
+        metaShare.burn(user, user, shares);
         // Withdraw assets from vaults to user
     }
 }
