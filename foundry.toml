@@ -32,6 +32,10 @@
   tab_width = 4
   wrap_comments = true
 
+[lint]
+  exclude_lints = ["screaming-snake-case-immutable"]
+  ignore = ["**/*Harness.sol"]
+
 [rpc_endpoints]
   arbitrum = "https://arbitrum-one-rpc.publicnode.com"
   avalanche = "https://avalanche-c-chain-rpc.publicnode.com"
@@ -39,7 +43,7 @@
   bnb_smart_chain = "https://bsc-dataseed.binance.org"
   gnosis_chain = "https://rpc.gnosischain.com"
   localhost = "http://localhost:8545"
-  mainnet = "https://eth-mainnet.g.alchemy.com/v2/${API_KEY_ALCHEMY}"
+  mainnet = "https://ethereum.publicnode.com"
   optimism = "https://optimism-rpc.publicnode.com"
   polygon = "https://polygon-bor-rpc.publicnode.com"
   sepolia = "https://ethereum-sepolia-rpc.publicnode.com"

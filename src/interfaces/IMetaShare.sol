@@ -4,10 +4,10 @@ pragma solidity >=0.8.0;
 import { IERC7575Share } from "./IERC7575Share.sol";
 
 /**
- * @title IUSDM Interface
- * @notice Interface for the USDM stablecoin token with controlled minting and burning capabilities.
+ * @title IMetaShare Interface
+ * @notice Interface for the MetaShare token with controlled minting and burning capabilities.
  * @dev This interface extends ERC20 functionality to include administrative functions for token
- * supply management with proper access control. The USDM token is an ERC20-compliant token
+ * supply management with proper access control. The MetaShare token is an ERC20-compliant token
  * that serves as a synthetic asset backed by multiple stablecoin vaults.
  *
  * Key Features:
@@ -19,7 +19,7 @@ import { IERC7575Share } from "./IERC7575Share.sol";
  * - burn(): Only owner
  * - ERC20 operations: All users
  */
-interface IUSDM is IERC7575Share {
+interface IMetaShare is IERC7575Share {
     /**
      * @notice Emitted when new tokens are minted to an address.
      * @dev This event is emitted after successful execution of the mint function.
