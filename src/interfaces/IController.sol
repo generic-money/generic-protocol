@@ -44,21 +44,21 @@ interface IController {
      * @notice Calculates shares to burn and burns them for asset withdrawal
      * @dev Called by vaults before they transfer assets. Handles conversion logic and share burning
      * @param assets The amount of assets to be withdrawn by the vault
-     * @param receiver The address that will receive the withdrawn assets from the vault
+     * @param spender The address that is burning the shares
      * @param owner The address that owns the shares being burned
      * @return shares The amount of shares burned from the owner
      */
-    function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares);
+    function withdraw(uint256 assets, address spender, address owner) external returns (uint256 shares);
 
     /**
      * @notice Burns specified shares and calculates equivalent asset amount
      * @dev Called by vaults to burn share tokens and determine asset transfer amounts
      * @param shares The amount of shares to burn
-     * @param receiver The address that will receive the assets from the vault
+     * @param spender The address that is burning the shares
      * @param owner The address that owns the shares being burned
      * @return assets The amount of assets the vault should transfer to the receiver
      */
-    function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets);
+    function redeem(uint256 shares, address spender, address owner) external returns (uint256 assets);
 
     /**
      * @notice Calculates the amount of shares that would be minted for a given asset amount
