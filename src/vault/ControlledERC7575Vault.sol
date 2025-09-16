@@ -4,6 +4,7 @@ pragma solidity 0.8.29;
 import { IERC20 } from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+import { ReentrancyGuardTransient } from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
 import { IControlledVault } from "../interfaces/IControlledVault.sol";
 import { IController } from "../interfaces/IController.sol";
@@ -25,7 +26,7 @@ import { tryGetAssetDecimals } from "../utils/tryGetAssetDecimals.sol";
  * - Extensible hooks for custom vault implementations
  * - Safe asset transfers using OpenZeppelin's SafeERC20
  */
-contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
+contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, IControlledVault {
     using SafeERC20 for IERC20;
 
     /**
@@ -55,7 +56,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     error ZeroController();
     /**
-    * @notice Thrown when the asset's decimals cannot be fetched
+     * @notice Thrown when the asset's decimals cannot be fetched
      */
     error NoDecimals();
     /**
@@ -179,7 +180,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @param receiver The address that will receive the minted shares
      * @return shares The amount of shares minted (normalized to 18 decimals)
      */
-    function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
+    function deposit(uint256 assets, address receiver) external nonReentrant returns (uint256 shares) {
         shares = _controller.deposit(_upscaleDecimals(assets), receiver);
         _deposit(receiver, assets, shares);
     }
@@ -202,7 +203,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @param receiver The address that will receive the minted shares
      * @return assets The amount of assets deposited (in asset's native decimals)
      */
-    function mint(uint256 shares, address receiver) external returns (uint256 assets) {
+    function mint(uint256 shares, address receiver) external nonReentrant returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.mint(shares, receiver), Math.Rounding.Ceil);
         _deposit(receiver, assets, shares);
     }
@@ -225,7 +226,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @param owner The address that owns the shares being burned
      * @return shares The amount of shares burned (normalized to 18 decimals)
      */
-    function withdraw(uint256 assets, address receiver, address owner) external returns (uint256 shares) {
+    function withdraw(uint256 assets, address receiver, address owner) external nonReentrant returns (uint256 shares) {
         shares = _controller.withdraw(_upscaleDecimals(assets), receiver, owner);
         _withdraw(receiver, owner, assets, shares);
     }
@@ -248,7 +249,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @param owner The address that owns the shares being burned
      * @return assets The amount of assets withdrawn (in asset's native decimals)
      */
-    function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets) {
+    function redeem(uint256 shares, address receiver, address owner) external nonReentrant returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.redeem(shares, receiver, owner), Math.Rounding.Floor);
         _withdraw(receiver, owner, assets, shares);
     }
@@ -362,7 +363,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset drainage
      */
-    function rebalanceWithdraw(uint256 assets) external {
+    function rebalanceWithdraw(uint256 assets) external nonReentrant {
         require(msg.sender == address(_controller), CallerNotController());
         _beforeWithdraw(assets);
         _asset.safeTransfer(address(_controller), assets);
@@ -387,7 +388,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset manipulation
      */
-    function rebalanceDeposit(uint256 assets) external {
+    function rebalanceDeposit(uint256 assets) external nonReentrant {
         require(msg.sender == address(_controller), CallerNotController());
         _afterDeposit(assets);
         emit RebalanceDeposit(assets);

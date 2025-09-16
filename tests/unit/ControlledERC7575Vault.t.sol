@@ -10,10 +10,12 @@ import {
     IController,
     IERC20,
     IERC7575Vault,
-    IControlledVault
+    IControlledVault,
+    ReentrancyGuardTransient
 } from "../../src/vault/ControlledERC7575Vault.sol";
 
 import { ControlledERC7575VaultHarness as VaultHarness } from "../harness/ControlledERC7575VaultHarness.sol";
+import { ReentrancySpy } from "../helper/ReentrancySpy.sol";
 
 abstract contract ControlledERC7575VaultTest is Test {
     VaultHarness vault;
@@ -211,6 +213,20 @@ contract ControlledERC7575Vault_Deposit_Test is ControlledERC7575VaultTest {
         vm.prank(caller);
         assertEq(vault.deposit(assets, receiver), shares);
     }
+
+    function test_shouldRevert_whenReentrant() public {
+        ReentrancySpy spy = new ReentrancySpy();
+
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.deposit.selector));
+        ReentrancySpy(controller).reenter(
+            address(vault), abi.encodeWithSelector(Vault.deposit.selector, assets, receiver)
+        );
+
+        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+        vm.prank(caller);
+        vault.deposit(assets, receiver);
+    }
 }
 
 contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
@@ -289,6 +305,18 @@ contract ControlledERC7575Vault_Mint_Test is ControlledERC7575VaultTest {
         vm.prank(caller);
         assertEq(vault.mint(shares, receiver), 10 ** decimals + 1);
     }
+
+    function test_shouldRevert_whenReentrant() public {
+        ReentrancySpy spy = new ReentrancySpy();
+
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.mint.selector));
+        ReentrancySpy(controller).reenter(address(vault), abi.encodeWithSelector(Vault.mint.selector, shares, receiver));
+
+        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+        vm.prank(caller);
+        vault.mint(shares, receiver);
+    }
 }
 
 contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
@@ -357,6 +385,20 @@ contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
     function test_shouldReturnShares() public {
         vm.prank(caller);
         assertEq(vault.withdraw(assets, receiver, owner), shares);
+    }
+
+    function test_shouldRevert_whenReentrant() public {
+        ReentrancySpy spy = new ReentrancySpy();
+
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.withdraw.selector));
+        ReentrancySpy(controller).reenter(
+            address(vault), abi.encodeWithSelector(Vault.withdraw.selector, assets, receiver, owner)
+        );
+
+        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+        vm.prank(caller);
+        vault.withdraw(assets, receiver, owner);
     }
 }
 
@@ -434,6 +476,20 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
 
         vm.prank(caller);
         assertEq(vault.redeem(shares, receiver, owner), 10 ** decimals);
+    }
+
+    function test_shouldRevert_whenReentrant() public {
+        ReentrancySpy spy = new ReentrancySpy();
+
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
+        vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.redeem.selector));
+        ReentrancySpy(controller).reenter(
+            address(vault), abi.encodeWithSelector(Vault.redeem.selector, shares, receiver, owner)
+        );
+
+        vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+        vm.prank(caller);
+        vault.redeem(shares, receiver, owner);
     }
 }
 
