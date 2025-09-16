@@ -51,23 +51,19 @@ interface IControlledVault {
     function totalNormalizedAssets() external view returns (uint256);
 
     /**
-     * @notice Withdraws a specified amount of normalized assets from the vault for rebalancing
+     * @notice Withdraws a specified amount of assets from the vault for rebalancing
      * @dev This function can only be called by the designated controller contract.
      * It's typically used during rebalancing operations to redistribute assets
-     * across different vaults. The normalized asset amount uses 18 decimals
-     * regardless of the underlying asset's actual decimals - the vault handles
-     * the decimal scaling internally
-     * @param normalizedAssets The amount of normalized assets to withdraw (in 18 decimals)
+     * across different vaults.
+     * @param assets The amount of assets to withdraw (in asset's native decimals)
      */
-    function rebalanceWithdraw(uint256 normalizedAssets) external;
+    function rebalanceWithdraw(uint256 assets) external;
 
     /**
-     * @notice Deposits a specified amount of normalized assets into the vault after rebalancing
+     * @notice Deposits a specified amount of assets into the vault after rebalancing
      * @dev This function can only be called by the designated controller contract.
      * It's typically used to add assets back into the vault following a rebalancing operation.
-     * The normalized asset amount uses 18 decimals regardless of the underlying asset's
-     * actual decimals - the vault handles the decimal scaling internally.
-     * @param normalizedAssets The amount of normalized assets to deposit (in 18 decimals)
+     * @param assets The amount of assets to deposit (in asset's native decimals)
      */
-    function rebalanceDeposit(uint256 normalizedAssets) external;
+    function rebalanceDeposit(uint256 assets) external;
 }
