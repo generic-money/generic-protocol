@@ -63,10 +63,6 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     error AssetDecimalsTooHigh();
     /**
-     * @notice Thrown when rounding non-zero normalized assets to zero
-     */
-    error RoundingAssetsToZero();
-    /**
      * @notice Thrown when attempting to deposit or withdraw zero assets or shares
      */
     error ZeroAssetsOrShares();
@@ -239,15 +235,11 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * @notice Redeems a specific amount of shares for assets
      * @dev Burns shares from the owner through the controller, calculates the assets
      * to withdraw, then transfers assets to the receiver.
-     * If `shares` is non-zero, the calculated `assets` must also be non-zero to prevent
-     * burning shares without receiving any assets in return due to rounding down to zero.
-     * The function reverts with `RoundingAssetsToZero` if this condition is violated.
      *
      * Requirements:
      * - If caller is not the owner, they must have sufficient allowance
      * - `shares` must not exceed the maximum redemption limit
      * - Vault must have sufficient available assets
-     * - If `shares` > 0, then calculated `assets` must be > 0 (no rounding to zero)
      *
      * Emits:
      * - {Withdraw} event with the withdrawal details
@@ -259,7 +251,6 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      */
     function redeem(uint256 shares, address receiver, address owner) external returns (uint256 assets) {
         assets = _downscaleDecimals(_controller.redeem(shares, receiver, owner), Math.Rounding.Floor);
-        if (shares > 0) require(assets > 0, RoundingAssetsToZero());
         _withdraw(receiver, owner, assets, shares);
     }
 
@@ -305,7 +296,7 @@ contract ControlledERC7575Vault is IERC7575Vault, IControlledVault {
      * rounding down during decimal conversion. Unlike the actual `redeem` function, this
      * preview does not revert when rounding occurs - it simply returns the rounded result.
      * Callers should be aware that a preview returning 0 assets for non-zero shares
-     * would cause the actual `redeem` function to revert with `RoundingAssetsToZero`.
+     * would cause the actual `redeem` function to revert with `ZeroAssetsOrShares`.
      *
      * @param shares The amount of shares to preview redeeming (normalized to 18 decimals)
      * @return assets The amount of assets that would be withdrawn (in asset's native decimals)

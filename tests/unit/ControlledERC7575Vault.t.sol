@@ -426,23 +426,6 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
         assertEq(vault.redeem(shares, receiver, owner), assets);
     }
 
-    function testFuzz_shouldRevert_whenRoundingNonZeroNormalizedAssetsToZero(
-        uint256 decimals,
-        uint256 normalizedAssets
-    )
-        public
-    {
-        decimals = _mockDecimals(decimals);
-        vm.assume(decimals < 18);
-        normalizedAssets = bound(normalizedAssets, 1, 10 ** (18 - decimals) - 1);
-
-        vm.mockCall(controller, abi.encodeWithSelector(IController.redeem.selector), abi.encode(normalizedAssets));
-
-        vm.expectRevert(abi.encodeWithSelector(Vault.RoundingAssetsToZero.selector));
-        vm.prank(caller);
-        vault.redeem(shares, receiver, owner);
-    }
-
     function testFuzz_shouldApplyFloorRounding_whenRemainderAfterDecimalsDownScaling(uint256 decimals) public {
         decimals = _mockDecimals(decimals);
         vm.assume(decimals < 18);
