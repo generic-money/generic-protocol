@@ -34,6 +34,13 @@ interface IControlledVault {
     error CallerNotController();
 
     /**
+     * @notice Returns the address of the underlying asset managed by the vault
+     * @dev This is typically an ERC20 token address that the vault holds and manages
+     * @return The address of the underlying asset
+     */
+    function asset() external view returns (address);
+
+    /**
      * @notice Returns the address of the controller contract that manages this vault
      * @dev The controller has special privileges to perform operations like rebalancing
      * @return The address of the controller contract

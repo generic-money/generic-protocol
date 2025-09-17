@@ -108,7 +108,7 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * @dev Each vault manages a single underlying asset token
      * @return The address of the underlying asset ERC20 contract
      */
-    function asset() external view returns (address) {
+    function asset() external view override(IControlledVault, IERC7575Vault) returns (address) {
         return address(_asset);
     }
 

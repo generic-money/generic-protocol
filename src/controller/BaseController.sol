@@ -6,8 +6,11 @@ import { ReentrancyGuardTransientUpgradeable } from
     "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
+import { VaultSettings } from "../struct/VaultSettings.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
+    uint256 public constant MAX_BPS = 10_000; // 100%
+
     /**
      * @notice Configuration structure for asset price feeds
      * @dev Encapsulates the oracle feed and its staleness parameters
@@ -24,4 +27,17 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev Each asset is assumed to have a corresponding {asset}/USD price feed
      */
     mapping(address asset => PriceFeed) public priceFeeds;
+
+    mapping(address vault => VaultSettings) public vaultSettings;
+    // SENTINEL_VAULTS -> Vault1 -> Vault2 -> ... -> SENTINEL_VAULTS
+    mapping(address vault => address nextVault) internal _vaults; // linked list of vaults
+    uint256 internal _vaultsCount; // number of vaults in the linked list
+
+    // todo: asset -> main vault
+
+    // Price Feed Common
+    function priceFeedExists(address asset) public view virtual returns (bool);
+
+    // Vault Common
+    function isVault(address vault) public view virtual returns (bool);
 }
