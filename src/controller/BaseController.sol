@@ -6,7 +6,6 @@ import { ReentrancyGuardTransientUpgradeable } from
     "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
-import { VaultSettings } from "../struct/VaultSettings.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     uint256 public constant MAX_BPS = 10_000; // 100%
@@ -27,6 +26,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev Each asset is assumed to have a corresponding {asset}/USD price feed
      */
     mapping(address asset => PriceFeed) public priceFeeds;
+
+    struct VaultSettings {
+        uint224 maxCapacity;
+        uint16 maxProportionality;
+        uint16 minProportionality;
+    }
 
     mapping(address vault => VaultSettings) public vaultSettings;
     // SENTINEL_VAULTS -> Vault1 -> Vault2 -> ... -> SENTINEL_VAULTS

@@ -2,7 +2,7 @@
 pragma solidity 0.8.29;
 
 import { IControlledVault } from "../interfaces/IControlledVault.sol";
-import { BaseController, VaultSettings } from "./BaseController.sol";
+import { BaseController } from "./BaseController.sol";
 
 /**
  * @title VaultManager

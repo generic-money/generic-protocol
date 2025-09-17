@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { VaultManager, IControlledVault, VaultSettings } from "../../src/controller/VaultManager.sol";
+import { VaultManager, BaseController, IControlledVault } from "../../src/controller/VaultManager.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 
@@ -44,7 +44,7 @@ abstract contract Controller_VaultManager_Test is ControllerTest {
 }
 
 contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
-    VaultSettings settings;
+    BaseController.VaultSettings settings;
 
     function testFuzz_shouldRevert_whenCallerNotVaultManager(address caller) public {
         vm.assume(caller != manager);
@@ -191,7 +191,7 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
     function setUp() public override {
         super.setUp();
 
-        VaultSettings memory settings = VaultSettings(1, 3, 2);
+        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings);
@@ -277,12 +277,12 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
 }
 
 contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultManager_Test {
-    VaultSettings settings;
+    BaseController.VaultSettings settings;
 
     function setUp() public override {
         super.setUp();
 
-        settings = VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings);
@@ -372,7 +372,7 @@ contract Controller_VaultManager_IsVault_Test is Controller_VaultManager_Test {
     function setUp() public override {
         super.setUp();
 
-        VaultSettings memory settings = VaultSettings(1, 3, 2);
+        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings);
@@ -413,7 +413,7 @@ contract Controller_VaultManager_Vaults_Test is Controller_VaultManager_Test {
     }
 
     function test_shouldReturnAllAddedVaultsInOrder() public {
-        VaultSettings memory settings = VaultSettings(1, 3, 2);
+        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings);
