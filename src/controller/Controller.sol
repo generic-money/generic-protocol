@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { VaultManager } from "./VaultManager.sol";
 import { FeeManager } from "./FeeManager.sol";
 import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
+import { RebalancingManager } from "./RebalancingManager.sol";
+import { VaultManager, VaultSettings, IControlledVault } from "./VaultManager.sol";
 
-contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager {
+contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager, RebalancingManager {
     error Controller_ZeroAdmin();
 
     constructor() {
@@ -30,5 +31,6 @@ contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryMana
         __VaultManager_init();
         __FeeManager_init(feeCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
+        __RebalancingManager_init();
     }
 }
