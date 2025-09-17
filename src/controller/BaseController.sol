@@ -6,6 +6,8 @@ import { ReentrancyGuardTransientUpgradeable } from
     "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
+import { ISwapper } from "../interfaces/ISwapper.sol";
+import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     /**
@@ -79,6 +81,9 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev This address receives fees deducted from protocol yields based on the protocolFee rate.
      */
     address public feeCollector;
+
+    ISwapper internal _swapper;
+    IYieldDistributor internal _yieldDistributor;
 
     /**
      * @notice Checks if a price feed exists for the given asset
