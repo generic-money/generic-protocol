@@ -12,36 +12,61 @@ import { BaseController } from "./BaseController.sol";
  * Inherits from BaseController for access control and basic functionality
  */
 abstract contract VaultManager is BaseController {
-    /// @notice Role identifier for vault management operations
+    /**
+     * @notice Role identifier for vault management operations
+     */
     bytes32 public constant VAULT_MANAGER_ROLE = keccak256("VAULT_MANAGER_ROLE");
-
-    /// @notice Sentinel address used as the head and tail of the vaults linked list
+    /**
+     * @notice Sentinel address used as the head and tail of the vaults linked list
+     */
     address public constant SENTINEL_VAULTS = address(0x1);
 
-    /// @notice Emitted when a new vault is added to the system
+    /**
+     * @notice Emitted when a new vault is added to the system
+     */
     event VaultAdded(address indexed vault, address indexed asset);
-    /// @notice Emitted when a vault is removed from the system
+    /**
+     * @notice Emitted when a vault is removed from the system
+     */
     event VaultRemoved(address indexed vault);
-    /// @notice Emitted when vault settings are updated
+    /**
+     * @notice Emitted when vault settings are updated
+     */
     event VaultSettingsUpdated(
         address indexed vault, uint256 maxCapacity, uint256 maxProportionality, uint256 minProportionality
     );
 
-    /// @notice Thrown when a vault's controller does not match this contract
+    /**
+     * @notice Thrown when a vault's controller does not match this contract
+     */
     error Vault_ControllerMismatch();
-    /// @notice Thrown when an invalid vault address is provided
+    /**
+     * @notice Thrown when an invalid vault address is provided
+     */
     error Vault_InvalidVault();
-    /// @notice Thrown when trying to add a vault for an asset without a price feed
+    /**
+     * @notice Thrown when trying to add a vault for an asset without a price feed
+     */
     error Vault_NoPriceFeedForAsset();
-    /// @notice Thrown when trying to remove a vault that still contains assets
+    /**
+     * @notice Thrown when trying to remove a vault that still contains assets
+     */
     error Vault_VaultNotEmpty();
-    /// @notice Thrown when the provided previous vault in the linked list is incorrect
+    /**
+     * @notice Thrown when the provided previous vault in the linked list is incorrect
+     */
     error Vault_InvalidPrevVault();
-    /// @notice Thrown when the maximum proportionality exceeds the allowed limit
+    /**
+     * @notice Thrown when the maximum proportionality exceeds the allowed limit
+     */
     error Vault_InvalidMaxProportionality();
-    /// @notice Thrown when the minimum proportionality exceeds the allowed limit
+    /**
+     * @notice Thrown when the minimum proportionality exceeds the allowed limit
+     */
     error Vault_InvalidMinProportionality();
-    /// @notice Thrown when minimum proportionality is greater than maximum proportionality
+    /**
+     * @notice Thrown when minimum proportionality is greater than maximum proportionality
+     */
     error Vault_MinProportionalityNotLessThanMax();
 
     /**
