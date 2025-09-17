@@ -25,7 +25,7 @@ abstract contract Controller_PriceFeedManager_Test is ControllerTest {
 }
 
 contract Controller_PriceFeedManager_SetPriceFeed_Test is Controller_PriceFeedManager_Test {
-    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) public {
         vm.assume(caller != manager);
 
         vm.prank(caller);
@@ -35,25 +35,25 @@ contract Controller_PriceFeedManager_SetPriceFeed_Test is Controller_PriceFeedMa
         controller.setPriceFeed(asset, feed, heartbeat);
     }
 
-    function test_shouldRevert_whenAssetIsZero() external {
+    function test_shouldRevert_whenAssetIsZero() public {
         vm.prank(manager);
         vm.expectRevert(PriceFeedManager.PriceFeed_ZeroAsset.selector);
         controller.setPriceFeed(address(0), feed, heartbeat);
     }
 
-    function test_shouldRevert_whenFeedIsZero() external {
+    function test_shouldRevert_whenFeedIsZero() public {
         vm.prank(manager);
         vm.expectRevert(PriceFeedManager.PriceFeed_ZeroFeed.selector);
         controller.setPriceFeed(asset, IChainlinkAggregatorLike(address(0)), heartbeat);
     }
 
-    function test_shouldRevert_whenHeartbeatIsZero() external {
+    function test_shouldRevert_whenHeartbeatIsZero() public {
         vm.prank(manager);
         vm.expectRevert(PriceFeedManager.PriceFeed_ZeroHeartbeat.selector);
         controller.setPriceFeed(asset, feed, 0);
     }
 
-    function testFuzz_shouldSetPriceFeed(address _feed, uint24 _heartbeat) external {
+    function testFuzz_shouldSetPriceFeed(address _feed, uint24 _heartbeat) public {
         vm.assume(_feed != address(0));
         vm.assume(_heartbeat > 0);
 
@@ -65,7 +65,7 @@ contract Controller_PriceFeedManager_SetPriceFeed_Test is Controller_PriceFeedMa
         assertEq(returnedHeartbeat, _heartbeat);
     }
 
-    function test_shouldEmit_PriceFeedUpdated() external {
+    function test_shouldEmit_PriceFeedUpdated() public {
         address feed1 = makeAddr("feed1");
         uint24 heartbeat1 = 1 hours;
         vm.expectEmit();
@@ -105,14 +105,14 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         _mockFeed(8, 1e8, block.timestamp);
     }
 
-    function testFuzz_shouldRevert_whenFeedNotExists(address _asset) external {
+    function testFuzz_shouldRevert_whenFeedNotExists(address _asset) public {
         vm.assume(_asset != asset);
 
         vm.expectRevert(PriceFeedManager.PriceFeed_FeedNotExists.selector);
         controller.getAssetPrice(_asset);
     }
 
-    function testFuzz_shouldRevert_whenPriceInvalid(int256 price) external {
+    function testFuzz_shouldRevert_whenPriceInvalid(int256 price) public {
         price = bound(price, type(int256).min, 0);
 
         _mockFeed(8, price, block.timestamp);
@@ -121,7 +121,7 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         controller.getAssetPrice(asset);
     }
 
-    function test_shouldRevert_whenPriceStale() external {
+    function test_shouldRevert_whenPriceStale() public {
         _mockFeed(8, 1e8, 10 days);
 
         vm.warp(10 days + heartbeat + controller.HEARTBEAT_BUFFER() + 1);
@@ -130,7 +130,7 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         controller.getAssetPrice(asset);
     }
 
-    function testFuzz_shouldRevert_whenDecimalsTooHigh(uint8 decimals) external {
+    function testFuzz_shouldRevert_whenDecimalsTooHigh(uint8 decimals) public {
         decimals = uint8(bound(decimals, controller.NORMALIZED_PRICE_DECIMALS() + 1, type(uint8).max));
 
         _mockFeed(decimals, 1, block.timestamp);
@@ -139,7 +139,7 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         controller.getAssetPrice(asset);
     }
 
-    function testFuzz_shouldReturnNormalizedPrice(int256 price, uint8 decimals) external {
+    function testFuzz_shouldReturnNormalizedPrice(int256 price, uint8 decimals) public {
         uint8 normalizedDecimals = controller.NORMALIZED_PRICE_DECIMALS();
         decimals = uint8(bound(decimals, 0, normalizedDecimals));
         price = bound(price, 1, type(int256).max / int256(10) ** normalizedDecimals);
@@ -150,11 +150,11 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
 }
 
 contract Controller_PriceFeedManager_PriceFeedExists_Test is Controller_PriceFeedManager_Test {
-    function test_shouldReturnFalse_whenFeedNotExists() external {
+    function test_shouldReturnFalse_whenFeedNotExists() public {
         assertFalse(controller.priceFeedExists(makeAddr("unknown asset")));
     }
 
-    function test_shouldReturnTrue_whenFeedExists() external {
+    function test_shouldReturnTrue_whenFeedExists() public {
         vm.prank(manager);
         controller.setPriceFeed(asset, feed, heartbeat);
 
