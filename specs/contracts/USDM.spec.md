@@ -17,13 +17,13 @@ USDM is a synthetic asset backed by multiple stablecoin vaults, serving as the S
 
 ### Contract Hierarchy
 ```
-USDM
-    ↓ extends
-MetaShare
-    ↓ implements
-IMetaShare, IERC7575Share, IERC20
-    ↓ inherits
 Ownable2Step, ERC20
+    ↑ inherits
+IMetaShare, IERC7575Share, IERC20
+    ↑ implements
+MetaShare
+    ↑ extends
+USDM
 ```
 
 ### External Dependencies

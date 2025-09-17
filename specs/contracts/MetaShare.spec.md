@@ -17,11 +17,11 @@ MetaShare is a synthetic asset backed by multiple stablecoin vaults, serving as 
 
 ### Contract Hierarchy
 ```
-MetaShare
-    ↓ implements
-IMetaShare, IERC7575Share, IERC20, IERC165
-    ↓ inherits
 Ownable2Step, ERC20
+    ↑ inherits
+IMetaShare, IERC7575Share, IERC20, IERC165
+    ↑ implements
+MetaShare
 ```
 
 ### External Dependencies
