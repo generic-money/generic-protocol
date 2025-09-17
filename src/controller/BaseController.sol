@@ -22,8 +22,6 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     /**
      * @notice Mapping of asset addresses to their configured price feeds
      * @dev Each asset is assumed to have a corresponding {asset}/USD price feed
-     * @param asset The address of the asset token
-     * @return feed The PriceFeed configuration containing the oracle and heartbeat
      */
     mapping(address asset => PriceFeed) public priceFeeds;
 }
