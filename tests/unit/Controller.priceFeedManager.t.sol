@@ -13,6 +13,7 @@ abstract contract Controller_PriceFeedManager_Test is ControllerTest {
     bytes32 managerRole;
     address asset = makeAddr("asset");
     IChainlinkAggregatorLike feed = IChainlinkAggregatorLike(makeAddr("feed"));
+    uint24 heartbeat = 1 hours;
 
     function setUp() public virtual override {
         super.setUp();
@@ -31,55 +32,67 @@ contract Controller_PriceFeedManager_SetPriceFeed_Test is Controller_PriceFeedMa
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
-        controller.setPriceFeed(asset, feed);
+        controller.setPriceFeed(asset, feed, heartbeat);
     }
 
     function test_shouldRevert_whenAssetIsZero() external {
         vm.prank(manager);
         vm.expectRevert(PriceFeedManager.PriceFeed_ZeroAsset.selector);
-        controller.setPriceFeed(address(0), feed);
+        controller.setPriceFeed(address(0), feed, heartbeat);
     }
 
     function test_shouldRevert_whenFeedIsZero() external {
         vm.prank(manager);
         vm.expectRevert(PriceFeedManager.PriceFeed_ZeroFeed.selector);
-        controller.setPriceFeed(asset, IChainlinkAggregatorLike(address(0)));
+        controller.setPriceFeed(asset, IChainlinkAggregatorLike(address(0)), heartbeat);
     }
 
-    function testFuzz_shouldSetPriceFeed(address _feed) external {
+    function test_shouldRevert_whenHeartbeatIsZero() external {
+        vm.prank(manager);
+        vm.expectRevert(PriceFeedManager.PriceFeed_ZeroHeartbeat.selector);
+        controller.setPriceFeed(asset, feed, 0);
+    }
+
+    function testFuzz_shouldSetPriceFeed(address _feed, uint24 _heartbeat) external {
         vm.assume(_feed != address(0));
+        vm.assume(_heartbeat > 0);
 
         vm.prank(manager);
-        controller.setPriceFeed(asset, IChainlinkAggregatorLike(_feed));
+        controller.setPriceFeed(asset, IChainlinkAggregatorLike(_feed), _heartbeat);
 
-        IChainlinkAggregatorLike returnedFeed = controller.priceFeeds(asset);
+        (IChainlinkAggregatorLike returnedFeed, uint24 returnedHeartbeat) = controller.priceFeeds(asset);
         assertEq(address(returnedFeed), _feed);
+        assertEq(returnedHeartbeat, _heartbeat);
     }
 
     function test_shouldEmit_PriceFeedUpdated() external {
         address feed1 = makeAddr("feed1");
+        uint24 heartbeat1 = 1 hours;
         vm.expectEmit();
-        emit PriceFeedManager.PriceFeedUpdated(asset, address(0), feed1);
+        emit PriceFeedManager.PriceFeedUpdated(asset, address(0), feed1, heartbeat1);
 
         vm.prank(manager);
-        controller.setPriceFeed(asset, IChainlinkAggregatorLike(feed1));
+        controller.setPriceFeed(asset, IChainlinkAggregatorLike(feed1), heartbeat1);
 
         address feed2 = makeAddr("feed2");
+        uint24 heartbeat2 = 2 hours;
         vm.expectEmit();
-        emit PriceFeedManager.PriceFeedUpdated(asset, address(feed1), address(feed2));
+        emit PriceFeedManager.PriceFeedUpdated(asset, address(feed1), address(feed2), heartbeat2);
 
         vm.prank(manager);
-        controller.setPriceFeed(asset, IChainlinkAggregatorLike(feed2));
+        controller.setPriceFeed(asset, IChainlinkAggregatorLike(feed2), heartbeat2);
     }
 }
 
 contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedManager_Test {
-    function _mockFeed(uint8 _decimals, int256 _price) internal {
+    function _mockFeed(uint8 _decimals, int256 _price, uint256 _updatedAt) internal {
         vm.mockCall(
             address(feed), abi.encodeWithSelector(IChainlinkAggregatorLike.decimals.selector), abi.encode(_decimals)
         );
         vm.mockCall(
-            address(feed), abi.encodeWithSelector(IChainlinkAggregatorLike.latestAnswer.selector), abi.encode(_price)
+            address(feed),
+            abi.encodeWithSelector(IChainlinkAggregatorLike.latestRoundData.selector),
+            abi.encode(0, _price, 0, _updatedAt, 0)
         );
     }
 
@@ -87,9 +100,9 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         super.setUp();
 
         vm.prank(manager);
-        controller.setPriceFeed(asset, feed);
+        controller.setPriceFeed(asset, feed, heartbeat);
 
-        _mockFeed(8, 1e8);
+        _mockFeed(8, 1e8, block.timestamp);
     }
 
     function testFuzz_shouldRevert_whenFeedNotExists(address _asset) external {
@@ -102,20 +115,25 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
     function testFuzz_shouldRevert_whenPriceInvalid(int256 price) external {
         price = bound(price, type(int256).min, 0);
 
-        vm.mockCall(
-            address(feed), abi.encodeWithSelector(IChainlinkAggregatorLike.latestAnswer.selector), abi.encode(price)
-        );
+        _mockFeed(8, price, block.timestamp);
 
         vm.expectRevert(PriceFeedManager.PriceFeed_InvalidPrice.selector);
+        controller.getAssetPrice(asset);
+    }
+
+    function test_shouldRevert_whenPriceStale() external {
+        _mockFeed(8, 1e8, 10 days);
+
+        vm.warp(10 days + heartbeat + controller.HEARTBEAT_BUFFER() + 1);
+
+        vm.expectRevert(PriceFeedManager.PriceFeed_StalePrice.selector);
         controller.getAssetPrice(asset);
     }
 
     function testFuzz_shouldRevert_whenDecimalsTooHigh(uint8 decimals) external {
         decimals = uint8(bound(decimals, controller.NORMALIZED_PRICE_DECIMALS() + 1, type(uint8).max));
 
-        vm.mockCall(
-            address(feed), abi.encodeWithSelector(IChainlinkAggregatorLike.decimals.selector), abi.encode(decimals)
-        );
+        _mockFeed(decimals, 1, block.timestamp);
 
         vm.expectRevert(PriceFeedManager.PriceFeed_DecimalsTooHigh.selector);
         controller.getAssetPrice(asset);
@@ -125,7 +143,7 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         uint8 normalizedDecimals = controller.NORMALIZED_PRICE_DECIMALS();
         decimals = uint8(bound(decimals, 0, normalizedDecimals));
         price = bound(price, 1, type(int256).max / int256(10) ** normalizedDecimals);
-        _mockFeed(decimals, price);
+        _mockFeed(decimals, price, block.timestamp);
 
         assertEq(controller.getAssetPrice(asset), uint256(price) * 10 ** (normalizedDecimals - decimals));
     }
@@ -138,7 +156,7 @@ contract Controller_PriceFeedManager_PriceFeedExists_Test is Controller_PriceFee
 
     function test_shouldReturnTrue_whenFeedExists() external {
         vm.prank(manager);
-        controller.setPriceFeed(asset, feed);
+        controller.setPriceFeed(asset, feed, heartbeat);
 
         assertTrue(controller.priceFeedExists(asset));
     }

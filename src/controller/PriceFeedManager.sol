@@ -15,6 +15,10 @@ abstract contract PriceFeedManager is BaseController {
      */
     bytes32 public constant PRICE_FEED_MANAGER_ROLE = keccak256("PRICE_FEED_MANAGER_ROLE");
     /**
+     * @notice Buffer time for price feed heartbeats
+     */
+    uint256 public constant HEARTBEAT_BUFFER = 1 minutes;
+    /**
      * @notice Number of decimals used for normalized price representation
      */
     uint8 public constant NORMALIZED_PRICE_DECIMALS = 18;
@@ -22,7 +26,9 @@ abstract contract PriceFeedManager is BaseController {
     /**
      * @notice Emitted when a price feed is updated for an asset
      */
-    event PriceFeedUpdated(address indexed asset, address indexed oldFeed, address indexed newFeed);
+    event PriceFeedUpdated(
+        address indexed asset, address indexed oldFeed, address indexed newFeed, uint24 newHeartbeat
+    );
 
     /**
      * @notice Thrown when attempting to set a price feed for a zero address asset
@@ -33,6 +39,10 @@ abstract contract PriceFeedManager is BaseController {
      */
     error PriceFeed_ZeroFeed();
     /**
+     * @notice Thrown when the provided heartbeat value is zero
+     */
+    error PriceFeed_ZeroHeartbeat();
+    /**
      * @notice Thrown when trying to get price for an asset without a configured price feed
      */
     error PriceFeed_FeedNotExists();
@@ -40,6 +50,10 @@ abstract contract PriceFeedManager is BaseController {
      * @notice Thrown when the price feed returns an invalid (non-positive) price
      */
     error PriceFeed_InvalidPrice();
+    /**
+     * @notice Thrown when the price feed data is stale based on the configured heartbeat
+     */
+    error PriceFeed_StalePrice();
     /**
      * @notice Thrown when the price feed has more decimals than the normalized decimals
      */
@@ -58,11 +72,19 @@ abstract contract PriceFeedManager is BaseController {
      * @param asset The address of the asset to set the price feed for
      * @param feed The Chainlink aggregator interface for the asset's price feed
      */
-    function setPriceFeed(address asset, IChainlinkAggregatorLike feed) external onlyRole(PRICE_FEED_MANAGER_ROLE) {
+    function setPriceFeed(
+        address asset,
+        IChainlinkAggregatorLike feed,
+        uint24 heartbeat
+    )
+        external
+        onlyRole(PRICE_FEED_MANAGER_ROLE)
+    {
         require(asset != address(0), PriceFeed_ZeroAsset());
         require(address(feed) != address(0), PriceFeed_ZeroFeed());
-        emit PriceFeedUpdated(asset, address(priceFeeds[asset]), address(feed));
-        priceFeeds[asset] = feed;
+        require(heartbeat > 0, PriceFeed_ZeroHeartbeat());
+        emit PriceFeedUpdated(asset, address(priceFeeds[asset].feed), address(feed), heartbeat);
+        priceFeeds[asset] = PriceFeed(feed, heartbeat);
     }
 
     /**
@@ -72,13 +94,14 @@ abstract contract PriceFeedManager is BaseController {
      * @return normalizedPrice The asset's price normalized to 18 decimals
      */
     function getAssetPrice(address asset) public view returns (uint256 normalizedPrice) {
-        IChainlinkAggregatorLike feed = priceFeeds[asset];
-        require(address(feed) != address(0), PriceFeed_FeedNotExists());
+        PriceFeed memory priceFeed = priceFeeds[asset];
+        require(address(priceFeed.feed) != address(0), PriceFeed_FeedNotExists());
 
-        int256 answer = feed.latestAnswer();
+        (, int256 answer,, uint256 updatedAt,) = priceFeed.feed.latestRoundData();
         require(answer > 0, PriceFeed_InvalidPrice());
+        require(block.timestamp - updatedAt <= priceFeed.heartbeat + HEARTBEAT_BUFFER, PriceFeed_StalePrice());
 
-        uint8 decimals = feed.decimals();
+        uint8 decimals = priceFeed.feed.decimals();
         require(decimals <= NORMALIZED_PRICE_DECIMALS, PriceFeed_DecimalsTooHigh());
 
         return uint256(answer) * 10 ** (NORMALIZED_PRICE_DECIMALS - decimals);
@@ -90,6 +113,6 @@ abstract contract PriceFeedManager is BaseController {
      * @return True if a price feed is configured for the asset, false otherwise
      */
     function priceFeedExists(address asset) public view returns (bool) {
-        return address(priceFeeds[asset]) != address(0);
+        return address(priceFeeds[asset].feed) != address(0);
     }
 }

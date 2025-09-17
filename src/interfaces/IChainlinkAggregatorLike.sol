@@ -16,11 +16,18 @@ interface IChainlinkAggregatorLike {
     function decimals() external view returns (uint8);
 
     /**
-     * @notice Returns the latest price from the aggregator
-     * @dev This function provides the most recent price data available from the oracle.
-     * The returned value should be divided by 10^decimals() to get the actual price.
-     * @return The latest price as a signed integer
-     * @custom:security Always check that the returned value is positive and within expected bounds
+     * @notice Returns detailed data for the latest round of price updates
+     * @dev This function provides comprehensive information about the latest price round,
+     * including timestamps and round identifiers. It is useful for verifying the freshness
+     * and reliability of the price data.
+     * @return roundId The identifier for the latest round
+     * @return answer The latest price as a signed integer
+     * @return startedAt The timestamp when the round started
+     * @return updatedAt The timestamp when the round was last updated
+     * @return answeredInRound The round ID in which the answer was computed
      */
-    function latestAnswer() external view returns (int256);
+    function latestRoundData()
+        external
+        view
+        returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound);
 }

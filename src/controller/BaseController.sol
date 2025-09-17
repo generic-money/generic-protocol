@@ -8,6 +8,11 @@ import { ReentrancyGuardTransientUpgradeable } from
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
-    // Note: Assuming there is a price feed {asset}}/USD for every asset
-    mapping(address asset => IChainlinkAggregatorLike) public priceFeeds;
+    struct PriceFeed {
+        IChainlinkAggregatorLike feed;
+        uint24 heartbeat;
+    }
+
+    // Note: Assuming there is a price feed {asset}/USD for every asset
+    mapping(address asset => PriceFeed) public priceFeeds;
 }
