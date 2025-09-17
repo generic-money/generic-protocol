@@ -4,11 +4,7 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import {
-    Controller,
-    FeeManager,
-    PeripheryManager,
-    IYieldDistributor,
-    ISwapper
+    Controller, FeeManager, PeripheryManager, IYieldDistributor, ISwapper
 } from "../../src/controller/Controller.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
