@@ -5,7 +5,7 @@ import { FeeManager } from "./FeeManager.sol";
 import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
 import { RebalancingManager } from "./RebalancingManager.sol";
-import { VaultManager, VaultSettings, IControlledVault } from "./VaultManager.sol";
+import { VaultManager } from "./VaultManager.sol";
 
 contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager, RebalancingManager {
     error Controller_ZeroAdmin();
