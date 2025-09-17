@@ -67,6 +67,9 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     mapping(address asset => address) public vaultFor;
 
+    uint256 public protocolFee;
+    address public feeCollector;
+
     /**
      * @notice Checks if a price feed exists for the given asset
      * @dev Must be implemented by inheriting contracts to define price feed validation logic.
