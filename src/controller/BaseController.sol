@@ -8,7 +8,10 @@ import { ReentrancyGuardTransientUpgradeable } from
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
-    uint256 public constant MAX_BPS = 10_000; // 100%
+    /**
+     * @notice Maximum basis points value representing 100%
+     */
+    uint256 public constant MAX_BPS = 10_000;
 
     /**
      * @notice Configuration structure for asset price feeds
@@ -27,22 +30,57 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     mapping(address asset => PriceFeed) public priceFeeds;
 
+    /**
+     * @notice Configuration parameters for individual vaults
+     * @dev Defines operational limits and risk parameters for vault management
+     * @param maxCapacity Maximum total value that can be deposited into the vault (in asset units)
+     * @param maxProportionality Maximum proportion of total protocol assets this vault can hold (in basis points)
+     * @param minProportionality Minimum proportion of total protocol assets this vault should maintain (in basis
+     * points)
+     */
     struct VaultSettings {
         uint224 maxCapacity;
         uint16 maxProportionality;
         uint16 minProportionality;
     }
 
+    /**
+     * @notice Mapping of vault addresses to their configuration settings
+     * @dev Stores operational parameters for each registered vault including capacity and proportionality limits
+     */
     mapping(address vault => VaultSettings) public vaultSettings;
-    // SENTINEL_VAULTS -> Vault1 -> Vault2 -> ... -> SENTINEL_VAULTS
-    mapping(address vault => address nextVault) internal _vaults; // linked list of vaults
-    uint256 internal _vaultsCount; // number of vaults in the linked list
+
+    /**
+     * @notice Linked list implementation for efficient vault management
+     * @dev Structure: SENTINEL_VAULTS -> Vault1 -> Vault2 -> ... -> SENTINEL_VAULTS
+     */
+    mapping(address vault => address nextVault) internal _vaults;
+
+    /**
+     * @notice Total number of vaults currently registered in the system
+     * @dev Maintained separately for efficient count queries without requiring linked list traversal
+     */
+    uint256 internal _vaultsCount;
 
     // todo: asset -> main vault
 
-    // Price Feed Common
+    /**
+     * @notice Checks if a price feed exists for the given asset
+     * @dev Must be implemented by inheriting contracts to define price feed validation logic.
+     * This function should verify that a valid, non-zero price feed is configured
+     * for the specified asset and that it meets the contract's requirements.
+     * @param asset The address of the asset to check for price feed existence
+     * @return True if a valid price feed is configured for the asset, false otherwise
+     */
     function priceFeedExists(address asset) public view virtual returns (bool);
 
-    // Vault Common
+    /**
+     * @notice Checks if the given address is a registered vault in the system
+     * @dev Must be implemented by inheriting contracts to define vault validation logic.
+     * This function should verify that the address is properly registered in the
+     * vault linked list and meets all requirements to be considered a valid vault.
+     * @param vault The address to check for vault registration status
+     * @return True if the address is a registered and valid vault, false otherwise
+     */
     function isVault(address vault) public view virtual returns (bool);
 }
