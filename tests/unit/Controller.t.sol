@@ -4,7 +4,6 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import { Controller } from "../../src/controller/Controller.sol";
-import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
 

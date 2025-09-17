@@ -10,23 +10,39 @@ import { BaseController, IChainlinkAggregatorLike } from "./BaseController.sol";
  * All prices are normalized to 18 decimals for consistency across the protocol
  */
 abstract contract PriceFeedManager is BaseController {
-    /** @notice Role identifier for price feed management operations */
+    /**
+     * @notice Role identifier for price feed management operations
+     */
     bytes32 public constant PRICE_FEED_MANAGER_ROLE = keccak256("PRICE_FEED_MANAGER_ROLE");
-    /** @notice Number of decimals used for normalized price representation */
+    /**
+     * @notice Number of decimals used for normalized price representation
+     */
     uint8 public constant NORMALIZED_PRICE_DECIMALS = 18;
 
-    /** @notice Emitted when a price feed is updated for an asset */
+    /**
+     * @notice Emitted when a price feed is updated for an asset
+     */
     event PriceFeedUpdated(address indexed asset, address indexed oldFeed, address indexed newFeed);
 
-    /** @notice Thrown when attempting to set a price feed for a zero address asset */
+    /**
+     * @notice Thrown when attempting to set a price feed for a zero address asset
+     */
     error PriceFeed_ZeroAsset();
-    /** @notice Thrown when attempting to set a zero address as a price feed */
+    /**
+     * @notice Thrown when attempting to set a zero address as a price feed
+     */
     error PriceFeed_ZeroFeed();
-    /** @notice Thrown when trying to get price for an asset without a configured price feed */
+    /**
+     * @notice Thrown when trying to get price for an asset without a configured price feed
+     */
     error PriceFeed_FeedNotExists();
-    /** @notice Thrown when the price feed returns an invalid (non-positive) price */
+    /**
+     * @notice Thrown when the price feed returns an invalid (non-positive) price
+     */
     error PriceFeed_InvalidPrice();
-    /** @notice Thrown when the price feed has more decimals than the normalized decimals */
+    /**
+     * @notice Thrown when the price feed has more decimals than the normalized decimals
+     */
     error PriceFeed_DecimalsTooHigh();
 
     /**
