@@ -16,6 +16,7 @@ abstract contract PriceFeedManager is BaseController {
     bytes32 public constant PRICE_FEED_MANAGER_ROLE = keccak256("PRICE_FEED_MANAGER_ROLE");
     /**
      * @notice Buffer time for price feed heartbeats
+     * @dev Allows a small grace period beyond the configured heartbeat to account for minor delays
      */
     uint256 public constant HEARTBEAT_BUFFER = 1 minutes;
     /**
@@ -71,6 +72,7 @@ abstract contract PriceFeedManager is BaseController {
      * @dev Only callable by accounts with PRICE_FEED_MANAGER_ROLE
      * @param asset The address of the asset to set the price feed for
      * @param feed The Chainlink aggregator interface for the asset's price feed
+     * @param heartbeat The maximum allowed time in seconds between price updates before data is considered stale
      */
     function setPriceFeed(
         address asset,
