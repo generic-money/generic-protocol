@@ -18,6 +18,10 @@ contract ControllerHarness is Controller {
     }
 
     function workaround_setPriceFeedExists(address asset, bool exists) external {
-        priceFeeds[asset] = IChainlinkAggregatorLike(exists ? address(1) : address(0));
+        if (exists) {
+            priceFeeds[asset] = PriceFeed(IChainlinkAggregatorLike(address(1)), 1);
+        } else {
+            delete priceFeeds[asset];
+        }
     }
 }
