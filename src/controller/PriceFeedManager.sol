@@ -73,7 +73,7 @@ abstract contract PriceFeedManager is BaseController {
      */
     function getAssetPrice(address asset) public view returns (uint256 normalizedPrice) {
         IChainlinkAggregatorLike feed = priceFeeds[asset];
-        require(priceFeedExists(asset), PriceFeed_FeedNotExists());
+        require(address(feed) != address(0), PriceFeed_FeedNotExists());
 
         int256 answer = feed.latestAnswer();
         require(answer > 0, PriceFeed_InvalidPrice());
