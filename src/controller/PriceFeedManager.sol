@@ -115,7 +115,7 @@ abstract contract PriceFeedManager is BaseController {
      * @param asset The address of the asset to check
      * @return True if a price feed is configured for the asset, false otherwise
      */
-    function priceFeedExists(address asset) public view override returns (bool) {
+    function priceFeedExists(address asset) public view returns (bool) {
         return address(priceFeeds[asset].feed) != address(0);
     }
 }

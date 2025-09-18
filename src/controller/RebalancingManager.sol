@@ -5,6 +5,7 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import { BaseController } from "./BaseController.sol";
+import { VaultManager } from "./VaultManager.sol";
 import { IControlledVault } from "../interfaces/IControlledVault.sol";
 
 /**
@@ -14,7 +15,7 @@ import { IControlledVault } from "../interfaces/IControlledVault.sol";
  * with optional asset swapping if the vaults use different underlying assets.
  * It extends BaseController to inherit access control and common functionality.
  */
-abstract contract RebalancingManager is BaseController {
+abstract contract RebalancingManager is BaseController, VaultManager {
     using SafeERC20 for IERC20;
 
     /**
