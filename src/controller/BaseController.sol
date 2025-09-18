@@ -8,12 +8,15 @@ import { ReentrancyGuardTransientUpgradeable } from
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
+import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     /**
      * @notice Maximum basis points value representing 100%
      */
     uint256 public constant MAX_BPS = 10_000;
+
+    IMetaShare internal _share;
 
     /**
      * @notice Configuration structure for asset price feeds
