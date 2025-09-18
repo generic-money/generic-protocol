@@ -10,6 +10,7 @@ import { ControllerTest } from "./Controller.t.sol";
 abstract contract Controller_VaultManager_Test is ControllerTest {
     address[3] vault = [makeAddr("vault1"), makeAddr("vault2"), makeAddr("vault3")];
     address[3] asset = [makeAddr("asset1"), makeAddr("asset2"), makeAddr("asset3")];
+    BaseController.VaultSettings settings;
 
     address manager = makeAddr("manager");
     bytes32 managerRole;
@@ -19,6 +20,7 @@ abstract contract Controller_VaultManager_Test is ControllerTest {
             _vault, abi.encodeWithSelector(IControlledVault.controller.selector), abi.encode(address(controller))
         );
         vm.mockCall(_vault, abi.encodeWithSelector(IControlledVault.asset.selector), abi.encode(_asset));
+        vm.mockCall(_vault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(0));
         controller.workaround_setPriceFeedExists(_asset, true);
     }
 
@@ -44,7 +46,7 @@ abstract contract Controller_VaultManager_Test is ControllerTest {
 }
 
 contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
-    BaseController.VaultSettings settings;
+    bool isMainVaultForAsset = true;
 
     function testFuzz_shouldRevert_whenCallerNotVaultManager(address caller) public {
         vm.assume(caller != manager);
@@ -53,13 +55,13 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function test_shouldRevert_whenZeroVault() public {
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_InvalidVault.selector);
-        controller.addVault(address(0), settings);
+        controller.addVault(address(0), settings, isMainVaultForAsset);
     }
 
     function test_shouldRevert_whenSentinelVault() public {
@@ -67,16 +69,16 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_InvalidVault.selector);
-        controller.addVault(sentinel, settings);
+        controller.addVault(sentinel, settings, isMainVaultForAsset);
     }
 
     function test_shouldRevert_whenVaultAlreadyAdded() public {
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_InvalidVault.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function test_shouldRevert_whenVaultsControllerMismatch() public {
@@ -88,7 +90,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_ControllerMismatch.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function test_shouldRevert_whenNoPriceFeedForAsset() public {
@@ -96,7 +98,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_NoPriceFeedForAsset.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMaxProportionality(uint256 maxProportionality) public {
@@ -106,7 +108,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_InvalidMaxProportionality.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMinProportionality(uint256 minProportionality) public {
@@ -116,7 +118,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_InvalidMinProportionality.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMinNotLessThanMax() public {
@@ -125,19 +127,19 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
 
         vm.prank(manager);
         vm.expectRevert(VaultManager.Vault_MinProportionalityNotLessThanMax.selector);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function test_shouldAddVaultToLinkedList() public {
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
 
         address sentinel = controller.SENTINEL_VAULTS();
         assertEq(controller.exposed_vaultsLinkedList(sentinel), vault[0]);
         assertEq(controller.exposed_vaultsLinkedList(vault[0]), sentinel);
 
         vm.prank(manager);
-        controller.addVault(vault[1], settings);
+        controller.addVault(vault[1], settings, isMainVaultForAsset);
 
         assertEq(controller.exposed_vaultsLinkedList(sentinel), vault[1]);
         assertEq(controller.exposed_vaultsLinkedList(vault[1]), vault[0]);
@@ -154,7 +156,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         settings.minProportionality = minProp;
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
 
         (uint224 actualMaxCapacity, uint16 actualMaxProp, uint16 actualMinProp) = controller.vaultSettings(vault[0]);
         assertEq(actualMaxCapacity, settings.maxCapacity);
@@ -167,7 +169,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         emit VaultManager.VaultAdded(vault[0], asset[0]);
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
     }
 
     function test_shouldEmit_VaultSettingsUpdated() public {
@@ -181,7 +183,57 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         );
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, isMainVaultForAsset);
+    }
+
+    function test_shouldSetVaultAsMainForAsset_whenIsMainVaultForAssetFalse_whenNoMainVault() public {
+        vm.prank(manager);
+        controller.addVault(vault[0], settings, false);
+
+        assertEq(controller.vaultFor(asset[0]), vault[0]);
+    }
+
+    function test_shouldSetVaultAsMainForAsset_whenIsMainVaultForAssetTrue_whenOtherMainVault() public {
+        vm.prank(manager);
+        controller.addVault(vault[0], settings, true);
+
+        address mainVault = makeAddr("mainVault");
+        _mockVault(mainVault, asset[0]);
+
+        vm.prank(manager);
+        controller.addVault(mainVault, settings, true);
+
+        assertEq(controller.vaultFor(asset[0]), mainVault);
+    }
+
+    function test_shouldNotSetVaultAsMainForAsset_whenIsMainVaultForAssetFalse_whenOtherMainVault() public {
+        vm.prank(manager);
+        controller.addVault(vault[0], settings, true);
+
+        address notMainVault = makeAddr("notMainVault");
+        _mockVault(notMainVault, asset[0]);
+
+        vm.prank(manager);
+        controller.addVault(notMainVault, settings, false);
+
+        assertEq(controller.vaultFor(asset[0]), vault[0]);
+    }
+
+    function test_shouldEmit_MainVaultForAssetUpdated() public {
+        vm.expectEmit();
+        emit VaultManager.MainVaultForAssetUpdated(asset[0], address(0), vault[0]);
+
+        vm.prank(manager);
+        controller.addVault(vault[0], settings, true);
+
+        address mainVault = makeAddr("mainVault");
+        _mockVault(mainVault, asset[0]);
+
+        vm.expectEmit();
+        emit VaultManager.MainVaultForAssetUpdated(asset[0], vault[0], mainVault);
+
+        vm.prank(manager);
+        controller.addVault(mainVault, settings, true);
     }
 }
 
@@ -191,17 +243,14 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
     function setUp() public override {
         super.setUp();
 
-        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, true);
         vm.prank(manager);
-        controller.addVault(vault[1], settings);
+        controller.addVault(vault[1], settings, true);
 
         prevVault = vault[1];
-
-        vm.mockCall(vault[0], abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(0));
-        vm.mockCall(vault[1], abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(0));
     }
 
     function testFuzz_shouldRevert_whenCallerNotVaultManager(address caller) public {
@@ -274,18 +323,48 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
         vm.prank(manager);
         controller.removeVault(vault[0], prevVault);
     }
+
+    function test_shouldDeleteMainVaultForAsset_whenRemovingMainVault() public {
+        assertEq(controller.vaultFor(asset[0]), vault[0]);
+
+        vm.prank(manager);
+        controller.removeVault(vault[0], prevVault);
+
+        assertEq(controller.vaultFor(asset[0]), address(0));
+    }
+
+    function test_shouldNotDeleteMainVaultForAsset_whenRemovingNonMainVault() public {
+        address mainVault = makeAddr("mainVault");
+        _mockVault(mainVault, asset[0]);
+
+        vm.prank(manager);
+        controller.addVault(mainVault, settings, true);
+
+        assertEq(controller.vaultFor(asset[0]), mainVault);
+
+        vm.prank(manager);
+        controller.removeVault(vault[0], prevVault);
+
+        assertEq(controller.vaultFor(asset[0]), mainVault);
+    }
+
+    function test_shouldEmit_MainVaultForAssetUpdated() public {
+        vm.expectEmit();
+        emit VaultManager.MainVaultForAssetUpdated(asset[0], vault[0], address(0));
+
+        vm.prank(manager);
+        controller.removeVault(vault[0], prevVault);
+    }
 }
 
 contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultManager_Test {
-    BaseController.VaultSettings settings;
-
     function setUp() public override {
         super.setUp();
 
         settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, true);
     }
 
     function testFuzz_shouldRevert_whenCallerNotVaultManager(address caller) public {
@@ -368,18 +447,76 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     }
 }
 
+contract Controller_VaultManager_SetMainVault_Test is Controller_VaultManager_Test {
+    address mainVault = makeAddr("mainVault");
+
+    function setUp() public override {
+        super.setUp();
+
+        _mockVault(mainVault, asset[0]);
+
+        settings = BaseController.VaultSettings(1, 3, 2);
+
+        vm.prank(manager);
+        controller.addVault(mainVault, settings, true);
+        vm.prank(manager);
+        controller.addVault(vault[0], settings, false);
+    }
+
+    function testFuzz_shouldRevert_whenCallerNotVaultManager(address caller) public {
+        vm.assume(caller != manager);
+
+        vm.prank(caller);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        controller.setMainVault(vault[0]);
+    }
+
+    function test_shouldRevert_whenVaultNotAdded() public {
+        address fakeVault = makeAddr("fakeVault");
+
+        vm.expectRevert(VaultManager.Vault_InvalidVault.selector);
+        vm.prank(manager);
+        controller.setMainVault(fakeVault);
+    }
+
+    function test_shouldRevert_whenVaultIsMainVault() public {
+        vm.expectRevert(VaultManager.Vault_AlreadyMainVaultForAsset.selector);
+        vm.prank(manager);
+        controller.setMainVault(mainVault);
+    }
+
+    function test_shouldSetMainVaultForAsset() public {
+        assertEq(controller.vaultFor(asset[0]), mainVault);
+
+        vm.prank(manager);
+        controller.setMainVault(vault[0]);
+
+        assertEq(controller.vaultFor(asset[0]), vault[0]);
+    }
+
+    function test_shouldEmit_MainVaultForAssetUpdated() public {
+        vm.expectEmit();
+        emit VaultManager.MainVaultForAssetUpdated(asset[0], mainVault, vault[0]);
+
+        vm.prank(manager);
+        controller.setMainVault(vault[0]);
+    }
+}
+
 contract Controller_VaultManager_IsVault_Test is Controller_VaultManager_Test {
     function setUp() public override {
         super.setUp();
 
-        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, true);
         vm.prank(manager);
-        controller.addVault(vault[1], settings);
+        controller.addVault(vault[1], settings, true);
         vm.prank(manager);
-        controller.addVault(vault[2], settings);
+        controller.addVault(vault[2], settings, true);
     }
 
     function test_shouldReturnFalse_whenZeroAddress() public view {
@@ -416,11 +553,11 @@ contract Controller_VaultManager_Vaults_Test is Controller_VaultManager_Test {
         BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
 
         vm.prank(manager);
-        controller.addVault(vault[0], settings);
+        controller.addVault(vault[0], settings, true);
         vm.prank(manager);
-        controller.addVault(vault[1], settings);
+        controller.addVault(vault[1], settings, true);
         vm.prank(manager);
-        controller.addVault(vault[2], settings);
+        controller.addVault(vault[2], settings, true);
 
         address[] memory currentVaults = controller.vaults();
         assertEq(currentVaults.length, 3);

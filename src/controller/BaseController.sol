@@ -62,7 +62,10 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     uint256 internal _vaultsCount;
 
-    // todo: asset -> main vault
+    /**
+     * @notice Mapping of asset addresses to their designated main vaults
+     */
+    mapping(address asset => address) public vaultFor;
 
     /**
      * @notice Checks if a price feed exists for the given asset

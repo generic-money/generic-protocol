@@ -35,6 +35,10 @@ abstract contract VaultManager is BaseController {
     event VaultSettingsUpdated(
         address indexed vault, uint256 maxCapacity, uint256 maxProportionality, uint256 minProportionality
     );
+    /**
+     * @notice Emitted when the main vault for an asset is updated
+     */
+    event MainVaultForAssetUpdated(address indexed asset, address indexed oldVault, address indexed newVault);
 
     /**
      * @notice Thrown when a vault's controller does not match this contract
@@ -68,6 +72,10 @@ abstract contract VaultManager is BaseController {
      * @notice Thrown when minimum proportionality is greater than maximum proportionality
      */
     error Vault_MinProportionalityNotLessThanMax();
+    /**
+     * @notice Thrown when trying to set a vault as the main vault for an asset it already is
+     */
+    error Vault_AlreadyMainVaultForAsset();
 
     /**
      * @notice Initializes the VaultManager with an empty vaults linked list
@@ -84,8 +92,16 @@ abstract contract VaultManager is BaseController {
      * @dev The vault is inserted at the beginning of the linked list for O(1) insertion
      * @param vault The address of the vault to add
      * @param settings The configuration settings for the vault
+     * @param isMainVaultForAsset If true, sets this vault as the main vault for its asset
      */
-    function addVault(address vault, VaultSettings calldata settings) external onlyRole(VAULT_MANAGER_ROLE) {
+    function addVault(
+        address vault,
+        VaultSettings calldata settings,
+        bool isMainVaultForAsset
+    )
+        external
+        onlyRole(VAULT_MANAGER_ROLE)
+    {
         require(vault != SENTINEL_VAULTS && vault != address(0) && !isVault(vault), Vault_InvalidVault());
         require(IControlledVault(vault).controller() == address(this), Vault_ControllerMismatch());
 
@@ -100,6 +116,11 @@ abstract contract VaultManager is BaseController {
         _checkVaultSettings(settings);
         vaultSettings[vault] = settings;
         emit VaultSettingsUpdated(vault, settings.maxCapacity, settings.maxProportionality, settings.minProportionality);
+
+        if (isMainVaultForAsset || vaultFor[asset] == address(0)) {
+            emit MainVaultForAssetUpdated(asset, vaultFor[asset], vault);
+            vaultFor[asset] = vault;
+        }
     }
 
     /**
@@ -120,6 +141,12 @@ abstract contract VaultManager is BaseController {
 
         delete vaultSettings[vault];
         emit VaultSettingsUpdated(vault, 0, 0, 0);
+
+        address asset = IControlledVault(vault).asset();
+        if (vaultFor[asset] == vault) {
+            emit MainVaultForAssetUpdated(asset, vaultFor[asset], address(0));
+            delete vaultFor[asset];
+        }
     }
 
     /**
@@ -141,6 +168,19 @@ abstract contract VaultManager is BaseController {
         _checkVaultSettings(settings);
         vaultSettings[vault] = settings;
         emit VaultSettingsUpdated(vault, settings.maxCapacity, settings.maxProportionality, settings.minProportionality);
+    }
+
+    /**
+     * @notice Sets the main vault for the asset managed by the specified vault
+     * @dev The specified vault must be registered
+     * @param vault The address of the vault to set as main for the asset
+     */
+    function setMainVault(address vault) external onlyRole(VAULT_MANAGER_ROLE) {
+        require(isVault(vault), Vault_InvalidVault());
+        address asset = IControlledVault(vault).asset();
+        require(vaultFor[asset] != vault, Vault_AlreadyMainVaultForAsset());
+        emit MainVaultForAssetUpdated(asset, vaultFor[asset], vault);
+        vaultFor[asset] = vault;
     }
 
     /**
