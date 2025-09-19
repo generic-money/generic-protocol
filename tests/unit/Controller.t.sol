@@ -56,4 +56,11 @@ contract Controller_Initialize_Test is ControllerTest {
         vm.expectRevert(Controller.Controller_ZeroAdmin.selector);
         controller.initialize(address(0));
     }
+
+    function test_shouldInitVaultsLinkedList() public {
+        controller.initialize(admin);
+
+        address sentinelVaults = controller.SENTINEL_VAULTS();
+        assertEq(controller.exposed_vaultsLinkedList(sentinelVaults), sentinelVaults);
+    }
 }
