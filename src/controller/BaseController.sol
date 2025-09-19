@@ -67,7 +67,17 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     mapping(address asset => address) public vaultFor;
 
+    /**
+     * @notice Protocol fee charged on yield generation (in basis points)
+     * @dev Fee is deducted from protocol yields before distribution.
+     * Maximum allowable fee is 30% (3000 basis points).
+     */
     uint256 public protocolFee;
+
+    /**
+     * @notice Address that receives collected protocol fees from yield generation
+     * @dev This address receives fees deducted from protocol yields based on the protocolFee rate.
+     */
     address public feeCollector;
 
     /**
