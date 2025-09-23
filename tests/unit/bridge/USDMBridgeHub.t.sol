@@ -193,8 +193,10 @@ contract USDMBridgeHub_Bridge_Success_Test is USDMBridgeHubTest {
 
 contract USDMBridgeHub_EstimateFee_RevertUnsupportedChain_Test is USDMBridgeHubTest {
     function test_estimateBridgeFee_shouldRevert_whenChainNotSupported() public {
+        bytes memory params;
+
         vm.expectRevert(abi.encodeWithSelector(USDMBridgeHub.ChainNotSupported.selector, ARBITRUM_CHAIN_ID));
-        hub.estimateBridgeFee(ARBITRUM_CHAIN_ID, 100e6);
+        hub.estimateBridgeFee(ARBITRUM_CHAIN_ID, 100e6, params);
     }
 }
 
@@ -226,12 +228,14 @@ contract USDMBridgeHub_EstimateFee_Success_Test is USDMBridgeHubTest {
         uint256 quote = 0.05 ether;
         defaultAdapter.setQuotedFee(quote);
 
+        bytes memory params = hex"beef";
+
         vm.expectCall(
             address(defaultAdapter),
-            abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector, ARBITRUM_CHAIN_ID, 750e6, bytes(""))
+            abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector, ARBITRUM_CHAIN_ID, 750e6, params)
         );
 
-        uint256 fee = hub.estimateBridgeFee(ARBITRUM_CHAIN_ID, 750e6);
+        uint256 fee = hub.estimateBridgeFee(ARBITRUM_CHAIN_ID, 750e6, params);
         assertEq(fee, quote);
     }
 }

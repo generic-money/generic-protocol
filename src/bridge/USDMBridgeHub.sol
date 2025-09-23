@@ -129,13 +129,22 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
      * @notice Get fee estimate for bridging
      * @param chainId Destination chain ID
      * @param amount Amount to bridge
+     * @param params Adapter-specific parameters forwarded to the adapter
      * @return fee Estimated fee in native tokens
      */
-    function estimateBridgeFee(uint256 chainId, uint256 amount) external view returns (uint256 fee) {
+    function estimateBridgeFee(
+        uint256 chainId,
+        uint256 amount,
+        bytes calldata params
+    )
+        external
+        view
+        returns (uint256 fee)
+    {
         if (amount == 0) revert ZeroNotValidInput();
 
         IBridgeAdapter adapter = getAdapter(chainId);
-        fee = adapter.estimateBridgeFee(chainId, amount, "");
+        fee = adapter.estimateBridgeFee(chainId, amount, params);
     }
 
     /**

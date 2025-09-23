@@ -29,8 +29,8 @@ USDMBridgeHub is the canonical bridge coordinator for USDM, the fully collateral
   - Quotes `adapter.estimateBridgeFee(chainId, amount, params)` and requires `msg.value >= quote`.
   - Locks `amount` of USDM in the hub via `safeTransferFrom` and forwards `msg.value` when calling `adapter.bridge{value: msg.value}` with the provided params.
   - Emits `BridgeInitiated`. Reverts with `ZeroNotValidInput`, `ChainNotSupported`, `InvalidAdapter`, or `InsufficientFee`.
-- `estimateBridgeFee(uint256 chainId, uint256 amount) external view returns (uint256 fee)`
-  - Uses adapter returned by `getAdapter`. Reverts with `ChainNotSupported` or `InvalidAdapter` if route is unavailable. Fee route-specific parameters come from higher-level configs; `params` defaults handled off-chain until overrides exist.
+- `estimateBridgeFee(uint256 chainId, uint256 amount, bytes params) external view returns (uint256 fee)`
+  - Forwards `params` to the adapter, enabling callers to quote with the same payload they will pass to `bridge`. Reverts with `ChainNotSupported` or `InvalidAdapter` if route is unavailable.
 - `isChainSupported(uint256 chainId) external view returns (bool)`
   - Pure whitelist check that front-ends can poll.
 - `settleInboundBridge(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
