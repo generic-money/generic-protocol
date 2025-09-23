@@ -199,4 +199,8 @@ contract ControllerHarness is Controller {
             maxProportionality: maxProportionality
         });
     }
+
+    function workaround_setProtocolFee(uint256 fee) external {
+        protocolFee = fee;
+    }
 }
