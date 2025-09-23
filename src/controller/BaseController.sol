@@ -16,6 +16,10 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     uint256 public constant MAX_BPS = 10_000;
 
+    /**
+     * @notice Share token contract for controlled vaults
+     * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
+     */
     IMetaShare internal _share;
 
     /**
