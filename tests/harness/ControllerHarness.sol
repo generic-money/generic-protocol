@@ -47,6 +47,120 @@ contract ControllerHarness is Controller {
         return _convertToAssets(shares, assetPrice, sharePrice, rounding);
     }
 
+    function exposed_vaultLimitsContext() external view returns (Context memory context) {
+        return _vaultLimitsContext();
+    }
+
+    function exposed_maxDepositLimit(address vault) external view returns (uint256 max) {
+        return _maxDepositLimit(_vaultLimitsContext(), vault);
+    }
+
+    function exposed_maxWithdrawLimit(address vault) external view returns (uint256 max) {
+        return _maxWithdrawLimit(_vaultLimitsContext(), vault);
+    }
+
+    function exposed_maxDepositByThisVaultMaxCapacity(
+        uint256 maxCapacity,
+        uint256 vaultAssets
+    )
+        external
+        pure
+        returns (uint256)
+    {
+        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
+        context.settings[0].maxCapacity = uint224(maxCapacity);
+        context.assets[0] = vaultAssets;
+        return _maxDepositByThisVaultMaxCapacity(context, 0);
+    }
+
+    function exposed_maxDepositByThisVaultMaxProportionality(
+        uint16 maxProportionality,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (uint256)
+    {
+        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
+        context.settings[0].maxProportionality = maxProportionality;
+        context.assets[0] = vaultAssets;
+        context.totalAssets = totalAssets;
+        return _maxDepositByThisVaultMaxProportionality(context, 0);
+    }
+
+    function exposed_maxDepositByOtherVaultMinProportionality(
+        uint16 minProportionality,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (uint256)
+    {
+        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
+        context.settings[0].minProportionality = minProportionality;
+        context.assets[0] = vaultAssets;
+        context.totalAssets = totalAssets;
+        return _maxDepositByOtherVaultMinProportionality(context, 0);
+    }
+
+    function exposed_maxWithdrawByThisVaultMinProportionality(
+        uint16 minProportionality,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (uint256)
+    {
+        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
+        context.settings[0].minProportionality = minProportionality;
+        context.assets[0] = vaultAssets;
+        context.totalAssets = totalAssets;
+        return _maxWithdrawByThisVaultMinProportionality(context, 0);
+    }
+
+    function exposed_maxWithdrawByOtherVaultMaxProportionality(
+        uint16 maxProportionality,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (uint256)
+    {
+        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
+        context.settings[0].maxProportionality = maxProportionality;
+        context.assets[0] = vaultAssets;
+        context.totalAssets = totalAssets;
+        return _maxWithdrawByOtherVaultMaxProportionality(context, 0);
+    }
+
+    function exposed_thisVaultChangeTo(
+        uint16 proportionalityLimit,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (int256)
+    {
+        return _thisVaultChangeTo(proportionalityLimit, vaultAssets, totalAssets);
+    }
+
+    function exposed_otherVaultChangeTo(
+        uint16 proportionalityLimit,
+        uint256 vaultAssets,
+        uint256 totalAssets
+    )
+        external
+        pure
+        returns (int256)
+    {
+        return _otherVaultChangeTo(proportionalityLimit, vaultAssets, totalAssets);
+    }
+
     // ========================================
     // WORKAROUND FUNCTIONS
     // ========================================
