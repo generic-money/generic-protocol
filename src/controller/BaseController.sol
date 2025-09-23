@@ -8,12 +8,19 @@ import { ReentrancyGuardTransientUpgradeable } from
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
+import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     /**
      * @notice Maximum basis points value representing 100%
      */
     uint256 public constant MAX_BPS = 10_000;
+
+    /**
+     * @notice Share token contract for controlled vaults
+     * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
+     */
+    IMetaShare internal _share;
 
     /**
      * @notice Configuration structure for asset price feeds
@@ -67,7 +74,7 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     /**
      * @notice Mapping of asset addresses to their designated main vaults
      */
-    mapping(address asset => address) public vaultFor;
+    mapping(address asset => address) internal _vaultFor;
 
     /**
      * @notice Protocol fee charged on yield generation (in basis points)
@@ -93,24 +100,4 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev Handles the distribution of generated yields to appropriate recipients and fee collection
      */
     IYieldDistributor internal _yieldDistributor;
-
-    /**
-     * @notice Checks if a price feed exists for the given asset
-     * @dev Must be implemented by inheriting contracts to define price feed validation logic.
-     * This function should verify that a valid, non-zero price feed is configured
-     * for the specified asset and that it meets the contract's requirements.
-     * @param asset The address of the asset to check for price feed existence
-     * @return True if a valid price feed is configured for the asset, false otherwise
-     */
-    function priceFeedExists(address asset) public view virtual returns (bool);
-
-    /**
-     * @notice Checks if the given address is a registered vault in the system
-     * @dev Must be implemented by inheriting contracts to define vault validation logic.
-     * This function should verify that the address is properly registered in the
-     * vault linked list and meets all requirements to be considered a valid vault.
-     * @param vault The address to check for vault registration status
-     * @return True if the address is a registered and valid vault, false otherwise
-     */
-    function isVault(address vault) public view virtual returns (bool);
 }

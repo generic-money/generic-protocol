@@ -4,7 +4,12 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import {
-    Controller, FeeManager, PeripheryManager, IYieldDistributor, ISwapper
+    Controller,
+    FeeManager,
+    PeripheryManager,
+    IMetaShare,
+    IYieldDistributor,
+    ISwapper
 } from "../../src/controller/Controller.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
@@ -13,6 +18,7 @@ abstract contract ControllerTest is Test {
     ControllerHarness controller;
 
     address admin = makeAddr("admin");
+    IMetaShare share = IMetaShare(makeAddr("share"));
     address feeCollector = makeAddr("feeCollector");
     ISwapper swapper = ISwapper(makeAddr("swapper"));
     IYieldDistributor yieldDistributor = IYieldDistributor(makeAddr("yieldDistributor"));
@@ -25,7 +31,7 @@ abstract contract ControllerTest is Test {
     function setUp() public virtual {
         controller = new ControllerHarness();
         _resetInitializableStorageSlot();
-        controller.initialize(admin, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
     }
 }
 
@@ -44,8 +50,9 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldSetInitialValues() public {
-        controller.initialize(admin, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
 
+        assertEq(controller.share(), address(share));
         assertEq(controller.feeCollector(), feeCollector);
         assertEq(controller.swapper(), address(swapper));
         assertEq(controller.yieldDistributor(), address(yieldDistributor));
@@ -54,19 +61,24 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldRevert_whenAlreadyInitialized() public {
-        controller.initialize(admin, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
 
         vm.expectRevert();
-        controller.initialize(admin, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroAdmin() public {
         vm.expectRevert(Controller.Controller_ZeroAdmin.selector);
-        controller.initialize(address(0), feeCollector, swapper, yieldDistributor);
+        controller.initialize(address(0), share, feeCollector, swapper, yieldDistributor);
+    }
+
+    function test_shouldRevert_whenZeroShare() public {
+        vm.expectRevert(Controller.Controller_ZeroShare.selector);
+        controller.initialize(admin, IMetaShare(address(0)), feeCollector, swapper, yieldDistributor);
     }
 
     function test_shouldInitVaultsLinkedList() public {
-        controller.initialize(admin, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
 
         address sentinelVaults = controller.SENTINEL_VAULTS();
         assertEq(controller.exposed_vaultsLinkedList(sentinelVaults), sentinelVaults);
@@ -74,16 +86,16 @@ contract Controller_Initialize_Test is ControllerTest {
 
     function test_shouldRevert_whenZeroFeeCollector() public {
         vm.expectRevert(FeeManager.Fee_FeeCollectorZeroAddress.selector);
-        controller.initialize(admin, address(0), swapper, yieldDistributor);
+        controller.initialize(admin, share, address(0), swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroSwapper() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroSwapper.selector);
-        controller.initialize(admin, feeCollector, ISwapper(address(0)), yieldDistributor);
+        controller.initialize(admin, share, feeCollector, ISwapper(address(0)), yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroYieldDistributor() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroYieldDistributor.selector);
-        controller.initialize(admin, feeCollector, swapper, IYieldDistributor(address(0)));
+        controller.initialize(admin, share, feeCollector, swapper, IYieldDistributor(address(0)));
     }
 }

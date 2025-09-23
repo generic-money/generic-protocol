@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { VaultManager } from "./VaultManager.sol";
 import { FeeManager } from "./FeeManager.sol";
 import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
+import { RebalancingManager } from "./RebalancingManager.sol";
+import { VaultManager } from "./VaultManager.sol";
+import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
-contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager {
+contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager, RebalancingManager {
     error Controller_ZeroAdmin();
+    error Controller_ZeroShare();
 
     constructor() {
         _disableInitializers();
@@ -15,6 +18,7 @@ contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryMana
 
     function initialize(
         address admin,
+        IMetaShare share_,
         address feeCollector_,
         ISwapper swapper_,
         IYieldDistributor yieldDistributor_
@@ -23,12 +27,23 @@ contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryMana
         initializer
     {
         require(admin != address(0), Controller_ZeroAdmin());
+        require(address(share_) != address(0), Controller_ZeroShare());
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
+        _share = share_;
 
         __PriceFeedManager_init();
         __VaultManager_init();
         __FeeManager_init(feeCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
+        __RebalancingManager_init();
+    }
+
+    function share() external view returns (address) {
+        return address(_share);
+    }
+
+    function vaultFor(address asset) external view returns (address) {
+        return _vaultFor[asset];
     }
 }

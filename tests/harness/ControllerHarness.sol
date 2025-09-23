@@ -24,4 +24,11 @@ contract ControllerHarness is Controller {
             delete priceFeeds[asset];
         }
     }
+
+    function workaround_addVault(address vault) external {
+        require(vault != SENTINEL_VAULTS && vault != address(0) && !isVault(vault), "Invalid vault");
+        _vaults[vault] = _vaults[SENTINEL_VAULTS];
+        _vaults[SENTINEL_VAULTS] = vault;
+        _vaultsCount++;
+    }
 }

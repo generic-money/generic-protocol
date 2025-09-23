@@ -3,6 +3,7 @@ pragma solidity 0.8.29;
 
 import { IControlledVault } from "../interfaces/IControlledVault.sol";
 import { BaseController } from "./BaseController.sol";
+import { PriceFeedManager } from "./PriceFeedManager.sol";
 
 /**
  * @title VaultManager
@@ -11,7 +12,7 @@ import { BaseController } from "./BaseController.sol";
  * Uses a linked list structure for efficient vault management and iteration
  * Inherits from BaseController for access control and basic functionality
  */
-abstract contract VaultManager is BaseController {
+abstract contract VaultManager is BaseController, PriceFeedManager {
     /**
      * @notice Role identifier for vault management operations
      */
@@ -117,9 +118,9 @@ abstract contract VaultManager is BaseController {
         vaultSettings[vault] = settings;
         emit VaultSettingsUpdated(vault, settings.maxCapacity, settings.maxProportionality, settings.minProportionality);
 
-        if (isMainVaultForAsset || vaultFor[asset] == address(0)) {
-            emit MainVaultForAssetUpdated(asset, vaultFor[asset], vault);
-            vaultFor[asset] = vault;
+        if (isMainVaultForAsset || _vaultFor[asset] == address(0)) {
+            emit MainVaultForAssetUpdated(asset, _vaultFor[asset], vault);
+            _vaultFor[asset] = vault;
         }
     }
 
@@ -143,9 +144,9 @@ abstract contract VaultManager is BaseController {
         emit VaultSettingsUpdated(vault, 0, 0, 0);
 
         address asset = IControlledVault(vault).asset();
-        if (vaultFor[asset] == vault) {
-            emit MainVaultForAssetUpdated(asset, vaultFor[asset], address(0));
-            delete vaultFor[asset];
+        if (_vaultFor[asset] == vault) {
+            emit MainVaultForAssetUpdated(asset, _vaultFor[asset], address(0));
+            delete _vaultFor[asset];
         }
     }
 
@@ -178,9 +179,9 @@ abstract contract VaultManager is BaseController {
     function setMainVault(address vault) external onlyRole(VAULT_MANAGER_ROLE) {
         require(isVault(vault), Vault_InvalidVault());
         address asset = IControlledVault(vault).asset();
-        require(vaultFor[asset] != vault, Vault_AlreadyMainVaultForAsset());
-        emit MainVaultForAssetUpdated(asset, vaultFor[asset], vault);
-        vaultFor[asset] = vault;
+        require(_vaultFor[asset] != vault, Vault_AlreadyMainVaultForAsset());
+        emit MainVaultForAssetUpdated(asset, _vaultFor[asset], vault);
+        _vaultFor[asset] = vault;
     }
 
     /**
@@ -188,7 +189,7 @@ abstract contract VaultManager is BaseController {
      * @param vault The address to check
      * @return True if the address is a registered vault, false otherwise
      */
-    function isVault(address vault) public view override returns (bool) {
+    function isVault(address vault) public view returns (bool) {
         return vault != SENTINEL_VAULTS && _vaults[vault] != address(0);
     }
 
