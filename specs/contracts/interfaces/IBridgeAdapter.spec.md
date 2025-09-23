@@ -3,7 +3,7 @@
 ## 1. Overview
 
 ### Purpose
-Standard interface that all bridge adapters must implement to integrate with the USDMBridgeHub. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.). Adapters don't maintain routing logic or chain whitelists - the hub controls all bridging permissions. However, adapters do maintain necessary operational state like remote contract addresses and bridge-specific configuration.
+Standard interface that all bridge adapters must implement to integrate with the ShareBridgeCoordinator. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.). Adapters don't maintain routing logic or chain whitelists - the coordinator controls all bridging permissions. However, adapters do maintain necessary operational state like remote contract addresses and bridge-specific configuration.
 
 ## 2. Interface Definition
 
@@ -52,7 +52,7 @@ Returns the native token fee required for bridging. This allows the hub to colle
 Returns a string identifier for the adapter type (e.g., "LayerZero", "CCTP", "ArbitrumNative"). Used for logging and monitoring.
 
 ### bridgeHub()
-Returns the address of the USDMBridgeHub contract this adapter is connected to. This ensures all adapters maintain a reference to their hub, enabling proper L2→L1 callbacks when messages are received from other chains.
+Returns the address of the ShareBridgeCoordinator contract this adapter is connected to. This ensures all adapters maintain a reference to their hub, enabling proper L2→L1 callbacks when messages are received from other chains.
 
 ## 4. Implementation Requirements
 

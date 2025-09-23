@@ -8,11 +8,11 @@ import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.s
 import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 
 /**
- * @title USDMBridgeHub
- * @notice Central vault and routing layer for all USDM cross-chain bridging operations on L1
- * @dev Locks USDM tokens when bridging out and unlocks them when bridging back
+ * @title ShareBridgeCoordinator
+ * @notice Central escrow and routing layer for ERC-7575 share tokens bridged across chains
+ * @dev Locks the canonical share token when bridging out and unlocks it when bridging back
  */
-contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
+contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // Custom errors
@@ -43,7 +43,7 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
      * @notice Emitted when a bridge transaction is initiated to another chain
      * @param destChainId The destination chain ID
      * @param recipient Address receiving tokens on destination chain
-     * @param amount Amount of USDM tokens being bridged
+     * @param amount Amount of share tokens being bridged
      * @param adapter Address of the adapter used for bridging
      * @param messageId Unique identifier for tracking the bridge transaction
      */
@@ -55,7 +55,7 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
      * @notice Emitted when tokens are unlocked from an incoming bridge
      * @param srcChainId The source chain ID where bridge was initiated
      * @param recipient Address receiving the unlocked tokens
-     * @param amount Amount of USDM tokens unlocked
+     * @param amount Amount of share tokens unlocked
      * @param messageId Unique identifier of the bridge message
      */
     event BridgeReceived(uint256 indexed srcChainId, address indexed recipient, uint256 amount, bytes32 messageId);
@@ -75,7 +75,7 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
     event PreferredAdapterSet(uint256 indexed chainId, address indexed adapter);
 
     // State variables
-    IERC20 public immutable usdm;
+    IERC20 public immutable shareToken;
     IBridgeAdapter public immutable defaultAdapter;
 
     // Chain and adapter management
@@ -83,20 +83,20 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
     mapping(uint256 => IBridgeAdapter) public preferredAdapter;
 
     /**
-     * @notice Initializes the bridge hub
-     * @param _usdm USDM token address
+     * @notice Initializes the coordinator
+     * @param _shareToken Canonical share token held in escrow on this chain
      * @param _defaultAdapter Default adapter for chains without preferred adapter
      */
-    constructor(address _usdm, IBridgeAdapter _defaultAdapter) Ownable(msg.sender) {
-        usdm = IERC20(_usdm);
+    constructor(address _shareToken, IBridgeAdapter _defaultAdapter) Ownable(msg.sender) {
+        shareToken = IERC20(_shareToken);
         defaultAdapter = _defaultAdapter;
     }
 
     /**
-     * @notice Bridge USDM to another chain
+     * @notice Bridge share tokens to another chain
      * @param chainId Destination chain ID
      * @param recipient Address to receive tokens on destination
-     * @param amount Amount of USDM to bridge
+     * @param amount Amount of share tokens to bridge
      * @param params Adapter-specific parameters
      * @return messageId Unique identifier for the bridge transaction
      */
@@ -118,7 +118,7 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
         uint256 feeRequired = adapter.estimateBridgeFee(chainId, amount, params);
         if (msg.value < feeRequired) revert InsufficientFee();
 
-        usdm.safeTransferFrom(msg.sender, address(this), amount);
+        shareToken.safeTransferFrom(msg.sender, address(this), amount);
 
         messageId = adapter.bridge{ value: msg.value }(chainId, recipient, amount, params);
 
@@ -157,11 +157,11 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
     }
 
     /**
-     * @notice Release canonical USDM for a validated inbound bridge transfer
+     * @notice Release canonical share tokens for a validated inbound bridge transfer
      * @param srcChainId Source chain ID that originated the transfer
      * @param sender Address that initiated the bridge on the source chain
-     * @param recipient Address receiving unlocked USDM on L1
-     * @param amount Amount of USDM to release
+     * @param recipient Address receiving unlocked share tokens on L1
+     * @param amount Amount of share tokens to release
      * @param nonce Message nonce supplied by the adapter for replay protection
      * @return success Whether the transfer was settled successfully
      */
@@ -189,7 +189,7 @@ contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
             revert InvalidAdapter();
         }
 
-        usdm.safeTransfer(recipient, amount);
+        shareToken.safeTransfer(recipient, amount);
 
         bytes32 messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce));
 

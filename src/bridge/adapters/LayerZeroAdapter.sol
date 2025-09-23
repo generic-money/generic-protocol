@@ -5,7 +5,7 @@ import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 
 /**
  * @title LayerZeroAdapter
- * @notice Default bridge adapter for USDM using LayerZero's OApp for cross-chain messaging
+ * @notice Default bridge adapter using LayerZero's OApp for cross-chain messaging
  * @dev Handles message passing only - does NOT hold or manage tokens
  */
 contract LayerZeroAdapter is IBridgeAdapter {
@@ -14,7 +14,7 @@ contract LayerZeroAdapter is IBridgeAdapter {
 
     /**
      * @notice Initializes the LayerZero adapter
-     * @param _bridgeHub Reference to USDMBridgeHub for callbacks
+     * @param _bridgeHub Reference to ShareBridgeCoordinator for callbacks
      */
     constructor(address _bridgeHub) {
         bridgeHub = _bridgeHub;

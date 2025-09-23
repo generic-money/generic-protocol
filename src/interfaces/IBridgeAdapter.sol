@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 /**
  * @title IBridgeAdapter
- * @notice Standard interface that all bridge adapters must implement to integrate with the USDMBridgeHub
+ * @notice Standard interface that all bridge adapters must implement to integrate with the ShareBridgeCoordinator
  * @dev Adapters handle message passing, not token management. The hub controls routing and permissions.
  */
 interface IBridgeAdapter {
@@ -59,7 +59,7 @@ interface IBridgeAdapter {
     /**
      * @notice Returns the address of the bridge hub this adapter is connected to
      * @dev This ensures all adapters maintain a reference to their hub for callbacks
-     * @return The address of the USDMBridgeHub contract
+     * @return The address of the ShareBridgeCoordinator contract
      */
     function bridgeHub() external view returns (address);
 }

@@ -3,13 +3,13 @@
 ## 1. Overview
 
 ### Purpose
-Default bridge adapter for USDM that uses LayerZero's **OApp** (Omnichain Application) for cross-chain messaging. This adapter purely handles message passing between chains - it does NOT hold or manage tokens. The USDMBridgeHub handles all token locking/unlocking, while this adapter only sends and receives cross-chain messages via LayerZero.
+Default bridge adapter for the ERC-7575 share token that uses LayerZero's **OApp** (Omnichain Application) for cross-chain messaging. This adapter purely handles message passing between chains - it does NOT hold or manage tokens. The ShareBridgeCoordinator handles all token locking/unlocking, while this adapter only sends and receives cross-chain messages via LayerZero.
 
 ### Key Features
 - Implements `IBridgeAdapter` interface
 - Uses LayerZero **OApp** for cross-chain messaging (to be implemented)
 - Does NOT hold tokens - only passes messages
-- Default adapter used by USDMBridgeHub
+- Default adapter used by ShareBridgeCoordinator
 
 ## 2. Core Functionality
 
@@ -21,12 +21,12 @@ Currently provides a minimal implementation of the IBridgeAdapter interface with
 - `bridgeHub()` - Returns the connected hub address (auto-generated getter)
 
 ### State
-- `address public immutable bridgeHub` - Reference to the USDMBridgeHub contract
+- `address public immutable bridgeHub` - Reference to the ShareBridgeCoordinator contract
 
 ## 3. Constructor
 
 ### Parameters
-- `_bridgeHub`: Reference to USDMBridgeHub for callbacks
+- `_bridgeHub`: Reference to ShareBridgeCoordinator for callbacks
 
 ## 4. Future Implementation
 
@@ -41,22 +41,22 @@ The full LayerZero integration will include:
 ## 5. Message Flow (To Be Implemented)
 
 ### L1 → L2 Flow:
-1. USDMBridgeHub calls `adapter.bridge()` with recipient and amount
+1. ShareBridgeCoordinator calls `adapter.bridge()` with recipient and amount
 2. LayerZeroAdapter encodes the message
 3. Sends message via LayerZero endpoint to L2
 4. L2 LayerZero adapter receives and processes message
 5. L2 adapter triggers minting to recipient
 
 ### L2 → L1 Flow:
-1. L2 burns USDM and sends message via LayerZero
+1. L2 burns the bridged share token and sends the message via LayerZero
 2. L1 LayerZeroAdapter receives the message
 3. Adapter decodes message (recipient, amount, nonce)
 4. Calls `bridgeHub.receiveMessage()` to trigger unlock
-5. USDMBridgeHub unlocks tokens to recipient
+5. ShareBridgeCoordinator unlocks share tokens to the recipient
 
 ## 6. Security Features (To Be Implemented)
 
-- **Trusted Remotes**: Only accepts messages from pre-configured USDM contracts on other chains
+- **Trusted Remotes**: Only accepts messages from pre-configured share-token contracts on other chains
 - **Non-blocking**: Failed messages don't block the channel
 - **Message-only**: Adapter never holds tokens, only passes messages
-- **Access Control**: Only callable by USDMBridgeHub
+- **Access Control**: Only callable by ShareBridgeCoordinator
