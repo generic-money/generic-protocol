@@ -33,7 +33,12 @@ contract LayerZeroAdapter is IBridgeAdapter {
         address recipient,
         uint256 amount,
         bytes calldata adapterParams
-    ) external payable override returns (bytes32 messageId) {
+    )
+        external
+        payable
+        override
+        returns (bytes32 messageId)
+    {
         // Empty implementation
         return bytes32(0);
     }
@@ -49,7 +54,12 @@ contract LayerZeroAdapter is IBridgeAdapter {
         uint256 destChainId,
         uint256 amount,
         bytes calldata adapterParams
-    ) external view override returns (uint256 nativeFee) {
+    )
+        external
+        view
+        override
+        returns (uint256 nativeFee)
+    {
         // Empty implementation
         return 0;
     }
