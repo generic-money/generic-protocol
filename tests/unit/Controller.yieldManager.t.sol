@@ -128,4 +128,18 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
 
         assertEq(yield, expectedYield);
     }
+
+    function test_shouldRevert_whenReentrant() public {
+        ReentrancySpy spy = new ReentrancySpy();
+
+        vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
+        vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(IMetaShare.mint.selector));
+        ReentrancySpy(address(share)).reenter(
+            address(controller), abi.encodeWithSelector(YieldManager.distributeYield.selector, 0)
+        );
+
+        vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
+        vm.prank(manager);
+        controller.distributeYield(0);
+    }
 }
