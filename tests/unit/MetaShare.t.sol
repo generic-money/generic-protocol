@@ -5,55 +5,55 @@ import { Test } from "forge-std/Test.sol";
 
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import { USDM, Ownable, IUSDM, IController } from "../../src/USDM.sol";
+import { MetaShare, Ownable, IMetaShare, IController } from "../../src/share/MetaShare.sol";
 
-abstract contract USDMTest is Test {
-    USDM usdm;
+abstract contract MetaShareTest is Test {
+    MetaShare share;
 
     address owner = makeAddr("owner");
 
     function setUp() public virtual {
-        usdm = new USDM(owner);
+        share = new MetaShare(owner, "name", "symbol");
     }
 }
 
-contract USDM_Constructor_Test is USDMTest {
+contract MetaShare_Constructor_Test is MetaShareTest {
     function test_shouldSetsInitialValues() public {
         address otherOwner = makeAddr("otherOwner");
-        usdm = new USDM(otherOwner);
+        share = new MetaShare(otherOwner, "name", "symbol");
 
-        assertEq(usdm.owner(), otherOwner);
-        assertEq(usdm.name(), "USDM Stablecoin");
-        assertEq(usdm.symbol(), "USDM");
-        assertEq(usdm.decimals(), 18);
-        assertEq(usdm.totalSupply(), 0);
+        assertEq(share.owner(), otherOwner);
+        assertEq(share.name(), "name");
+        assertEq(share.symbol(), "symbol");
+        assertEq(share.decimals(), 18);
+        assertEq(share.totalSupply(), 0);
     }
 
     function test_shouldRevert_whenZeroOwner() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
-        usdm = new USDM(address(0));
+        share = new MetaShare(address(0), "name", "symbol");
     }
 }
 
-contract USDM_Mint_Test is USDMTest {
+contract MetaShare_Mint_Test is MetaShareTest {
     function testFuzz_shouldMint_whenOwner(address to, uint256 amount) public {
         vm.assume(to != address(0));
 
         vm.prank(owner);
-        usdm.mint(to, amount);
+        share.mint(to, amount);
 
-        assertEq(usdm.totalSupply(), amount);
-        assertEq(usdm.balanceOf(to), amount);
+        assertEq(share.totalSupply(), amount);
+        assertEq(share.balanceOf(to), amount);
     }
 
     function testFuzz_shouldEmit_Mint(address to, uint256 amount) public {
         vm.assume(to != address(0));
 
         vm.expectEmit();
-        emit IUSDM.Mint(to, amount);
+        emit IMetaShare.Mint(to, amount);
 
         vm.prank(owner);
-        usdm.mint(to, amount);
+        share.mint(to, amount);
     }
 
     function testFuzz_shouldRevert_whenNotOwner(address notOwner) public {
@@ -61,45 +61,61 @@ contract USDM_Mint_Test is USDMTest {
 
         vm.prank(notOwner);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        usdm.mint(makeAddr("to"), 1);
+        share.mint(makeAddr("to"), 1);
     }
 
     function test_shouldRevert_whenToZero() public {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidReceiver.selector, address(0)));
-        usdm.mint(address(0), 1);
+        share.mint(address(0), 1);
     }
 }
 
-contract USDM_Burn_Test is USDMTest {
+contract MetaShare_Burn_Test is MetaShareTest {
     address from = makeAddr("from");
+    address spender = from;
     uint256 initialBalance = 100 ether;
 
     function setUp() public override {
         super.setUp();
 
         vm.prank(owner);
-        usdm.mint(from, initialBalance);
+        share.mint(from, initialBalance);
     }
 
     function testFuzz_shouldBurn_whenOwner(uint256 amount) public {
         amount = bound(amount, 0, initialBalance);
 
         vm.prank(owner);
-        usdm.burn(from, amount);
+        share.burn(from, spender, amount);
 
-        assertEq(usdm.totalSupply(), initialBalance - amount);
-        assertEq(usdm.balanceOf(from), initialBalance - amount);
+        assertEq(share.totalSupply(), initialBalance - amount);
+        assertEq(share.balanceOf(from), initialBalance - amount);
+    }
+
+    function test_shouldSpendAllowance() public {
+        uint256 amount = initialBalance / 2;
+        spender = makeAddr("spender");
+
+        vm.prank(from);
+        share.approve(spender, amount);
+
+        vm.prank(owner);
+        share.burn(from, spender, amount);
+
+        assertEq(share.totalSupply(), initialBalance - amount);
+        assertEq(share.balanceOf(from), initialBalance - amount);
+        assertEq(share.allowance(from, spender), 0);
     }
 
     function testFuzz_shouldEmit_Burn(uint256 amount) public {
         amount = bound(amount, 0, initialBalance);
 
         vm.expectEmit();
-        emit IUSDM.Burn(from, amount);
+        emit IMetaShare.Burn(from, amount);
 
         vm.prank(owner);
-        usdm.burn(from, amount);
+        share.burn(from, spender, amount);
     }
 
     function testFuzz_shouldRevert_whenNotOwner(address notOwner) public {
@@ -107,13 +123,13 @@ contract USDM_Burn_Test is USDMTest {
 
         vm.prank(notOwner);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        usdm.burn(from, 1);
+        share.burn(from, spender, 1);
     }
 
     function test_shouldRevert_whenFromZero() public {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidSender.selector, address(0)));
-        usdm.burn(address(0), 1);
+        share.burn(address(0), spender, 1);
     }
 
     function testFuzz_shouldRevert_whenInsufficientBalance(uint256 amount) public {
@@ -123,40 +139,50 @@ contract USDM_Burn_Test is USDMTest {
         vm.expectRevert(
             abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, from, initialBalance, amount)
         );
-        usdm.burn(from, amount);
+        share.burn(from, spender, amount);
+    }
+
+    function test_shouldRevert_whenSpenderNotApproved() public {
+        spender = makeAddr("spender");
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, spender, 0, initialBalance)
+        );
+        vm.prank(owner);
+        share.burn(from, spender, initialBalance);
     }
 }
 
-contract USDM_RenounceOwnership_Test is USDMTest {
+contract MetaShare_RenounceOwnership_Test is MetaShareTest {
     function test_shouldRevert_whenRenounceOwnership_whenOwner() public {
         vm.prank(owner);
-        vm.expectRevert(USDM.RenounceOwnershipDisabled.selector);
-        usdm.renounceOwnership();
+        vm.expectRevert(MetaShare.RenounceOwnershipDisabled.selector);
+        share.renounceOwnership();
     }
 
     function testFuzz_shouldRevert_whenRenounceOwnership_whenNotOwner(address notOwner) public {
         vm.assume(notOwner != owner);
 
         vm.prank(notOwner);
-        vm.expectRevert(USDM.RenounceOwnershipDisabled.selector);
-        usdm.renounceOwnership();
+        vm.expectRevert(MetaShare.RenounceOwnershipDisabled.selector);
+        share.renounceOwnership();
     }
 }
 
-contract USDM_Vault_Test is USDMTest {
+contract MetaShare_Vault_Test is MetaShareTest {
     function _mockVault(address asset, address vault) internal {
-        vm.mockCall(owner, abi.encodeWithSelector(IController.vault.selector, asset), abi.encode(vault));
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset), abi.encode(vault));
     }
 
     function setUp() public override {
         super.setUp();
 
         // Default mock to return zero address for any asset
-        vm.mockCall(owner, abi.encodeWithSelector(IController.vault.selector), abi.encode(address(0)));
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector), abi.encode(address(0)));
     }
 
     function testFuzz_shouldReturnZeroAddress_whenNoVaultSet(address asset) public view {
-        assertEq(usdm.vault(asset), address(0));
+        assertEq(share.vault(asset), address(0));
     }
 
     function testFuzz_shouldReturnVault(address asset, address vault) public {
@@ -165,27 +191,27 @@ contract USDM_Vault_Test is USDMTest {
 
         _mockVault(asset, vault);
 
-        vm.expectCall(owner, abi.encodeWithSelector(IController.vault.selector, asset));
+        vm.expectCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset));
 
-        assertEq(usdm.vault(asset), vault);
+        assertEq(share.vault(asset), vault);
     }
 }
 
-contract USDM_SupportsInterface_Test is USDMTest {
+contract MetaShare_SupportsInterface_Test is MetaShareTest {
     bytes4 constant INTERFACE_ID_ERC165 = 0x01ffc9a7;
     bytes4 constant INTERFACE_ID_ERC20 = 0x36372b07;
     bytes4 constant INTERFACE_ID_ERC7575_SHARE = 0xf815c03d;
 
     function test_shouldSupportIERC165() public view {
-        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC165));
+        assertTrue(share.supportsInterface(INTERFACE_ID_ERC165));
     }
 
     function test_shouldSupportIERC20() public view {
-        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC20));
+        assertTrue(share.supportsInterface(INTERFACE_ID_ERC20));
     }
 
     function test_shouldSupportIERC7575Share() public view {
-        assertTrue(usdm.supportsInterface(INTERFACE_ID_ERC7575_SHARE));
+        assertTrue(share.supportsInterface(INTERFACE_ID_ERC7575_SHARE));
     }
 
     function testFuzz_shouldNotSupportRandomInterface(bytes4 interfaceId) public view {
@@ -193,6 +219,6 @@ contract USDM_SupportsInterface_Test is USDMTest {
         vm.assume(interfaceId != INTERFACE_ID_ERC20);
         vm.assume(interfaceId != INTERFACE_ID_ERC7575_SHARE);
 
-        assertFalse(usdm.supportsInterface(interfaceId));
+        assertFalse(share.supportsInterface(interfaceId));
     }
 }
