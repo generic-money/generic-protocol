@@ -26,21 +26,22 @@ USDMBridgeHub is the canonical bridge coordinator for USDM, the fully collateral
   - Sets immutable references. Both arguments must be non-zero contracts. Deployers wire governance-controlled adapters elsewhere.
 - `bridge(uint256 chainId, address recipient, uint256 amount, bytes params) external payable returns (bytes32 messageId)`
   - Preconditions: `amount > 0`, recipient not zero, `supportedChains[chainId] == true`.
-  - Select adapter via `getAdapter(chainId)`, collect fee (`estimateBridgeFee`), transfer `amount` of USDM from caller to hub, approve adapter if necessary, and call `adapter.bridge{value: msg.value}` with forwarded params.
+  - Quotes `adapter.estimateBridgeFee(chainId, amount, params)` and requires `msg.value >= quote`.
+  - Locks `amount` of USDM in the hub via `safeTransferFrom` and forwards `msg.value` when calling `adapter.bridge{value: msg.value}` with the provided params.
   - Emits `BridgeInitiated`. Reverts with `ZeroNotValidInput`, `ChainNotSupported`, `InvalidAdapter`, or `InsufficientFee`.
 - `estimateBridgeFee(uint256 chainId, uint256 amount) external view returns (uint256 fee)`
   - Uses adapter returned by `getAdapter`. Reverts with `ChainNotSupported` or `InvalidAdapter` if route is unavailable. Fee route-specific parameters come from higher-level configs; `params` defaults handled off-chain until overrides exist.
 - `isChainSupported(uint256 chainId) external view returns (bool)`
   - Pure whitelist check that front-ends can poll.
-- `receiveMessage(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
+- `settleInboundBridge(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
   - Callable only when `supportedChains[srcChainId]` is true, and by either the `defaultAdapter` or a configured `preferredAdapter[srcChainId]` (both are accepted when an override exists).
   - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
   - Transfers `amount` of USDM from the hub to `recipient`, computes `messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce))`, emits `BridgeReceived`, and returns `true`.
 - `setSupportedChain(uint256 chainId, bool supported) external`
-  - Governance-only (timelock) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates the mapping, and emits `ChainSupportUpdated`.
+  - `onlyOwner` (timelock-owned) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates the mapping, and emits `ChainSupportUpdated`.
   - Removing support should not affect in-flight messages but blocks new outbound requests.
 - `setPreferredAdapter(uint256 chainId, address adapter) external`
-  - Governance-only. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeHub()` to ensure the adapter is wired to this hub, and reverts with `InvalidAdapter` on mismatch or failure.
+  - `onlyOwner`. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeHub()` to ensure the adapter is wired to this hub, and reverts with `InvalidAdapter` on mismatch or failure.
   - Stores the adapter override and emits `PreferredAdapterSet`.
 - `getAdapter(uint256 chainId) public view returns (address)`
   - Returns `preferredAdapter[chainId]` if set, otherwise `address(defaultAdapter)`. Reverts with `ChainNotSupported` when no whitelist entry, or `InvalidAdapter` if resolved address is zero.

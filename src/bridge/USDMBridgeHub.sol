@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {IBridgeAdapter} from "../interfaces/IBridgeAdapter.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 
 /**
  * @title USDMBridgeHub
  * @notice Central vault and routing layer for all USDM cross-chain bridging operations on L1
  * @dev Locks USDM tokens when bridging out and unlocks them when bridging back
  */
-contract USDMBridgeHub is ReentrancyGuard {
+contract USDMBridgeHub is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // Custom errors
@@ -47,11 +48,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param messageId Unique identifier for tracking the bridge transaction
      */
     event BridgeInitiated(
-        uint256 indexed destChainId,
-        address indexed recipient,
-        uint256 amount,
-        address adapter,
-        bytes32 messageId
+        uint256 indexed destChainId, address indexed recipient, uint256 amount, address adapter, bytes32 messageId
     );
 
     /**
@@ -61,12 +58,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param amount Amount of USDM tokens unlocked
      * @param messageId Unique identifier of the bridge message
      */
-    event BridgeReceived(
-        uint256 indexed srcChainId,
-        address indexed recipient,
-        uint256 amount,
-        bytes32 messageId
-    );
+    event BridgeReceived(uint256 indexed srcChainId, address indexed recipient, uint256 amount, bytes32 messageId);
 
     /**
      * @notice Emitted when chain support status is updated
@@ -95,7 +87,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param _usdm USDM token address
      * @param _defaultAdapter Default adapter for chains without preferred adapter
      */
-    constructor(address _usdm, IBridgeAdapter _defaultAdapter) {
+    constructor(address _usdm, IBridgeAdapter _defaultAdapter) Ownable(msg.sender) {
         usdm = IERC20(_usdm);
         defaultAdapter = _defaultAdapter;
     }
@@ -113,12 +105,24 @@ contract USDMBridgeHub is ReentrancyGuard {
         address recipient,
         uint256 amount,
         bytes calldata params
-    ) external payable nonReentrant returns (bytes32 messageId) {
+    )
+        external
+        payable
+        nonReentrant
+        returns (bytes32 messageId)
+    {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
 
         IBridgeAdapter adapter = getAdapter(chainId);
-        messageId = adapter.bridge(chainId, recipient, amount, params);
+        uint256 feeRequired = adapter.estimateBridgeFee(chainId, amount, params);
+        if (msg.value < feeRequired) revert InsufficientFee();
+
+        usdm.safeTransferFrom(msg.sender, address(this), amount);
+
+        messageId = adapter.bridge{ value: msg.value }(chainId, recipient, amount, params);
+
+        emit BridgeInitiated(chainId, recipient, amount, address(adapter), messageId);
     }
 
     /**
@@ -127,10 +131,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param amount Amount to bridge
      * @return fee Estimated fee in native tokens
      */
-    function estimateBridgeFee(
-        uint256 chainId,
-        uint256 amount
-    ) external view returns (uint256 fee) {
+    function estimateBridgeFee(uint256 chainId, uint256 amount) external view returns (uint256 fee) {
         if (amount == 0) revert ZeroNotValidInput();
 
         IBridgeAdapter adapter = getAdapter(chainId);
@@ -142,44 +143,46 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param chainId Chain ID to check
      * @return supported Whether the chain is supported
      */
-    function isChainSupported(
-        uint256 chainId
-    ) external view returns (bool supported) {
+    function isChainSupported(uint256 chainId) external view returns (bool supported) {
         return supportedChains[chainId];
     }
 
     /**
-     * @notice Process incoming bridge message from L2
-     * @param srcChainId Source chain ID
-     * @param sender Address that initiated bridge on source chain
-     * @param recipient Address to receive tokens
-     * @param amount Amount to unlock
-     * @param nonce Message nonce for replay protection
-     * @return success Whether the message was processed successfully
+     * @notice Release canonical USDM for a validated inbound bridge transfer
+     * @param srcChainId Source chain ID that originated the transfer
+     * @param sender Address that initiated the bridge on the source chain
+     * @param recipient Address receiving unlocked USDM on L1
+     * @param amount Amount of USDM to release
+     * @param nonce Message nonce supplied by the adapter for replay protection
+     * @return success Whether the transfer was settled successfully
      */
-    function receiveMessage(
+    function settleInboundBridge(
         uint256 srcChainId,
         address sender,
         address recipient,
         uint256 amount,
         uint256 nonce
-    ) external nonReentrant returns (bool success) {
+    )
+        external
+        nonReentrant
+        returns (bool success)
+    {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
 
-        if (supportedChains[srcChainId] == false)
+        if (supportedChains[srcChainId] == false) {
             revert ChainNotSupported(srcChainId);
+        }
 
         address adapter = address(preferredAdapter[srcChainId]);
 
-        if (msg.sender != address(defaultAdapter) && msg.sender != adapter)
+        if (msg.sender != address(defaultAdapter) && msg.sender != adapter) {
             revert InvalidAdapter();
+        }
 
         usdm.safeTransfer(recipient, amount);
 
-        bytes32 messageId = keccak256(
-            abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce)
-        );
+        bytes32 messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce));
 
         emit BridgeReceived(srcChainId, recipient, amount, messageId);
 
@@ -191,7 +194,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param chainId Chain ID to update
      * @param supported Whether to support the chain
      */
-    function setSupportedChain(uint256 chainId, bool supported) external {
+    function setSupportedChain(uint256 chainId, bool supported) external onlyOwner {
         if (chainId == 0) revert ZeroNotValidInput();
 
         supportedChains[chainId] = supported;
@@ -204,7 +207,7 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param chainId Chain ID
      * @param adapter Adapter address that must reference this hub
      */
-    function setPreferredAdapter(uint256 chainId, address adapter) external {
+    function setPreferredAdapter(uint256 chainId, address adapter) external onlyOwner {
         if (adapter == address(0)) revert ZeroNotValidInput();
 
         try IBridgeAdapter(adapter).bridgeHub() returns (address hubAddress) {
@@ -223,11 +226,10 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param chainId Chain ID
      * @return adapter Address of the adapter to use
      */
-    function getAdapter(
-        uint256 chainId
-    ) public view returns (IBridgeAdapter adapter) {
-        if (supportedChains[chainId] == false)
+    function getAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter) {
+        if (supportedChains[chainId] == false) {
             revert ChainNotSupported(chainId);
+        }
 
         adapter = preferredAdapter[chainId];
 
