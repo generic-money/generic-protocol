@@ -82,7 +82,16 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      */
     address public feeCollector;
 
+    /**
+     * @notice Token swapping component for rebalancing operations
+     * @dev Used to execute token swaps for rebalancing and yield optimization operations
+     */
     ISwapper internal _swapper;
+
+    /**
+     * @notice Yield distribution manager for protocol earnings
+     * @dev Handles the distribution of generated yields to appropriate recipients and fee collection
+     */
     IYieldDistributor internal _yieldDistributor;
 
     /**
