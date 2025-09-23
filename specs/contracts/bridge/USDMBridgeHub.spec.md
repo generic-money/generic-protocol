@@ -1,115 +1,57 @@
 # Contract Specification: USDMBridgeHub
 
-## Architecture Overview
+## 1. Purpose & Context
+USDMBridgeHub is the canonical bridge coordinator for USDM, the fully collateralised omnichain stablecoin described in `specs/whitepaper-0.4.md`. The hub lives on Ethereum mainnet, escrows canonical USDM, and orchestrates message dispatch to rollup-specific adapters (e.g., LayerZero). It never burns; it only locks and unlocks USDM, keeping total supply consistent with the mainnet vault system.
 
-```mermaid
-graph TB
-    subgraph "Mainnet"
-        USDM[USDM]
+## 2. Contract Surface
+- `usdm (IERC20)`: Immutable pointer to canonical USDM token.
+- `defaultAdapter (IBridgeAdapter)`: Immutable adapter used when no per-chain override exists.
+- `supportedChains (mapping(uint256 => bool))`: Whitelist gate for outbound routes.
+- `preferredAdapter (mapping(uint256 => IBridgeAdapter))`: Optional override adapter per destination chain; zero value falls back to `defaultAdapter` for outbound and inbound routing. When set, only that adapter may call `receiveMessage` for the chain.
 
-        BridgeHub["USDMBridgeHub"]
+### Custom Errors
+- `ZeroNotValidInput()`: Thrown when mandatory parameters (e.g., amount, recipient, adapter) are zero.
+- `ChainNotSupported(uint256 chainId)`: Thrown when attempting to bridge or estimate fees for an unsupported chain.
+- `InvalidAdapter()`: Thrown when configured adapter address is zero or does not conform to `IBridgeAdapter` expectations.
+- `InsufficientFee()`: Thrown when `msg.value` is below the adapter-provided fee quote.
 
-        Interface["IBridgeAdapter Interface"]
-        subgraph Adapters["Bridge Adapters"]
-            LayerZero["LayerZero Adapter (Default)"]
-            Native[Native Bridge Adapter]
-        end
-        USDM -.->|Lock USDM| BridgeHub
-        BridgeHub --> Interface
-        Interface --> LayerZero
-        Interface --> Native
-    end
+### Events
+- `BridgeInitiated(destChainId, recipient, amount, adapter, messageId)`
+- `BridgeReceived(srcChainId, recipient, amount, messageId)`
+- `ChainSupportUpdated(chainId, supported)`
+- `PreferredAdapterSet(chainId, adapter)`
 
-    Adapters -->|Message to Mint| L2["L2 Chains Mint USDM"]
-    L2 -->|Message to Unlock| Adapters
+## 3. Function Specifications
+- `constructor(address _usdm, IBridgeAdapter _defaultAdapter)`
+  - Sets immutable references. Both arguments must be non-zero contracts. Deployers wire governance-controlled adapters elsewhere.
+- `bridge(uint256 chainId, address recipient, uint256 amount, bytes params) external payable returns (bytes32 messageId)`
+  - Preconditions: `amount > 0`, recipient not zero, `supportedChains[chainId] == true`.
+  - Select adapter via `getAdapter(chainId)`, collect fee (`estimateBridgeFee`), transfer `amount` of USDM from caller to hub, approve adapter if necessary, and call `adapter.bridge{value: msg.value}` with forwarded params.
+  - Emits `BridgeInitiated`. Reverts with `ZeroNotValidInput`, `ChainNotSupported`, `InvalidAdapter`, or `InsufficientFee`.
+- `estimateBridgeFee(uint256 chainId, uint256 amount) external view returns (uint256 fee)`
+  - Uses adapter returned by `getAdapter`. Reverts with `ChainNotSupported` or `InvalidAdapter` if route is unavailable. Fee route-specific parameters come from higher-level configs; `params` defaults handled off-chain until overrides exist.
+- `isChainSupported(uint256 chainId) external view returns (bool)`
+  - Pure whitelist check that front-ends can poll.
+- `receiveMessage(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
+  - Callable only when `supportedChains[srcChainId]` is true, and by either the `defaultAdapter` or a configured `preferredAdapter[srcChainId]` (both are accepted when an override exists).
+  - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
+  - Transfers `amount` of USDM from the hub to `recipient`, computes `messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce))`, emits `BridgeReceived`, and returns `true`.
+- `setSupportedChain(uint256 chainId, bool supported) external`
+  - Governance-only (timelock) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates the mapping, and emits `ChainSupportUpdated`.
+  - Removing support should not affect in-flight messages but blocks new outbound requests.
+- `setPreferredAdapter(uint256 chainId, address adapter) external`
+  - Governance-only. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeHub()` to ensure the adapter is wired to this hub, and reverts with `InvalidAdapter` on mismatch or failure.
+  - Stores the adapter override and emits `PreferredAdapterSet`.
+- `getAdapter(uint256 chainId) public view returns (address)`
+  - Returns `preferredAdapter[chainId]` if set, otherwise `address(defaultAdapter)`. Reverts with `ChainNotSupported` when no whitelist entry, or `InvalidAdapter` if resolved address is zero.
 
-```
+## 4. Behavioural Notes
+- All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.
+- USDM balances held by the hub must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation.
+- Governance actions (chain support, adapter overrides) should be executed through the project’s timelock to retain on-chain auditability.
+- Bridge fee accounting uses `msg.value`; any excess should be refunded to the caller at settlement time.
 
-## 1. Overview
-
-### Purpose
-
-The USDMBridgeHub is the central vault and routing layer for all USDM cross-chain bridging operations on L1. It locks USDM tokens when bridging out and unlocks them when bridging back, while managing multiple bridge adapters through a unified interface. The hub never burns USDM - it only locks/unlocks on L1, while L2 contracts handle minting/burning. The contract is designed to be minimal with an immutable default adapter set at deployment.
-
-### Key Features
-
-- Single entry point for all USDM bridging operations
-- Locks USDM on L1 when bridging out, unlocks when bridging back
-- Maintains whitelist of supported chains
-- Immutable default LayerZero adapter with per-chain override options
-- Minimal governance - only chain support and preferred adapters can be updated
-
-## 2. Core Components
-
-### Token Flow
-
-**Bridging Out (L1 → L2):**
-
-1. User calls `bridge()` on USDMBridgeHub
-2. Hub locks USDM tokens from user
-3. Hub routes to appropriate adapter
-4. Adapter sends message to L2
-5. L2 receives message and mints USDM to recipient
-
-**Bridging Back (L2 → L1):**
-
-1. User initiates bridge on L2
-2. L2 burns USDM tokens
-3. L2 sends message via bridge to L1
-4. Bridge adapter receives message on L1
-5. Adapter calls `receiveMessage()` on USDMBridgeHub
-6. Hub validates and unlocks USDM to recipient
-
-### Chain Support & Routing
-
-**Key Mappings:**
-
-- `supportedChains[chainId]` - Whitelist of chains allowed for bridging
-- `preferredAdapter[chainId]` - Optional adapter override for specific chains
-- `defaultAdapter` - Immutable LayerZero adapter used when no preferred adapter set (set at deployment)
-
-### Route Selection
-
-```
-1. Require supportedChains[chainId] == true
-2. If preferredAdapter[chainId] is set, use that adapter
-3. Otherwise, use defaultAdapter (LayerZero)
-```
-
-### Adapter Management
-
-- All adapters implement `IBridgeAdapter` interface
-- Adapters are stateless - they only handle message passing
-- Hub maintains all chain support and routing logic
-- Preferred adapters can be set per chain (default adapter is immutable)
-
-## 3. Main Functions
-
-### User Functions
-
-- `bridge(chainId, recipient, amount, params)` - Bridge USDM to another chain
-- `estimateBridgeFee(chainId, amount)` - Get fee estimate for bridging
-- `isChainSupported(chainId)` - Returns `supportedChains[chainId]`
-
-### Receiver Functions (Called by Adapters)
-
-- `receiveMessage(srcChainId, sender, recipient, amount, nonce)` - Process incoming bridge message from L2 and unlock USDM
-
-### Admin Functions
-
-- `setSupportedChain(chainId, supported)` - Add/remove chain from whitelist
-- `setPreferredAdapter(chainId, adapter)` - Set adapter for specific chain
-
-## 4. Security Features
-
-- **Adapter Isolation**: Compromised adapter cannot affect others
-- **Message Validation**: Only authorized adapters can call receiveMessage()
-- **Replay Protection**: Handled at the bridge protocol level (LayerZero, CCTP, etc.)
-- **Amount Verification**: Validates unlock amounts match original bridge amounts
-- **Minimal Attack Surface**: No pausable functionality, minimal governance
-
-## 5. Integration Points
-
-- **USDM Token**: Transfers tokens to/from hub for locking/unlocking (no burn on L1)
-- **Bridge Adapters**: Each adapter handles specific bridge protocol
-- **L2 Contracts**: Separate contracts on L2 handle minting/burning USDM
+## 5. Integration Checklist
+- Adapters MUST implement `bridge()` and `estimateBridgeFee()` to accept params forwarded by the hub.
+- Downstream rollups must burn/mint USDM representations consistent with the canonical supply; `receiveMessage` should be wired into adapter callbacks that already validate proofs (LayerZero, etc.).
+- Monitoring should track `BridgeInitiated` and `BridgeReceived` to ensure 1:1 lock/unlock behaviour and detect stuck messages.

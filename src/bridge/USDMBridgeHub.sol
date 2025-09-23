@@ -15,6 +15,10 @@ contract USDMBridgeHub is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // Custom errors
+    /**
+     * @notice Thrown when a required input parameter is zero
+     */
+    error ZeroNotValidInput();
 
     /**
      * @notice Thrown when attempting to bridge to an unsupported chain
@@ -80,18 +84,18 @@ contract USDMBridgeHub is ReentrancyGuard {
 
     // State variables
     IERC20 public immutable usdm;
-    address public immutable defaultAdapter;
+    IBridgeAdapter public immutable defaultAdapter;
 
     // Chain and adapter management
     mapping(uint256 => bool) public supportedChains;
-    mapping(uint256 => address) public preferredAdapter;
+    mapping(uint256 => IBridgeAdapter) public preferredAdapter;
 
     /**
      * @notice Initializes the bridge hub
      * @param _usdm USDM token address
      * @param _defaultAdapter Default adapter for chains without preferred adapter
      */
-    constructor(address _usdm, address _defaultAdapter) {
+    constructor(address _usdm, IBridgeAdapter _defaultAdapter) {
         usdm = IERC20(_usdm);
         defaultAdapter = _defaultAdapter;
     }
@@ -110,7 +114,11 @@ contract USDMBridgeHub is ReentrancyGuard {
         uint256 amount,
         bytes calldata params
     ) external payable nonReentrant returns (bytes32 messageId) {
-        // Empty implementation
+        if (recipient == address(0)) revert ZeroNotValidInput();
+        if (amount == 0) revert ZeroNotValidInput();
+
+        IBridgeAdapter adapter = getAdapter(chainId);
+        messageId = adapter.bridge(chainId, recipient, amount, params);
     }
 
     /**
@@ -123,7 +131,10 @@ contract USDMBridgeHub is ReentrancyGuard {
         uint256 chainId,
         uint256 amount
     ) external view returns (uint256 fee) {
-        // Empty implementation
+        if (amount == 0) revert ZeroNotValidInput();
+
+        IBridgeAdapter adapter = getAdapter(chainId);
+        fee = adapter.estimateBridgeFee(chainId, amount, "");
     }
 
     /**
@@ -153,7 +164,26 @@ contract USDMBridgeHub is ReentrancyGuard {
         uint256 amount,
         uint256 nonce
     ) external nonReentrant returns (bool success) {
-        // Empty implementation
+        if (recipient == address(0)) revert ZeroNotValidInput();
+        if (amount == 0) revert ZeroNotValidInput();
+
+        if (supportedChains[srcChainId] == false)
+            revert ChainNotSupported(srcChainId);
+
+        address adapter = address(preferredAdapter[srcChainId]);
+
+        if (msg.sender != address(defaultAdapter) && msg.sender != adapter)
+            revert InvalidAdapter();
+
+        usdm.safeTransfer(recipient, amount);
+
+        bytes32 messageId = keccak256(
+            abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce)
+        );
+
+        emit BridgeReceived(srcChainId, recipient, amount, messageId);
+
+        return true;
     }
 
     /**
@@ -162,16 +192,30 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param supported Whether to support the chain
      */
     function setSupportedChain(uint256 chainId, bool supported) external {
-        // Empty implementation
+        if (chainId == 0) revert ZeroNotValidInput();
+
+        supportedChains[chainId] = supported;
+
+        emit ChainSupportUpdated(chainId, supported);
     }
 
     /**
      * @notice Set preferred adapter for specific chain
      * @param chainId Chain ID
-     * @param adapter Adapter address (or zero to use default)
+     * @param adapter Adapter address that must reference this hub
      */
     function setPreferredAdapter(uint256 chainId, address adapter) external {
-        // Empty implementation
+        if (adapter == address(0)) revert ZeroNotValidInput();
+
+        try IBridgeAdapter(adapter).bridgeHub() returns (address hubAddress) {
+            if (hubAddress != address(this)) revert InvalidAdapter();
+        } catch {
+            revert InvalidAdapter();
+        }
+
+        preferredAdapter[chainId] = IBridgeAdapter(adapter);
+
+        emit PreferredAdapterSet(chainId, adapter);
     }
 
     /**
@@ -179,7 +223,15 @@ contract USDMBridgeHub is ReentrancyGuard {
      * @param chainId Chain ID
      * @return adapter Address of the adapter to use
      */
-    function getAdapter(uint256 chainId) public view returns (address adapter) {
-        // Empty implementation
+    function getAdapter(
+        uint256 chainId
+    ) public view returns (IBridgeAdapter adapter) {
+        if (supportedChains[chainId] == false)
+            revert ChainNotSupported(chainId);
+
+        adapter = preferredAdapter[chainId];
+
+        if (adapter != IBridgeAdapter(address(0))) return adapter;
+        adapter = defaultAdapter;
     }
 }
