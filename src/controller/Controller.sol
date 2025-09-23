@@ -3,16 +3,25 @@ pragma solidity 0.8.29;
 
 import { VaultManager } from "./VaultManager.sol";
 import { FeeManager } from "./FeeManager.sol";
+import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
 
-contract Controller is PriceFeedManager, VaultManager, FeeManager {
+contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager {
     error Controller_ZeroAdmin();
 
     constructor() {
         _disableInitializers();
     }
 
-    function initialize(address admin, address feeCollector_) external initializer {
+    function initialize(
+        address admin,
+        address feeCollector_,
+        ISwapper swapper_,
+        IYieldDistributor yieldDistributor_
+    )
+        external
+        initializer
+    {
         require(admin != address(0), Controller_ZeroAdmin());
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
@@ -20,5 +29,6 @@ contract Controller is PriceFeedManager, VaultManager, FeeManager {
         __PriceFeedManager_init();
         __VaultManager_init();
         __FeeManager_init(feeCollector_);
+        __PeripheryManager_init(swapper_, yieldDistributor_);
     }
 }
