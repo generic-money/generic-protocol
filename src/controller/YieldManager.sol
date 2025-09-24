@@ -60,10 +60,9 @@ abstract contract YieldManager is BaseController, AccountingLogic {
         returns (uint256 yield)
     {
         uint256 value = backingAssetsValue();
-        uint256 shareTotalSupply = _share.totalSupply();
-        require(_shareRedemptionPrice(value, shareTotalSupply) == SHARE_MINT_PRICE, Yield_DistributionPaused());
+        require(_shareRedemptionPrice(value) == SHARE_MINT_PRICE, Yield_DistributionPaused());
 
-        yield = value - shareTotalSupply; // share redemption price is 1 with same decimals
+        yield = value - _share.totalSupply(); // share redemption price is 1 with same decimals
         require(yield > safetyBuffer, Yield_ExcessiveSafetyBuffer());
         yield -= safetyBuffer;
 
