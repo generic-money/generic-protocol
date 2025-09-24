@@ -189,6 +189,10 @@ contract ControllerHarness is Controller {
         _vaultsCount++;
     }
 
+    function workaround_setMainVaultFor(address asset, address vault) external {
+        _vaultFor[asset] = vault;
+    }
+
     function workaround_setVaultSettings(
         address vault,
         uint224 maxCapacity,
