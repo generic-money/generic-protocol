@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import { ReentrancyGuardTransient } from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 
 /**
@@ -12,7 +12,7 @@ import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
  * @notice Central escrow and routing layer for ERC-7575 share tokens bridged across chains
  * @dev Locks the canonical share token when bridging out and unlocks it when bridging back
  */
-contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuard {
+contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
 
     // Custom errors
