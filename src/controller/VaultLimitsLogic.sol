@@ -5,7 +5,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { VaultManager } from "./VaultManager.sol";
-import { IControlledVault } from "../interfaces/IControlledVault.sol";
 
 /**
  * @title VaultLimitsLogic
@@ -21,61 +20,29 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     using Math for uint256;
 
     /**
-     * @notice Context structure for vault limit calculations
-     * @dev Contains snapshot data of all vaults and their current state for limit calculations
-     * @param vaults Array of all vault addresses in the system
-     * @param assets Array of normalized asset amounts for each vault (parallel to vaults array)
-     * @param settings Array of vault settings for each vault (parallel to vaults array)
-     * @param totalAssets Sum of all normalized assets across all vaults
-     */
-    struct Context {
-        address[] vaults;
-        uint256[] assets;
-        VaultSettings[] settings;
-        uint256 totalAssets;
-    }
-
-    /**
-     * @notice Creates a context snapshot of all vaults and their current state
-     * @dev Iterates through all registered vaults and collects their normalized assets,
-     * settings, and calculates the total assets across all vaults
-     * @return context The populated Context struct containing vault data snapshot
-     */
-    function _vaultLimitsContext() internal view returns (Context memory context) {
-        context.vaults = vaults();
-        context.assets = new uint256[](context.vaults.length);
-        context.settings = new VaultSettings[](context.vaults.length);
-        for (uint256 i; i < context.vaults.length; ++i) {
-            context.assets[i] = IControlledVault(context.vaults[i]).totalNormalizedAssets();
-            context.settings[i] = vaultSettings[context.vaults[i]];
-            context.totalAssets += context.assets[i];
-        }
-    }
-
-    /**
      * @notice Calculates the maximum deposit limit for a specific vault
      * @dev Determines the maximum amount that can be deposited to a vault considering:
      *      - The vault's maximum capacity limit
      *      - The vault's maximum proportionality constraint
      *      - Other vaults' minimum proportionality constraints
      *      Returns the minimum of all applicable limits
-     * @param context The vault context containing current state snapshot
+     * @param overview The vaults overview containing current state snapshot
      * @param vault The address of the vault to calculate deposit limit for
      * @return max The maximum amount that can be deposited to the vault
      */
-    function _maxDepositLimit(Context memory context, address vault) internal pure returns (uint256 max) {
+    function _maxDepositLimit(VaultsOverview memory overview, address vault) internal pure returns (uint256 max) {
         max = type(uint256).max;
         bool found;
-        for (uint256 i; i < context.vaults.length; ++i) {
-            if (context.vaults[i] == vault) {
+        for (uint256 i; i < overview.vaults.length; ++i) {
+            if (overview.vaults[i] == vault) {
                 found = true;
                 // this vault: max capacity check
-                max = max.min(_maxDepositByThisVaultMaxCapacity(context, i));
+                max = max.min(_maxDepositByThisVaultMaxCapacity(overview, i));
                 // this vault: max proportionality checks
-                max = max.min(_maxDepositByThisVaultMaxProportionality(context, i));
+                max = max.min(_maxDepositByThisVaultMaxProportionality(overview, i));
             } else {
                 // other vault: min proportionality check
-                max = max.min(_maxDepositByOtherVaultMinProportionality(context, i));
+                max = max.min(_maxDepositByOtherVaultMinProportionality(overview, i));
             }
         }
         assert(found);
@@ -87,21 +54,21 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      *      - The vault's minimum proportionality constraint
      *      - Other vaults' maximum proportionality constraints
      *      Returns the minimum of all applicable limits
-     * @param context The vault context containing current state snapshot
+     * @param overview The vaults overview containing current state snapshot
      * @param vault The address of the vault to calculate withdrawal limit for
      * @return max The maximum amount that can be withdrawn from the vault
      */
-    function _maxWithdrawLimit(Context memory context, address vault) internal pure returns (uint256 max) {
+    function _maxWithdrawLimit(VaultsOverview memory overview, address vault) internal pure returns (uint256 max) {
         max = type(uint256).max;
         bool found;
-        for (uint256 i; i < context.vaults.length; ++i) {
-            if (context.vaults[i] == vault) {
+        for (uint256 i; i < overview.vaults.length; ++i) {
+            if (overview.vaults[i] == vault) {
                 found = true;
                 // this vault: min proportionality check
-                max = max.min(_maxWithdrawByThisVaultMinProportionality(context, i));
+                max = max.min(_maxWithdrawByThisVaultMinProportionality(overview, i));
             } else {
                 // other vault: max proportionality check
-                max = max.min(_maxWithdrawByOtherVaultMaxProportionality(context, i));
+                max = max.min(_maxWithdrawByOtherVaultMaxProportionality(overview, i));
             }
         }
         assert(found);
@@ -114,20 +81,20 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     /**
      * @notice Calculates maximum deposit based on vault's capacity limit
      * @dev Returns the remaining capacity before hitting the vault's maximum capacity limit
-     * @param context The vault context containing current state snapshot
-     * @param vaultIndex The index of the vault in the context arrays
+     * @param overview The vaults overview containing current state snapshot
+     * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum deposit amount based on capacity constraint, or type(uint256).max if no limit
      */
     function _maxDepositByThisVaultMaxCapacity(
-        Context memory context,
+        VaultsOverview memory overview,
         uint256 vaultIndex
     )
         internal
         pure
         returns (uint256)
     {
-        uint224 maxCapacity = context.settings[vaultIndex].maxCapacity;
-        uint256 vaultAssets = context.assets[vaultIndex];
+        uint224 maxCapacity = overview.settings[vaultIndex].maxCapacity;
+        uint256 vaultAssets = overview.assets[vaultIndex];
 
         if (maxCapacity == 0) return type(uint256).max;
         return maxCapacity <= vaultAssets ? 0 : maxCapacity - vaultAssets;
@@ -137,21 +104,21 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @notice Calculates maximum deposit based on vault's maximum proportionality limit
      * @dev Determines how much can be deposited before the vault exceeds its maximum
      * proportionality relative to total protocol assets
-     * @param context The vault context containing current state snapshot
-     * @param vaultIndex The index of the vault in the context arrays
+     * @param overview The vaults overview containing current state snapshot
+     * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum deposit amount based on proportionality constraint
      */
     function _maxDepositByThisVaultMaxProportionality(
-        Context memory context,
+        VaultsOverview memory overview,
         uint256 vaultIndex
     )
         internal
         pure
         returns (uint256)
     {
-        uint16 maxProportionality = context.settings[vaultIndex].maxProportionality;
-        uint256 vaultAssets = context.assets[vaultIndex];
-        uint256 totalAssets = context.totalAssets;
+        uint16 maxProportionality = overview.settings[vaultIndex].maxProportionality;
+        uint256 vaultAssets = overview.assets[vaultIndex];
+        uint256 totalAssets = overview.totalAssets;
 
         // Note: order of these checks is important
         if (maxProportionality == MAX_BPS) return type(uint256).max;
@@ -166,21 +133,21 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @notice Calculates maximum deposit based on other vault's minimum proportionality requirement
      * @dev Determines how much can be deposited to other vaults before target vault
      * falls below its minimum proportionality requirement
-     * @param context The vault context containing current state snapshot
-     * @param vaultIndex The index of the target vault in the context arrays
+     * @param overview The vaults overview containing current state snapshot
+     * @param vaultIndex The index of the target vault in the overview arrays
      * @return The maximum deposit amount constrained by other vault's minimum proportionality
      */
     function _maxDepositByOtherVaultMinProportionality(
-        Context memory context,
+        VaultsOverview memory overview,
         uint256 vaultIndex
     )
         internal
         pure
         returns (uint256)
     {
-        uint16 minProportionality = context.settings[vaultIndex].minProportionality;
-        uint256 vaultAssets = context.assets[vaultIndex];
-        uint256 totalAssets = context.totalAssets;
+        uint16 minProportionality = overview.settings[vaultIndex].minProportionality;
+        uint256 vaultAssets = overview.assets[vaultIndex];
+        uint256 totalAssets = overview.totalAssets;
 
         // Note: order of these checks is important
         if (minProportionality == 0) return type(uint256).max;
@@ -194,21 +161,21 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @notice Calculates maximum withdrawal based on vault's minimum proportionality requirement
      * @dev Determines how much can be withdrawn from the vault while maintaining its
      * minimum proportionality relative to total protocol assets
-     * @param context The vault context containing current state snapshot
-     * @param vaultIndex The index of the vault in the context arrays
+     * @param overview The vaults overview containing current state snapshot
+     * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum withdrawal amount based on minimum proportionality constraint
      */
     function _maxWithdrawByThisVaultMinProportionality(
-        Context memory context,
+        VaultsOverview memory overview,
         uint256 vaultIndex
     )
         internal
         pure
         returns (uint256)
     {
-        uint16 minProportionality = context.settings[vaultIndex].minProportionality;
-        uint256 vaultAssets = context.assets[vaultIndex];
-        uint256 totalAssets = context.totalAssets;
+        uint16 minProportionality = overview.settings[vaultIndex].minProportionality;
+        uint256 vaultAssets = overview.assets[vaultIndex];
+        uint256 totalAssets = overview.totalAssets;
 
         // Note: order of these checks is important
         if (vaultAssets == 0) return 0;
@@ -223,21 +190,21 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @notice Calculates maximum withdrawal based on other vault's maximum proportionality limit
      * @dev Determines how much can be withdrawn from other vaults before target vault
      * exceeds its maximum proportionality relative to total protocol assets
-     * @param context The vault context containing current state snapshot
-     * @param vaultIndex The index of the target vault in the context arrays
+     * @param overview The vaults overview containing current state snapshot
+     * @param vaultIndex The index of the target vault in the overview arrays
      * @return The maximum withdrawal amount constrained by other vault's maximum proportionality
      */
     function _maxWithdrawByOtherVaultMaxProportionality(
-        Context memory context,
+        VaultsOverview memory overview,
         uint256 vaultIndex
     )
         internal
         pure
         returns (uint256)
     {
-        uint16 maxProportionality = context.settings[vaultIndex].maxProportionality;
-        uint256 vaultAssets = context.assets[vaultIndex];
-        uint256 totalAssets = context.totalAssets;
+        uint16 maxProportionality = overview.settings[vaultIndex].maxProportionality;
+        uint256 vaultAssets = overview.assets[vaultIndex];
+        uint256 totalAssets = overview.totalAssets;
 
         // Note: order of these checks is important
         if (vaultAssets == 0) return totalAssets;

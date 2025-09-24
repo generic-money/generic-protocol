@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+
 import { IControlledVault } from "../interfaces/IControlledVault.sol";
 import { BaseController } from "./BaseController.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
@@ -13,6 +15,8 @@ import { PriceFeedManager } from "./PriceFeedManager.sol";
  * Inherits from BaseController for access control and basic functionality
  */
 abstract contract VaultManager is BaseController, PriceFeedManager {
+    using Math for uint256;
+
     /**
      * @notice Role identifier for vault management operations
      */
@@ -211,6 +215,16 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
     }
 
     /**
+     * @notice Calculates the value of a specific amount of assets held in a vault
+     * @param vault The address of the vault
+     * @param normalizedAmount The amount of normalized assets to value
+     * @return The value of the specified asset amount in normalized decimals
+     */
+    function _vaultValue(address vault, uint256 normalizedAmount) internal view returns (uint256) {
+        return normalizedAmount.mulDiv(getAssetPrice(IControlledVault(vault).asset()), 10 ** NORMALIZED_PRICE_DECIMALS);
+    }
+
+    /**
      * @notice Validates vault settings parameters
      * @param settings The vault settings to validate
      */
@@ -218,5 +232,46 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
         require(settings.maxProportionality <= MAX_BPS, Vault_InvalidMaxProportionality());
         require(settings.minProportionality <= MAX_BPS, Vault_InvalidMinProportionality());
         require(settings.minProportionality <= settings.maxProportionality, Vault_MinProportionalityNotLessThanMax());
+    }
+
+    /**
+     * @notice Retrieves the asset managed by a given vault
+     * @param vault The address of the vault
+     * @return The address of the asset managed by the vault, or address(0) if not a vault
+     */
+    function _vaultAsset(address vault) internal view returns (address) {
+        return isVault(vault) ? IControlledVault(vault).asset() : address(0);
+    }
+
+    struct VaultsOverview {
+        address[] vaults;
+        uint256[] assets;
+        VaultSettings[] settings;
+        uint256 totalAssets;
+        uint256 totalValue;
+    }
+
+    /**
+     * @notice Gets a comprehensive overview of all vaults in the system
+     * @dev Iterates through all registered vaults to collect their data
+     * @param calculateTotalValue If true, calculates the total USD value of all assets
+     * @return overview Complete overview struct with vault data and optionally total value
+     */
+    function _vaultsOverview(bool calculateTotalValue) internal view returns (VaultsOverview memory overview) {
+        overview.vaults = vaults();
+        uint256 count = overview.vaults.length;
+        overview.assets = new uint256[](count);
+        overview.settings = new VaultSettings[](count);
+        overview.totalAssets = 0;
+        overview.totalValue = 0;
+
+        for (uint256 i; i < count; ++i) {
+            overview.assets[i] = IControlledVault(overview.vaults[i]).totalNormalizedAssets();
+            overview.settings[i] = vaultSettings[overview.vaults[i]];
+            overview.totalAssets += overview.assets[i];
+            if (calculateTotalValue) {
+                overview.totalValue += _vaultValue(overview.vaults[i], overview.assets[i]);
+            }
+        }
     }
 }
