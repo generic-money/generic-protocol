@@ -41,7 +41,7 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
   - `onlyOwner` (timelock-owned) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates the mapping, and emits `ChainSupportUpdated`.
   - Removing support should not affect in-flight messages but blocks new outbound requests.
 - `setPreferredAdapter(uint256 chainId, address adapter) external`
-  - `onlyOwner`. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeHub()` to ensure the adapter is wired to this hub, and reverts with `InvalidAdapter` on mismatch or failure.
+  - `onlyOwner`. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeCoordinator()` to ensure the adapter is wired to this coordinator, and reverts with `InvalidAdapter` on mismatch or failure.
   - Stores the adapter override and emits `PreferredAdapterSet`.
 - `getAdapter(uint256 chainId) public view returns (address)`
   - Returns `preferredAdapter[chainId]` if set, otherwise `address(defaultAdapter)`. Reverts with `ChainNotSupported` when no whitelist entry, or `InvalidAdapter` if resolved address is zero.

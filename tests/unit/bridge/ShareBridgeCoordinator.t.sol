@@ -9,17 +9,17 @@ import { IBridgeAdapter } from "../../../src/interfaces/IBridgeAdapter.sol";
 import { MockERC20 } from "../../helper/MockERC20.sol";
 
 contract MockBridgeAdapter is IBridgeAdapter {
-    address private _hub;
+    address private _coordinator;
     uint256 public quotedFee;
     bool public shouldRevert;
 
-    constructor(address hub_, uint256 fee) {
-        _hub = hub_;
+    constructor(address coordinator_, uint256 fee) {
+        _coordinator = coordinator_;
         quotedFee = fee;
     }
 
-    function updateBridgeHub(address hub_) external {
-        _hub = hub_;
+    function updateBridgeCoordinator(address coordinator_) external {
+        _coordinator = coordinator_;
     }
 
     function setQuotedFee(uint256 fee) external {
@@ -65,8 +65,8 @@ contract MockBridgeAdapter is IBridgeAdapter {
         return "MOCK";
     }
 
-    function bridgeHub() external view override returns (address) {
-        return _hub;
+    function bridgeCoordinator() external view override returns (address) {
+        return _coordinator;
     }
 }
 
@@ -87,8 +87,8 @@ abstract contract ShareBridgeCoordinatorTest is Test {
 
         hub = new ShareBridgeCoordinator(address(share), defaultAdapter);
 
-        defaultAdapter.updateBridgeHub(address(hub));
-        secondaryAdapter.updateBridgeHub(address(hub));
+        defaultAdapter.updateBridgeCoordinator(address(hub));
+        secondaryAdapter.updateBridgeCoordinator(address(hub));
 
         deal(address(share), user, 1000e6);
         vm.deal(user, 10 ether);
@@ -320,8 +320,8 @@ contract ShareBridgeCoordinator_SetPreferredAdapter_Test is ShareBridgeCoordinat
     }
 
     function test_setPreferredAdapter_shouldRevert_whenAdapterHubMismatch() public {
-        address fakeHub = makeAddr("fakeHub");
-        secondaryAdapter.updateBridgeHub(fakeHub);
+        address fakeCoordinator = makeAddr("fakeCoordinator");
+        secondaryAdapter.updateBridgeCoordinator(fakeCoordinator);
 
         vm.expectRevert(ShareBridgeCoordinator.InvalidAdapter.selector);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));

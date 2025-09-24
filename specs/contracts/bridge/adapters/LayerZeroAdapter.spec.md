@@ -18,15 +18,15 @@ Currently provides a minimal implementation of the IBridgeAdapter interface with
 - `bridge()` - Initiates bridge transaction (empty implementation)
 - `estimateBridgeFee()` - Returns fee estimate (returns 0)
 - `adapterType()` - Returns adapter type identifier (returns empty string)
-- `bridgeHub()` - Returns the connected hub address (auto-generated getter)
+- `bridgeCoordinator()` - Returns the connected coordinator address (auto-generated getter)
 
 ### State
-- `address public immutable bridgeHub` - Reference to the ShareBridgeCoordinator contract
+- `address public immutable coordinator` - Reference to the ShareBridgeCoordinator contract
 
 ## 3. Constructor
 
 ### Parameters
-- `_bridgeHub`: Reference to ShareBridgeCoordinator for callbacks
+- `_bridgeCoordinator`: Reference to ShareBridgeCoordinator for callbacks
 
 ## 4. Future Implementation
 
@@ -51,7 +51,7 @@ The full LayerZero integration will include:
 1. L2 burns the bridged share token and sends the message via LayerZero
 2. L1 LayerZeroAdapter receives the message
 3. Adapter decodes message (recipient, amount, nonce)
-4. Calls `bridgeHub.receiveMessage()` to trigger unlock
+4. Calls `bridgeCoordinator.receiveMessage()` to trigger unlock
 5. ShareBridgeCoordinator unlocks share tokens to the recipient
 
 ## 6. Security Features (To Be Implemented)

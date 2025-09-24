@@ -10,14 +10,14 @@ import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
  */
 contract LayerZeroAdapter is IBridgeAdapter {
     // State variables
-    address public immutable bridgeHub;
+    address public immutable coordinator;
 
     /**
      * @notice Initializes the LayerZero adapter
-     * @param _bridgeHub Reference to ShareBridgeCoordinator for callbacks
+     * @param _bridgeCoordinator Reference to ShareBridgeCoordinator for callbacks
      */
-    constructor(address _bridgeHub) {
-        bridgeHub = _bridgeHub;
+    constructor(address _bridgeCoordinator) {
+        coordinator = _bridgeCoordinator;
     }
 
     /**
@@ -70,5 +70,12 @@ contract LayerZeroAdapter is IBridgeAdapter {
      */
     function adapterType() external pure override returns (string memory) {
         return "";
+    }
+
+    /**
+     * @notice Returns the connected ShareBridgeCoordinator address
+     */
+    function bridgeCoordinator() external view override returns (address) {
+        return coordinator;
     }
 }

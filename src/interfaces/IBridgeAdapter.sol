@@ -57,9 +57,9 @@ interface IBridgeAdapter {
     function adapterType() external pure returns (string memory);
 
     /**
-     * @notice Returns the address of the bridge hub this adapter is connected to
-     * @dev This ensures all adapters maintain a reference to their hub for callbacks
+     * @notice Returns the address of the bridge coordinator this adapter is connected to
+     * @dev This ensures all adapters maintain a reference to their coordinator for callbacks
      * @return The address of the ShareBridgeCoordinator contract
      */
-    function bridgeHub() external view returns (address);
+    function bridgeCoordinator() external view returns (address);
 }

@@ -219,8 +219,8 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuard {
     function setPreferredAdapter(uint256 chainId, address adapter) external onlyOwner {
         if (adapter == address(0)) revert ZeroNotValidInput();
 
-        try IBridgeAdapter(adapter).bridgeHub() returns (address hubAddress) {
-            if (hubAddress != address(this)) revert InvalidAdapter();
+        try IBridgeAdapter(adapter).bridgeCoordinator() returns (address coordinatorAddress) {
+            if (coordinatorAddress != address(this)) revert InvalidAdapter();
         } catch {
             revert InvalidAdapter();
         }
