@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
-pragma solidity 0.8.29;
+pragma solidity >=0.8.0;
 
 /**
  * @title IBridgeAdapter
@@ -15,7 +15,10 @@ interface IBridgeAdapter {
      * @param amount Amount of tokens being bridged
      */
     event BridgeInitiated(
-        bytes32 indexed messageId, uint256 indexed destChainId, address indexed recipient, uint256 amount
+        bytes32 indexed messageId,
+        uint256 indexed destChainId,
+        address indexed recipient,
+        uint256 amount
     );
 
     /**
@@ -32,10 +35,7 @@ interface IBridgeAdapter {
         address recipient,
         uint256 amount,
         bytes calldata adapterParams
-    )
-        external
-        payable
-        returns (bytes32 messageId);
+    ) external payable returns (bytes32 messageId);
 
     /**
      * @notice Returns the native token fee required for bridging
@@ -48,10 +48,7 @@ interface IBridgeAdapter {
         uint256 destChainId,
         uint256 amount,
         bytes calldata adapterParams
-    )
-        external
-        view
-        returns (uint256 nativeFee);
+    ) external view returns (uint256 nativeFee);
 
     /**
      * @notice Returns a string identifier for the adapter type
