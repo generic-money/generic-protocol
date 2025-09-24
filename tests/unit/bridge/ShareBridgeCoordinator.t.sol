@@ -253,7 +253,7 @@ contract ShareBridgeCoordinator_GetAdapter_Success_Test is ShareBridgeCoordinato
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
-    function test_getAdapter_shouldReturnDefault() public {
+    function test_getAdapter_shouldReturnDefault() public view {
         assertEq(address(hub.getAdapter(ARBITRUM_CHAIN_ID)), address(defaultAdapter));
     }
 
@@ -288,12 +288,14 @@ contract ShareBridgeCoordinator_SetSupportedChain_Test is ShareBridgeCoordinator
 
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
         assertTrue(hub.supportedChains(ARBITRUM_CHAIN_ID));
+        assertTrue(hub.isChainSupported(ARBITRUM_CHAIN_ID));
 
         vm.expectEmit();
         emit ShareBridgeCoordinator.ChainSupportUpdated(ARBITRUM_CHAIN_ID, false);
 
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, false);
         assertFalse(hub.supportedChains(ARBITRUM_CHAIN_ID));
+        assertFalse(hub.isChainSupported(ARBITRUM_CHAIN_ID));
     }
 
     function test_setSupportedChain_shouldRevert_whenChainIdZero() public {
@@ -311,6 +313,8 @@ contract ShareBridgeCoordinator_SetPreferredAdapter_RevertInvalidAdapter_Test is
 
 contract ShareBridgeCoordinator_SetPreferredAdapter_Test is ShareBridgeCoordinatorTest {
     function test_setPreferredAdapter_shouldStoreAndEmit() public {
+        assertEq(address(hub.preferredAdapter(ARBITRUM_CHAIN_ID)), address(0));
+
         vm.expectEmit();
         emit ShareBridgeCoordinator.PreferredAdapterSet(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 

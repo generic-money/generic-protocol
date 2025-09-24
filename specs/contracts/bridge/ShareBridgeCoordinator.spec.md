@@ -6,8 +6,8 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 ## 2. Contract Surface
 - `shareToken (IERC20)`: Immutable pointer to the canonical share token held in escrow.
 - `defaultAdapter (IBridgeAdapter)`: Immutable adapter used when no per-chain override exists.
-- `supportedChains (mapping(uint256 => bool))`: Whitelist gate for outbound routes.
-- `preferredAdapter (mapping(uint256 => IBridgeAdapter))`: Optional override adapter per destination chain; zero value falls back to `defaultAdapter` for outbound and inbound routing. When set, only that adapter may call `receiveMessage` for the chain.
+- `chainConfigs (mapping(uint256 chainId => ChainConfig))`: Consolidated per-chain storage that packs whitelist state and optional adapter overrides into a single slot.
+- `struct ChainConfig { bool supported; IBridgeAdapter preferredAdapter; }`: `supported` toggles bridging to the chain, `preferredAdapter` overrides the default adapter when non-zero.
 
 ### Custom Errors
 - `ZeroNotValidInput()`: Thrown when mandatory parameters (e.g., amount, recipient, adapter) are zero.
@@ -25,26 +25,30 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 - `constructor(address _shareToken, IBridgeAdapter _defaultAdapter)`
   - Sets immutable references. Both arguments must be non-zero contracts. Deployers wire governance-controlled adapters elsewhere.
 - `bridge(uint256 chainId, address recipient, uint256 amount, bytes params) external payable returns (bytes32 messageId)`
-  - Preconditions: `amount > 0`, recipient not zero, `supportedChains[chainId] == true`.
+  - Preconditions: `amount > 0`, recipient not zero, `chainConfigs[chainId].supported == true`.
   - Quotes `adapter.estimateBridgeFee(chainId, amount, params)` and requires `msg.value >= quote`.
   - Locks `amount` of share tokens in the coordinator via `safeTransferFrom` and forwards `msg.value` when calling `adapter.bridge{value: msg.value}` with the provided params.
   - Emits `BridgeInitiated`. Reverts with `ZeroNotValidInput`, `ChainNotSupported`, `InvalidAdapter`, or `InsufficientFee`.
 - `estimateBridgeFee(uint256 chainId, uint256 amount, bytes params) external view returns (uint256 fee)`
-  - Forwards `params` to the adapter, enabling callers to quote with the same payload they will pass to `bridge`. Reverts with `ChainNotSupported` or `InvalidAdapter` if route is unavailable.
+  - Forwards `params` to the adapter, enabling callers to quote with the same payload they will pass to `bridge`. Reverts with `ChainNotSupported` if route is unavailable.
+- `supportedChains(uint256 chainId) public view returns (bool supported)`
+  - Read accessor for UIs and monitoring; returns the `supported` flag from `chainConfigs` without exposing the struct.
+- `preferredAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter)`
+  - Read accessor that surfaces the per-chain adapter override; returns `address(0)` when no override is stored.
 - `isChainSupported(uint256 chainId) external view returns (bool)`
   - Pure whitelist check that front-ends can poll.
 - `settleInboundBridge(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
-  - Callable only when `supportedChains[srcChainId]` is true, and by either the `defaultAdapter` or a configured `preferredAdapter[srcChainId]` (both are accepted when an override exists).
+  - Callable only when `chainConfigs[srcChainId].supported` is true, and by either the `defaultAdapter` or a configured `preferredAdapter(srcChainId)` (both are accepted when an override exists).
   - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
   - Transfers `amount` of share tokens from the coordinator to `recipient`, computes `messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce))`, emits `BridgeReceived`, and returns `true`.
 - `setSupportedChain(uint256 chainId, bool supported) external`
-  - `onlyOwner` (timelock-owned) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates the mapping, and emits `ChainSupportUpdated`.
+  - `onlyOwner` (timelock-owned) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
   - Removing support should not affect in-flight messages but blocks new outbound requests.
 - `setPreferredAdapter(uint256 chainId, address adapter) external`
   - `onlyOwner`. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeCoordinator()` to ensure the adapter is wired to this coordinator, and reverts with `InvalidAdapter` on mismatch or failure.
-  - Stores the adapter override and emits `PreferredAdapterSet`.
+  - Stores the adapter override inside `chainConfigs` and emits `PreferredAdapterSet`.
 - `getAdapter(uint256 chainId) public view returns (address)`
-  - Returns `preferredAdapter[chainId]` if set, otherwise `address(defaultAdapter)`. Reverts with `ChainNotSupported` when no whitelist entry, or `InvalidAdapter` if resolved address is zero.
+  - Returns `preferredAdapter(chainId)` when non-zero; otherwise falls back to `address(defaultAdapter)`. Reverts with `ChainNotSupported` when `chainConfigs[chainId].supported` is false.
 
 ## 4. Behavioural Notes
 - All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.

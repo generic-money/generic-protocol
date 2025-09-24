@@ -78,9 +78,32 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
     IERC20 public immutable shareToken;
     IBridgeAdapter public immutable defaultAdapter;
 
-    // Chain and adapter management
-    mapping(uint256 => bool) public supportedChains;
-    mapping(uint256 => IBridgeAdapter) public preferredAdapter;
+    /// @notice Configuration stored per destination chain to govern bridging behaviour
+    struct ChainConfig {
+        bool supported;
+        IBridgeAdapter preferredAdapter;
+    }
+
+    /// @notice Registry of per-chain configuration keyed by the destination `chainId`
+    mapping(uint256 chainId => ChainConfig) private chainConfigs;
+
+    /**
+     * @notice Returns whether a chain is supported for bridging
+     * @param chainId Destination chain identifier
+     * @return supported True when the chain is enabled for routing
+     */
+    function supportedChains(uint256 chainId) public view returns (bool supported) {
+        supported = chainConfigs[chainId].supported;
+    }
+
+    /**
+     * @notice Returns the preferred adapter configured for a chain
+     * @param chainId Destination chain identifier
+     * @return adapter Address of the adapter override or zero when unset
+     */
+    function preferredAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter) {
+        adapter = chainConfigs[chainId].preferredAdapter;
+    }
 
     /**
      * @notice Initializes the coordinator
@@ -153,7 +176,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @return supported Whether the chain is supported
      */
     function isChainSupported(uint256 chainId) external view returns (bool supported) {
-        return supportedChains[chainId];
+        return supportedChains(chainId);
     }
 
     /**
@@ -179,11 +202,13 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
 
-        if (supportedChains[srcChainId] == false) {
+        ChainConfig storage config = chainConfigs[srcChainId];
+
+        if (config.supported == false) {
             revert ChainNotSupported(srcChainId);
         }
 
-        address adapter = address(preferredAdapter[srcChainId]);
+        address adapter = address(config.preferredAdapter);
 
         if (msg.sender != address(defaultAdapter) && msg.sender != adapter) {
             revert InvalidAdapter();
@@ -206,7 +231,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
     function setSupportedChain(uint256 chainId, bool supported) external onlyOwner {
         if (chainId == 0) revert ZeroNotValidInput();
 
-        supportedChains[chainId] = supported;
+        chainConfigs[chainId].supported = supported;
 
         emit ChainSupportUpdated(chainId, supported);
     }
@@ -225,7 +250,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
             revert InvalidAdapter();
         }
 
-        preferredAdapter[chainId] = IBridgeAdapter(adapter);
+        chainConfigs[chainId].preferredAdapter = IBridgeAdapter(adapter);
 
         emit PreferredAdapterSet(chainId, adapter);
     }
@@ -236,11 +261,13 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @return adapter Address of the adapter to use
      */
     function getAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter) {
-        if (supportedChains[chainId] == false) {
+        ChainConfig storage config = chainConfigs[chainId];
+
+        if (config.supported == false) {
             revert ChainNotSupported(chainId);
         }
 
-        adapter = preferredAdapter[chainId];
+        adapter = config.preferredAdapter;
 
         if (adapter != IBridgeAdapter(address(0))) return adapter;
         adapter = defaultAdapter;
