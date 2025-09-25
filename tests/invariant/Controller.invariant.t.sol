@@ -58,9 +58,7 @@ contract ControllerHandler is Test {
     }
 
     function _mockVaultAssets(address vault, uint256 _assets) internal {
-        vm.mockCall(
-            vault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(_assets)
-        );
+        vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(_assets));
     }
 
     constructor() {
@@ -71,17 +69,13 @@ contract ControllerHandler is Test {
         // reset the Initializable storage slot to allow usage of deployed instance in tests
         vm.store(address(controller), controller.exposed_initializableStorageSlot(), bytes32(0));
         controller.initialize(
-            address(this),
-            share,
-            feeCollector,
-            ISwapper(swapper),
-            IYieldDistributor(yieldDistributor)
+            address(this), share, feeCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
         );
 
         vaults = [makeAddr("vault1"), makeAddr("vault2"), makeAddr("vault3")];
         assets = [makeAddr("asset1"), makeAddr("asset2"), makeAddr("asset3")];
         feeds = [makeAddr("feed1"), makeAddr("feed2"), makeAddr("feed3")];
-        vaultBalances = [3_000e18, 3_000e18, 3_000e18];
+        vaultBalances = [3000e18, 3000e18, 3000e18];
 
         for (uint256 i; i < vaults.length; ++i) {
             _mockVault(vaults[i], assets[i], vaultBalances[i], feeds[i], 1e8, 8, 10_000e18, 2000, 5000);
