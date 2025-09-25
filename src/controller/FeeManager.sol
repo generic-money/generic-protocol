@@ -56,7 +56,7 @@ abstract contract FeeManager is BaseController {
     function setProtocolFee(uint256 newFee) external onlyRole(FEE_MANAGER_ROLE) {
         require(newFee <= MAX_PROTOCOL_FEE, Fee_ExceedsMax(MAX_PROTOCOL_FEE, newFee));
         emit ProtocolFeeUpdated(protocolFee, newFee);
-        protocolFee = newFee;
+        protocolFee = uint16(newFee);
     }
 
     /**
