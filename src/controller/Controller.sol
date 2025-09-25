@@ -11,6 +11,7 @@ import { RebalancingManager } from "./RebalancingManager.sol";
 import { VaultLimitsLogic } from "./VaultLimitsLogic.sol";
 import { VaultManager } from "./VaultManager.sol";
 import { YieldManager } from "./YieldManager.sol";
+import { EmergencyPause } from "./EmergencyPause.sol";
 import { IController } from "../interfaces/IController.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
@@ -30,7 +31,8 @@ contract Controller is
     RebalancingManager,
     AccountingLogic,
     VaultLimitsLogic,
-    YieldManager
+    YieldManager,
+    EmergencyPause
 {
     using Math for uint256;
 
@@ -123,6 +125,7 @@ contract Controller is
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
+        __EmergencyPause_init();
     }
 
     /**
@@ -149,7 +152,6 @@ contract Controller is
     /**
      * @notice Returns the maximum amount of assets that can be deposited for a receiver
      * @dev Only callable by main vaults, uses current vault limits and overview
-     * @param The address receiving the shares (unused parameter)
      * @return The maximum deposit amount in normalized asset units
      */
     function maxDeposit(address /* receiver */ ) public view onlyMainVault returns (uint256) {
@@ -160,7 +162,6 @@ contract Controller is
     /**
      * @notice Returns the maximum amount of shares that can be minted for a receiver
      * @dev Only callable by main vaults, converts max deposit limit to shares
-     * @param The address receiving the shares (unused parameter)
      * @return The maximum mint amount in shares
      */
     function maxMint(address /* receiver */ ) public view onlyMainVault returns (uint256) {
@@ -284,12 +285,20 @@ contract Controller is
 
     /**
      * @notice Deposits normalized assets and mints shares to receiver
-     * @dev Only callable by main vaults, validates deposit doesn't exceed limits
+     * @dev Only callable by main vaults when not paused, validates deposit doesn't exceed limits
      * @param normalizedAssets The amount of normalized assets to deposit
      * @param receiver The address that will receive the minted shares
      * @return shares The amount of shares minted to the receiver
      */
-    function deposit(uint256 normalizedAssets, address receiver) public onlyMainVault returns (uint256 shares) {
+    function deposit(
+        uint256 normalizedAssets,
+        address receiver
+    )
+        public
+        onlyMainVault
+        notPaused
+        returns (uint256 shares)
+    {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -306,12 +315,12 @@ contract Controller is
 
     /**
      * @notice Mints exact amount of shares to receiver for required assets
-     * @dev Only callable by main vaults, validates required assets don't exceed limits
+     * @dev Only callable by main vaults when not paused, validates required assets don't exceed limits
      * @param shares The amount of shares to mint
      * @param receiver The address that will receive the minted shares
      * @return normalizedAssets The amount of normalized assets required for minting
      */
-    function mint(uint256 shares, address receiver) public onlyMainVault returns (uint256 normalizedAssets) {
+    function mint(uint256 shares, address receiver) public onlyMainVault notPaused returns (uint256 normalizedAssets) {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -328,7 +337,7 @@ contract Controller is
 
     /**
      * @notice Burns shares from owner and withdraws exact amount of normalized assets
-     * @dev Only callable by vaults, validates withdrawal doesn't exceed limits and owner balance
+     * @dev Only callable by vaults when not paused, validates withdrawal doesn't exceed limits and owner balance
      * @param normalizedAssets The amount of normalized assets to withdraw
      * @param spender The address authorized to spend the owner's shares
      * @param owner The address that owns the shares to be burned
@@ -341,6 +350,7 @@ contract Controller is
     )
         public
         onlyVault
+        notPaused
         returns (uint256 shares)
     {
         address vault = msg.sender;
@@ -360,7 +370,8 @@ contract Controller is
 
     /**
      * @notice Burns exact amount of shares from owner and withdraws corresponding assets
-     * @dev Only callable by vaults, validates owner has sufficient balance and withdrawal doesn't exceed limits
+     * @dev Only callable by vaults when not paused, validates owner has sufficient balance and withdrawal doesn't
+     * exceed limits
      * @param shares The amount of shares to redeem
      * @param spender The address authorized to spend the owner's shares
      * @param owner The address that owns the shares to be burned
@@ -373,6 +384,7 @@ contract Controller is
     )
         public
         onlyVault
+        notPaused
         returns (uint256 normalizedAssets)
     {
         address vault = msg.sender;

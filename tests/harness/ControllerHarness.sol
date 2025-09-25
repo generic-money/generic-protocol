@@ -212,4 +212,8 @@ contract ControllerHarness is Controller {
     function workaround_setProtocolFee(uint256 fee) external {
         protocolFee = fee;
     }
+
+    function workaround_setPaused(bool _paused) public {
+        paused = _paused;
+    }
 }
