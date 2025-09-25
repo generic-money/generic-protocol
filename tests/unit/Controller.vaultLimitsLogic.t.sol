@@ -3,8 +3,6 @@ pragma solidity 0.8.29;
 
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
-import { VaultLimitsLogic } from "../../src/controller/VaultLimitsLogic.sol";
-
 import { ControllerTest } from "./Controller.t.sol";
 
 using Math for uint256;
