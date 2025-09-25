@@ -666,6 +666,17 @@ contract Controller_Deposit_Test is ControllerTest {
         controller.deposit(100_000e18, receiver);
     }
 
+    function test_shouldRevert_whenOtherVaultBelowMinProportionality() public {
+        _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        _mockVault(makeAddr("vault2"), asset, 1000e18, makeAddr("feed2"), 1e8, 8, 0, 6000, MAX_BPS);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(2000e18));
+
+        vm.expectRevert(Controller.Controller_DepositExceedsMax.selector);
+        vm.prank(vault);
+        controller.deposit(1000e18, receiver);
+    }
+
     function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(uint256 price, uint256 normalizedAssets) public {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
@@ -738,6 +749,17 @@ contract Controller_Mint_Test is ControllerTest {
         controller.mint(100_000e18, receiver);
     }
 
+    function test_shouldRevert_whenOtherVaultBelowMinProportionality() public {
+        _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        _mockVault(makeAddr("vault2"), asset, 1000e18, makeAddr("feed2"), 1e8, 8, 0, 6000, MAX_BPS);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(2000e18));
+
+        vm.expectRevert(Controller.Controller_MintExceedsMax.selector);
+        vm.prank(vault);
+        controller.mint(1000e18, receiver);
+    }
+
     function testFuzz_shouldReturnAssets_whenAssetPriceAboveMax(uint256 price, uint256 shares) public {
         shares = bound(shares, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
@@ -798,6 +820,17 @@ contract Controller_Withdraw_Test is ControllerTest {
 
     function test_shouldRevert_whenAboveMaxWithdraw() public {
         _mockVault(vault, asset, 50e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+
+        vm.expectRevert(Controller.Controller_WithdrawExceedsMax.selector);
+        vm.prank(vault);
+        controller.withdraw(100e18, spender, owner);
+    }
+
+    function test_shouldRevert_whenOtherVaultAboveMaxProportionality() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        _mockVault(makeAddr("vault2"), asset, 100e18, makeAddr("feed2"), 1e8, 8, 0, 0, 4000);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(200e18));
 
         vm.expectRevert(Controller.Controller_WithdrawExceedsMax.selector);
         vm.prank(vault);
@@ -929,6 +962,17 @@ contract Controller_Redeem_Test is ControllerTest {
         _mockVault(makeAddr("vault2"), makeAddr("asset2"), 100e18, makeAddr("feed2"), 1e8, 8, 0, 0, MAX_BPS);
 
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(110e18));
+
+        vm.expectRevert(Controller.Controller_RedeemExceedsMax.selector);
+        vm.prank(vault);
+        controller.redeem(100e18, spender, owner);
+    }
+
+    function test_shouldRevert_whenOtherVaultAboveMaxProportionality() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        _mockVault(makeAddr("vault2"), makeAddr("asset2"), 100e18, makeAddr("feed2"), 1e8, 8, 0, 0, 4000);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(200e18));
 
         vm.expectRevert(Controller.Controller_RedeemExceedsMax.selector);
         vm.prank(vault);
