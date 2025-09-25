@@ -14,6 +14,13 @@ import { YieldManager } from "./YieldManager.sol";
 import { IController } from "../interfaces/IController.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
+/**
+ * @title Controller
+ * @notice Core controller contract that manages vaults, shares, and protocol operations
+ * @dev Inherits from multiple manager contracts to provide comprehensive vault management functionality
+ * This contract handles ERC7575 vault operations, price feeds, fee management, rebalancing,
+ * yield distribution, and periphery integrations
+ */
 contract Controller is
     IController,
     PriceFeedManager,
@@ -27,30 +34,73 @@ contract Controller is
 {
     using Math for uint256;
 
+    /**
+     * @notice Thrown when admin address is zero during initialization
+     */
     error Controller_ZeroAdmin();
+    /**
+     * @notice Thrown when share address is zero during initialization
+     */
     error Controller_ZeroShare();
+    /**
+     * @notice Thrown when deposit amount exceeds maximum allowed limit
+     */
     error Controller_DepositExceedsMax();
+    /**
+     * @notice Thrown when mint amount exceeds maximum allowed limit
+     */
     error Controller_MintExceedsMax();
+    /**
+     * @notice Thrown when withdrawal amount exceeds maximum allowed limit
+     */
     error Controller_WithdrawExceedsMax();
+    /**
+     * @notice Thrown when redeem amount exceeds maximum allowed limit
+     */
     error Controller_RedeemExceedsMax();
+    /**
+     * @notice Thrown when caller is not a registered vault
+     */
     error Controller_CallerNotVault();
+    /**
+     * @notice Thrown when caller is not the main vault for an asset
+     */
     error Controller_CallerNotMainVault();
 
+    /**
+     * @notice Ensures only registered vaults can call the function
+     */
     modifier onlyVault() {
         require(isVault(msg.sender), Controller_CallerNotVault());
         _;
     }
 
+    /**
+     * @notice Ensures only the main vault for an asset can call the function
+     */
     modifier onlyMainVault() {
         require(isVault(msg.sender), Controller_CallerNotVault());
         require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
         _;
     }
 
+    /**
+     * @notice Constructor that disables initializers to prevent direct initialization
+     * @dev Uses OpenZeppelin's initializer pattern for upgradeable contracts
+     */
     constructor() {
         _disableInitializers();
     }
 
+    /**
+     * @notice Initializes the Controller with required parameters
+     * @dev Can only be called once due to initializer modifier. Reverts if admin or share address is zero.
+     * @param admin Address that will receive admin role for access control
+     * @param share_ MetaShare contract instance of protocol shares
+     * @param feeCollector_ Address that will collect protocol fees
+     * @param swapper_ Swapper contract for token exchanges
+     * @param yieldDistributor_ Contract for distributing yield to stakeholders
+     */
     function initialize(
         address admin,
         IMetaShare share_,
@@ -75,10 +125,19 @@ contract Controller is
         __YieldManager_init();
     }
 
+    /**
+     * @notice Returns the address of the MetaShare contract
+     * @return The address of the share token contract
+     */
     function share() external view returns (address) {
         return address(_share);
     }
 
+    /**
+     * @notice Returns the main vault address for a given asset
+     * @param asset The address of the asset to query
+     * @return The address of the main vault for the specified asset
+     */
     function vaultFor(address asset) external view returns (address) {
         return _vaultFor[asset];
     }
@@ -87,11 +146,23 @@ contract Controller is
     // ERC4626 MAX FUNCTIONS
     // ========================================
 
+    /**
+     * @notice Returns the maximum amount of assets that can be deposited for a receiver
+     * @dev Only callable by main vaults, uses current vault limits and overview
+     * @param The address receiving the shares (unused parameter)
+     * @return The maximum deposit amount in normalized asset units
+     */
     function maxDeposit(address /* receiver */ ) public view onlyMainVault returns (uint256) {
         address vault = msg.sender;
         return _maxDepositLimit(_vaultsOverview(false), vault);
     }
 
+    /**
+     * @notice Returns the maximum amount of shares that can be minted for a receiver
+     * @dev Only callable by main vaults, converts max deposit limit to shares
+     * @param The address receiving the shares (unused parameter)
+     * @return The maximum mint amount in shares
+     */
     function maxMint(address /* receiver */ ) public view onlyMainVault returns (uint256) {
         address vault = msg.sender;
         uint256 maxAssets = _maxDepositLimit(_vaultsOverview(false), vault);
@@ -105,6 +176,13 @@ contract Controller is
         });
     }
 
+    /**
+     * @notice Returns the maximum amount of assets that can be withdrawn by an owner
+     * @dev Only callable by vaults, considers both vault limits and owner's balance
+     * @param owner The address of the share holder
+     * @param availableAssets The amount of assets currently available in the vault
+     * @return The maximum withdrawal amount in normalized asset units
+     */
     function maxWithdraw(address owner, uint256 availableAssets) public view onlyVault returns (uint256) {
         address vault = msg.sender;
         uint256 maxAssets = _maxWithdrawLimit(_vaultsOverview(false), vault).min(availableAssets);
@@ -117,6 +195,13 @@ contract Controller is
         return ownedAssets.min(maxAssets);
     }
 
+    /**
+     * @notice Returns the maximum number of shares that can be redeemed by an owner
+     * @dev Only callable by vaults, considers both vault limits and owner's balance
+     * @param owner The address of the share holder
+     * @param availableAssets The amount of assets currently available in the vault
+     * @return The maximum redeem amount in shares
+     */
     function maxRedeem(address owner, uint256 availableAssets) public view onlyVault returns (uint256) {
         address vault = msg.sender;
         uint256 maxAssets = _maxWithdrawLimit(_vaultsOverview(false), vault).min(availableAssets);
@@ -133,6 +218,12 @@ contract Controller is
     // ERC4626 PREVIEW FUNCTIONS
     // ========================================
 
+    /**
+     * @notice Simulates the effects of a deposit at the current block
+     * @dev Only callable by main vaults, uses deposit pricing
+     * @param normalizedAssets The amount of normalized assets to deposit
+     * @return shares The amount of shares that would be received
+     */
     function previewDeposit(uint256 normalizedAssets) public view onlyMainVault returns (uint256 shares) {
         return _convertToShares({
             normalizedAssets: normalizedAssets,
@@ -142,6 +233,12 @@ contract Controller is
         });
     }
 
+    /**
+     * @notice Simulates the effects of a mint at the current block
+     * @dev Only callable by main vaults, uses deposit pricing with ceiling rounding
+     * @param shares The amount of shares to mint
+     * @return normalizedAssets The amount of normalized assets that would be required
+     */
     function previewMint(uint256 shares) public view onlyMainVault returns (uint256 normalizedAssets) {
         return _convertToAssets({
             shares: shares,
@@ -151,6 +248,12 @@ contract Controller is
         });
     }
 
+    /**
+     * @notice Simulates the effects of a withdrawal at the current block
+     * @dev Only callable by vaults, uses redemption pricing with ceiling rounding
+     * @param normalizedAssets The amount of normalized assets to withdraw
+     * @return shares The amount of shares that would be burned
+     */
     function previewWithdraw(uint256 normalizedAssets) public view onlyVault returns (uint256 shares) {
         return _convertToShares({
             normalizedAssets: normalizedAssets,
@@ -160,6 +263,12 @@ contract Controller is
         });
     }
 
+    /**
+     * @notice Simulates the effects of a redemption at the current block
+     * @dev Only callable by vaults, uses redemption pricing
+     * @param shares The amount of shares to redeem
+     * @return normalizedAssets The amount of normalized assets that would be withdrawn
+     */
     function previewRedeem(uint256 shares) public view onlyVault returns (uint256 normalizedAssets) {
         return _convertToAssets({
             shares: shares,
@@ -173,6 +282,13 @@ contract Controller is
     // ERC4626 FUNCTIONS
     // ========================================
 
+    /**
+     * @notice Deposits normalized assets and mints shares to receiver
+     * @dev Only callable by main vaults, validates deposit doesn't exceed limits
+     * @param normalizedAssets The amount of normalized assets to deposit
+     * @param receiver The address that will receive the minted shares
+     * @return shares The amount of shares minted to the receiver
+     */
     function deposit(uint256 normalizedAssets, address receiver) public onlyMainVault returns (uint256 shares) {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
@@ -188,6 +304,13 @@ contract Controller is
         _share.mint(receiver, shares);
     }
 
+    /**
+     * @notice Mints exact amount of shares to receiver for required assets
+     * @dev Only callable by main vaults, validates required assets don't exceed limits
+     * @param shares The amount of shares to mint
+     * @param receiver The address that will receive the minted shares
+     * @return normalizedAssets The amount of normalized assets required for minting
+     */
     function mint(uint256 shares, address receiver) public onlyMainVault returns (uint256 normalizedAssets) {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
@@ -203,6 +326,14 @@ contract Controller is
         _share.mint(receiver, shares);
     }
 
+    /**
+     * @notice Burns shares from owner and withdraws exact amount of normalized assets
+     * @dev Only callable by vaults, validates withdrawal doesn't exceed limits and owner balance
+     * @param normalizedAssets The amount of normalized assets to withdraw
+     * @param spender The address authorized to spend the owner's shares
+     * @param owner The address that owns the shares to be burned
+     * @return shares The amount of shares burned from the owner
+     */
     function withdraw(
         uint256 normalizedAssets,
         address spender,
@@ -227,6 +358,14 @@ contract Controller is
         _share.burn(owner, spender, shares);
     }
 
+    /**
+     * @notice Burns exact amount of shares from owner and withdraws corresponding assets
+     * @dev Only callable by vaults, validates owner has sufficient balance and withdrawal doesn't exceed limits
+     * @param shares The amount of shares to redeem
+     * @param spender The address authorized to spend the owner's shares
+     * @param owner The address that owns the shares to be burned
+     * @return normalizedAssets The amount of normalized assets withdrawn
+     */
     function redeem(
         uint256 shares,
         address spender,
