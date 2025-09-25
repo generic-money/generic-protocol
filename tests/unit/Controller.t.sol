@@ -9,6 +9,7 @@ import {
     Controller,
     FeeManager,
     PeripheryManager,
+    EmergencyPause,
     IMetaShare,
     IYieldDistributor,
     ISwapper
@@ -658,6 +659,15 @@ contract Controller_Deposit_Test is ControllerTest {
         controller.deposit(1000e18, receiver);
     }
 
+    function test_shouldRevert_whenControllerPaused() public {
+        _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        controller.workaround_setPaused(true);
+
+        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.prank(vault);
+        controller.deposit(1000e18, receiver);
+    }
+
     function test_shouldRevert_whenOverMaxDeposit() public {
         _mockVault(vault, asset, 1000e18, makeAddr("feed"), 0.9e8, 8, 10_000e18, 0, MAX_BPS);
 
@@ -741,6 +751,15 @@ contract Controller_Mint_Test is ControllerTest {
         controller.mint(1000e18, receiver);
     }
 
+    function test_shouldRevert_whenControllerPaused() public {
+        _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        controller.workaround_setPaused(true);
+
+        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.prank(vault);
+        controller.mint(1000e18, receiver);
+    }
+
     function test_shouldRevert_whenOverMaxMint() public {
         _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 10_000e18, 0, MAX_BPS);
 
@@ -806,15 +825,22 @@ contract Controller_Withdraw_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
-        vm.mockCall(
-            address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18)
-        );
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
         vm.expectRevert(Controller.Controller_CallerNotVault.selector);
         vm.prank(makeAddr("notVault"));
+        controller.withdraw(100e18, spender, owner);
+    }
+
+    function test_shouldRevert_whenControllerPaused() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        controller.workaround_setPaused(true);
+
+        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
     }
 
@@ -840,9 +866,7 @@ contract Controller_Withdraw_Test is ControllerTest {
     function test_shouldRevert_whenInsufficientBalance() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
 
-        vm.mockCall(
-            address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(90e18)
-        );
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(90e18));
 
         vm.expectRevert(Controller.Controller_WithdrawExceedsMax.selector);
         vm.prank(vault);
@@ -945,15 +969,22 @@ contract Controller_Redeem_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
-        vm.mockCall(
-            address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18)
-        );
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
         vm.expectRevert(Controller.Controller_CallerNotVault.selector);
         vm.prank(makeAddr("notVault"));
+        controller.redeem(100e18, spender, owner);
+    }
+
+    function test_shouldRevert_whenControllerPaused() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
+        controller.workaround_setPaused(true);
+
+        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.prank(vault);
         controller.redeem(100e18, spender, owner);
     }
 
@@ -982,9 +1013,7 @@ contract Controller_Redeem_Test is ControllerTest {
     function test_shouldRevert_whenInsufficientBalance() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
 
-        vm.mockCall(
-            address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(90e18)
-        );
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(90e18));
 
         vm.expectRevert(Controller.Controller_RedeemExceedsMax.selector);
         vm.prank(vault);

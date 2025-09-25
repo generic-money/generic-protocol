@@ -17,6 +17,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     uint256 public constant MAX_BPS = 10_000;
 
     /**
+     * @notice Indicates whether the protocol is currently paused
+     * @dev When true, prevents certain operations like deposits and withdrawals
+     */
+    bool public paused;
+
+    /**
      * @notice Share token contract for controlled vaults
      * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
      */
