@@ -66,6 +66,11 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     mapping(address vault => VaultSettings) public vaultSettings;
 
     /**
+     * @notice Mapping of asset addresses to their designated main vaults
+     */
+    mapping(address asset => address) internal _vaultFor;
+
+    /**
      * @notice Linked list implementation for efficient vault management
      * @dev Structure: SENTINEL_VAULTS -> Vault1 -> Vault2 -> ... -> SENTINEL_VAULTS
      */
@@ -75,19 +80,14 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Total number of vaults currently registered in the system
      * @dev Maintained separately for efficient count queries without requiring linked list traversal
      */
-    uint256 internal _vaultsCount;
-
-    /**
-     * @notice Mapping of asset addresses to their designated main vaults
-     */
-    mapping(address asset => address) internal _vaultFor;
+    uint8 internal _vaultsCount;
 
     /**
      * @notice Protocol fee charged on yield generation (in basis points)
      * @dev Fee is deducted from protocol yields before distribution.
      * Maximum allowable fee is 30% (3000 basis points).
      */
-    uint256 public protocolFee;
+    uint16 public protocolFee;
 
     /**
      * @notice Address that receives collected protocol fees from yield generation
