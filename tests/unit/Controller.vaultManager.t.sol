@@ -152,16 +152,16 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         vm.assume(minProp <= maxProp);
 
         settings.maxCapacity = maxCapacity;
-        settings.maxProportionality = maxProp;
         settings.minProportionality = minProp;
+        settings.maxProportionality = maxProp;
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, isMainVaultForAsset);
 
-        (uint224 actualMaxCapacity, uint16 actualMaxProp, uint16 actualMinProp) = controller.vaultSettings(vault[0]);
+        (uint224 actualMaxCapacity, uint16 actualMinProp, uint16 actualMaxProp) = controller.vaultSettings(vault[0]);
         assertEq(actualMaxCapacity, settings.maxCapacity);
-        assertEq(actualMaxProp, settings.maxProportionality);
         assertEq(actualMinProp, settings.minProportionality);
+        assertEq(actualMaxProp, settings.maxProportionality);
     }
 
     function test_shouldEmit_VaultAdded() public {
@@ -243,7 +243,7 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -361,7 +361,7 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -420,16 +420,16 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
         vm.assume(minProp <= maxProp);
 
         settings.maxCapacity = maxCapacity;
-        settings.maxProportionality = maxProp;
         settings.minProportionality = minProp;
+        settings.maxProportionality = maxProp;
 
         vm.prank(manager);
         controller.updateVaultSettings(vault[0], settings);
 
-        (uint224 actualMaxCapacity, uint16 actualMaxProp, uint16 actualMinProp) = controller.vaultSettings(vault[0]);
+        (uint224 actualMaxCapacity, uint16 actualMinProp, uint16 actualMaxProp) = controller.vaultSettings(vault[0]);
         assertEq(actualMaxCapacity, settings.maxCapacity);
-        assertEq(actualMaxProp, settings.maxProportionality);
         assertEq(actualMinProp, settings.minProportionality);
+        assertEq(actualMaxProp, settings.maxProportionality);
     }
 
     function test_shouldEmit_VaultSettingsUpdated() public {
@@ -455,7 +455,7 @@ contract Controller_VaultManager_SetMainVault_Test is Controller_VaultManager_Te
 
         _mockVault(mainVault, asset[0]);
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(mainVault, settings, true);
@@ -509,7 +509,7 @@ contract Controller_VaultManager_IsVault_Test is Controller_VaultManager_Test {
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -550,7 +550,7 @@ contract Controller_VaultManager_Vaults_Test is Controller_VaultManager_Test {
     }
 
     function test_shouldReturnAllAddedVaultsInOrder() public {
-        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
+        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
