@@ -49,14 +49,14 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Configuration parameters for individual vaults
      * @dev Defines operational limits and risk parameters for vault management
      * @param maxCapacity Maximum total value that can be deposited into the vault (in asset units)
-     * @param maxProportionality Maximum proportion of total protocol assets this vault can hold (in basis points)
      * @param minProportionality Minimum proportion of total protocol assets this vault should maintain (in basis
      * points)
+     * @param maxProportionality Maximum proportion of total protocol assets this vault can hold (in basis points)
      */
     struct VaultSettings {
         uint224 maxCapacity;
-        uint16 maxProportionality;
         uint16 minProportionality;
+        uint16 maxProportionality;
     }
 
     /**

@@ -111,8 +111,8 @@ struct PriceFeed {
 
 struct VaultSettings {
     uint224 maxCapacity;                 // Maximum vault capacity
-    uint16 maxProportionality;           // Maximum proportion of total assets (basis points)
     uint16 minProportionality;           // Minimum proportion of total assets (basis points)
+    uint16 maxProportionality;           // Maximum proportion of total assets (basis points)
 }
 ```
 
