@@ -93,8 +93,7 @@ contract USDSToDAIUniswapV3Swapper is UniswapV3Swapper {
             amountOut = super.swap(assetIn, amountIn, DAI, minAmountOut, address(this), swapperParams);
             // convert DAI to USDS and send to recipient
             IERC20(DAI).forceApprove(address(daiToUsdsConverter), amountOut);
-            daiToUsdsConverter.daiToUsds(address(this), amountOut);
-            IERC20(USDS).safeTransfer(recipient, amountOut);
+            daiToUsdsConverter.daiToUsds(recipient, amountOut);
         } else {
             // standard swap via Uniswap V3
             amountOut = super.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
