@@ -339,8 +339,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
 
         // Simulate yield
         vm.startPrank(user);
-        asset1.transfer(address(strategy1), 10e6); // 10% yield
-        asset2.transfer(address(strategy2), 10e8); // 5% yield
+        require(asset1.transfer(address(strategy1), 10e6)); // 10% yield
+        require(asset2.transfer(address(strategy2), 10e8)); // 5% yield
         vm.stopPrank();
 
         assertApproxEqAbs(vault1.totalAssets(), 110e6, 1);
@@ -366,5 +366,5 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
 }
 
 contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
-    // todo: needs swapper implementation
+// todo: needs swapper implementation
 }
