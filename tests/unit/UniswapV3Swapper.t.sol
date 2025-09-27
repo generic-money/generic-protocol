@@ -33,9 +33,7 @@ abstract contract UniswapV3SwapperTest is Test {
             abi.encode(amountOut)
         );
         vm.mockCall(
-            quoter,
-            abi.encodeWithSelector(IUniswapQuoterLike.quoteExactInputSingle.selector),
-            abi.encode(amountOut)
+            quoter, abi.encodeWithSelector(IUniswapQuoterLike.quoteExactInputSingle.selector), abi.encode(amountOut)
         );
     }
 }
@@ -122,12 +120,7 @@ contract UniswapV3Swapper_GetAmountOut_Test is UniswapV3SwapperTest {
         vm.expectCall(
             quoter,
             abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector,
-                assetIn,
-                assetOut,
-                uint24(fee),
-                amountIn,
-                0
+                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, assetOut, uint24(fee), amountIn, 0
             )
         );
 
