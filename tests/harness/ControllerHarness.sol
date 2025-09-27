@@ -137,7 +137,7 @@ contract ControllerHarness is Controller {
         return _maxWithdrawByOtherVaultMaxProportionality(context, 0);
     }
 
-    function exposed_thisVaultChangeTo(
+    function exposed_vaultAssetsDeltaToHitProportionality(
         uint16 proportionalityLimit,
         uint256 vaultAssets,
         uint256 totalAssets
@@ -146,10 +146,10 @@ contract ControllerHarness is Controller {
         pure
         returns (int256)
     {
-        return _thisVaultChangeTo(proportionalityLimit, vaultAssets, totalAssets);
+        return _vaultAssetsDeltaToHitProportionality(proportionalityLimit, vaultAssets, totalAssets);
     }
 
-    function exposed_otherVaultChangeTo(
+    function exposed_totalAssetsDeltaToHitProportionality(
         uint16 proportionalityLimit,
         uint256 vaultAssets,
         uint256 totalAssets
@@ -158,7 +158,7 @@ contract ControllerHarness is Controller {
         pure
         returns (int256)
     {
-        return _otherVaultChangeTo(proportionalityLimit, vaultAssets, totalAssets);
+        return _totalAssetsDeltaToHitProportionality(proportionalityLimit, vaultAssets, totalAssets);
     }
 
     // ========================================

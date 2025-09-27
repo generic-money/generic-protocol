@@ -489,38 +489,50 @@ contract Controller_VaultLimitsLogic_MaxWithdrawByOtherVaultMaxProportionality_T
     }
 }
 
-contract Controller_VaultLimitsLogic_ThisVaultChangeTo_Test is Controller_VaultLimitsLogic_Test {
+contract Controller_VaultLimitsLogic_VaultAssetsDeltaToHitProportionality_Test is Controller_VaultLimitsLogic_Test {
     uint256 vaultAssets = 10_000e18;
     uint256 totalAssets = 20_000e18;
 
     function test_shouldPanic_whenProportionalityLimitOutOfBounds() public {
         vm.expectRevert();
-        controller.exposed_thisVaultChangeTo(10_000, vaultAssets, totalAssets);
+        controller.exposed_vaultAssetsDeltaToHitProportionality(10_000, vaultAssets, totalAssets);
 
         vm.expectRevert();
-        controller.exposed_thisVaultChangeTo(0, vaultAssets, totalAssets);
+        controller.exposed_vaultAssetsDeltaToHitProportionality(0, vaultAssets, totalAssets);
     }
 
     function test_shouldPanic_whenVaultAssetsGreaterThanOrEqualToTotalAssets() public {
         vm.expectRevert();
-        controller.exposed_thisVaultChangeTo(5000, totalAssets, totalAssets);
+        controller.exposed_vaultAssetsDeltaToHitProportionality(5000, totalAssets, totalAssets);
     }
 
     function test_shouldPanic_whenTotalAssetsZero() public {
         vm.expectRevert();
-        controller.exposed_thisVaultChangeTo(5000, 0, 0);
+        controller.exposed_vaultAssetsDeltaToHitProportionality(5000, 0, 0);
     }
 
     function test_shouldReturnPositiveChange_whenProportionalityLimitAboveCurrentProportionality() public view {
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(6000, vaultAssets, totalAssets), 5000e18, errDelta);
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(7058, vaultAssets, totalAssets), 14_000e18, errDelta);
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(9000, vaultAssets, totalAssets), 80_000e18, errDelta);
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(6000, vaultAssets, totalAssets), 5000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(7058, vaultAssets, totalAssets), 14_000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(9000, vaultAssets, totalAssets), 80_000e18, errDelta
+        );
     }
 
     function test_shouldReturnNegativeChange_whenProportionalityLimitBellowCurrentProportionality() public view {
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(3750, vaultAssets, totalAssets), -4000e18, errDelta);
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(2308, vaultAssets, totalAssets), -7000e18, errDelta);
-        assertApproxEqRel(controller.exposed_thisVaultChangeTo(909, vaultAssets, totalAssets), -9000e18, errDelta);
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(3750, vaultAssets, totalAssets), -4000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(2308, vaultAssets, totalAssets), -7000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_vaultAssetsDeltaToHitProportionality(909, vaultAssets, totalAssets), -9000e18, errDelta
+        );
     }
 
     function testFuzz_shouldReturnCorrectChange(uint16 limit, uint256 _vaultAssets, uint256 _totalAssets) public view {
@@ -528,7 +540,7 @@ contract Controller_VaultLimitsLogic_ThisVaultChangeTo_Test is Controller_VaultL
         _totalAssets = bound(_totalAssets, 1, type(uint256).max / 1e10);
         _vaultAssets = bound(_vaultAssets, 0, _totalAssets - 1);
 
-        int256 change = controller.exposed_thisVaultChangeTo(limit, _vaultAssets, _totalAssets);
+        int256 change = controller.exposed_vaultAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
         _vaultAssets = change > 0 ? _vaultAssets + uint256(change) : _vaultAssets - uint256(-change);
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
@@ -540,40 +552,58 @@ contract Controller_VaultLimitsLogic_ThisVaultChangeTo_Test is Controller_VaultL
     }
 }
 
-contract Controller_VaultLimitsLogic_OtherVaultChangeTo_Test is Controller_VaultLimitsLogic_Test {
+contract Controller_VaultLimitsLogic_TotalAssetsDeltaToHitProportionality_Test is Controller_VaultLimitsLogic_Test {
     uint256 vaultAssets = 10_000e18;
     uint256 totalAssets = 20_000e18;
 
     function test_shouldPanic_whenProportionalityLimitOutOfBounds() public {
         vm.expectRevert();
-        controller.exposed_otherVaultChangeTo(10_000, vaultAssets, totalAssets);
+        controller.exposed_totalAssetsDeltaToHitProportionality(10_000, vaultAssets, totalAssets);
 
         vm.expectRevert();
-        controller.exposed_otherVaultChangeTo(0, vaultAssets, totalAssets);
+        controller.exposed_totalAssetsDeltaToHitProportionality(0, vaultAssets, totalAssets);
     }
 
     function test_shouldPanic_whenVaultAssetsGreaterThanTotalAssets() public {
         vm.expectRevert();
-        controller.exposed_otherVaultChangeTo(5000, totalAssets + 1, totalAssets);
+        controller.exposed_totalAssetsDeltaToHitProportionality(5000, totalAssets + 1, totalAssets);
     }
 
     function test_shouldPanic_whenTotalAssetsZero() public {
         vm.expectRevert();
-        controller.exposed_otherVaultChangeTo(5000, 0, 1);
+        controller.exposed_totalAssetsDeltaToHitProportionality(5000, 0, 1);
     }
 
     function test_shouldReturnNegativeChange_whenProportionalityLimitAboveCurrentProportionality() public view {
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(8000, vaultAssets, totalAssets), -7500e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(6000, vaultAssets, totalAssets), -3333e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(9700, vaultAssets, totalAssets), -9690e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(5001, vaultAssets, totalAssets), -3.9992e18, errDelta);
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(8000, vaultAssets, totalAssets), -7500e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(6000, vaultAssets, totalAssets), -3333e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(9700, vaultAssets, totalAssets), -9690e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(5001, vaultAssets, totalAssets),
+            -3.9992e18,
+            errDelta
+        );
     }
 
     function test_shouldReturnPositiveChange_whenProportionalityLimitBellowCurrentProportionality() public view {
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(4000, vaultAssets, totalAssets), 5000e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(3400, vaultAssets, totalAssets), 9411.7e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(2000, vaultAssets, totalAssets), 30_000e18, errDelta);
-        assertApproxEqRel(controller.exposed_otherVaultChangeTo(500, vaultAssets, totalAssets), 180_000e18, errDelta);
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(4000, vaultAssets, totalAssets), 5000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(3400, vaultAssets, totalAssets), 9411.7e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(2000, vaultAssets, totalAssets), 30_000e18, errDelta
+        );
+        assertApproxEqRel(
+            controller.exposed_totalAssetsDeltaToHitProportionality(500, vaultAssets, totalAssets), 180_000e18, errDelta
+        );
     }
 
     function testFuzz_shouldReturnCorrectChange(uint16 limit, uint256 _vaultAssets, uint256 _totalAssets) public view {
@@ -581,7 +611,7 @@ contract Controller_VaultLimitsLogic_OtherVaultChangeTo_Test is Controller_Vault
         _totalAssets = bound(_totalAssets, 1, type(uint256).max / 1e10);
         _vaultAssets = bound(_vaultAssets, 1, _totalAssets);
 
-        int256 change = controller.exposed_otherVaultChangeTo(limit, _vaultAssets, _totalAssets);
+        int256 change = controller.exposed_totalAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
         if (_vaultAssets < 1e4) {

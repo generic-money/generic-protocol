@@ -158,7 +158,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (maxProportionality == 0) return 0;
         if (totalAssets == 0) return 0;
         if (vaultAssets == totalAssets) return 0;
-        int256 change = _thisVaultChangeTo(maxProportionality, vaultAssets, totalAssets);
+        int256 change = _vaultAssetsDeltaToHitProportionality(maxProportionality, vaultAssets, totalAssets);
         return change > 0 ? uint256(change) : 0;
     }
 
@@ -186,7 +186,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (minProportionality == 0) return type(uint256).max;
         if (minProportionality == MAX_BPS) return 0;
         if (vaultAssets == 0) return 0;
-        int256 change = _otherVaultChangeTo(minProportionality, vaultAssets, totalAssets);
+        int256 change = _totalAssetsDeltaToHitProportionality(minProportionality, vaultAssets, totalAssets);
         return change > 0 ? uint256(change) : 0;
     }
 
@@ -215,7 +215,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (minProportionality == 0) return vaultAssets;
         if (minProportionality == MAX_BPS) return vaultAssets == totalAssets ? vaultAssets : 0;
         if (vaultAssets == totalAssets) return vaultAssets;
-        int256 change = _thisVaultChangeTo(minProportionality, vaultAssets, totalAssets);
+        int256 change = _vaultAssetsDeltaToHitProportionality(minProportionality, vaultAssets, totalAssets);
         return change < 0 ? uint256(-change) : 0;
     }
 
@@ -243,7 +243,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (vaultAssets == 0) return totalAssets;
         if (maxProportionality == MAX_BPS) return totalAssets - vaultAssets;
         if (maxProportionality == 0) return 0;
-        int256 change = _otherVaultChangeTo(maxProportionality, vaultAssets, totalAssets);
+        int256 change = _totalAssetsDeltaToHitProportionality(maxProportionality, vaultAssets, totalAssets);
         return change < 0 ? uint256(-change) : 0;
     }
 
@@ -256,7 +256,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param totalAssets Total normalized assets across all vaults
      * @return The signed change in assets needed (positive = deposit, negative = withdrawal)
      */
-    function _thisVaultChangeTo(
+    function _vaultAssetsDeltaToHitProportionality(
         uint16 proportionalityLimit,
         uint256 vaultAssets,
         uint256 totalAssets
@@ -280,7 +280,7 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param totalAssets Total normalized assets across all vaults
      * @return The signed change in total assets needed (positive = increase total, negative = decrease total)
      */
-    function _otherVaultChangeTo(
+    function _totalAssetsDeltaToHitProportionality(
         uint16 proportionalityLimit,
         uint256 vaultAssets,
         uint256 totalAssets
