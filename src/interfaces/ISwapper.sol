@@ -20,7 +20,7 @@ interface ISwapper {
      * @param assetOut The address of the output token to receive
      * @param minAmountOut The minimum amount of output tokens expected (slippage protection)
      * @param recipient The address that will receive the output tokens
-     * @param swapperData Additional data specific to the swap implementation (e.g., DEX router data, paths)
+     * @param swapperParams Additional data specific to the swap implementation (e.g., DEX router data, paths)
      * @return amountOut The actual amount of output tokens received from the swap
      */
     function swap(
@@ -29,7 +29,7 @@ interface ISwapper {
         address assetOut,
         uint256 minAmountOut,
         address recipient,
-        bytes calldata swapperData
+        bytes calldata swapperParams
     )
         external
         returns (uint256 amountOut);
