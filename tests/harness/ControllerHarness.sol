@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { Controller, Math } from "../../src/controller/Controller.sol";
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+
+import { Controller } from "../../src/controller/Controller.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
 
 contract ControllerHarness is Controller {
@@ -198,5 +200,9 @@ contract ControllerHarness is Controller {
             minProportionality: minProportionality,
             maxProportionality: maxProportionality
         });
+    }
+
+    function workaround_setProtocolFee(uint256 fee) external {
+        protocolFee = fee;
     }
 }
