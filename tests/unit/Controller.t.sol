@@ -11,6 +11,8 @@ import {
     IYieldDistributor,
     ISwapper
 } from "../../src/controller/Controller.sol";
+import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
+import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
 
@@ -22,6 +24,48 @@ abstract contract ControllerTest is Test {
     address feeCollector = makeAddr("feeCollector");
     ISwapper swapper = ISwapper(makeAddr("swapper"));
     IYieldDistributor yieldDistributor = IYieldDistributor(makeAddr("yieldDistributor"));
+
+    function _mockVault(
+        address vault,
+        address asset,
+        uint256 normalizedAssets,
+        address priceFeed,
+        uint256 price,
+        uint256 decimals
+    )
+        internal
+    {
+        _mockVault(vault, asset, normalizedAssets, priceFeed, price, decimals, 0, 0, 10_000);
+    }
+
+    function _mockVault(
+        address vault,
+        address asset,
+        uint256 normalizedAssets,
+        address priceFeed,
+        uint256 price,
+        uint256 decimals,
+        uint224 maxCapacity,
+        uint16 minProportionality,
+        uint16 maxProportionality
+    )
+        internal
+    {
+        vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.asset.selector), abi.encode(asset));
+        vm.mockCall(
+            vault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), abi.encode(normalizedAssets)
+        );
+        vm.mockCall(
+            priceFeed,
+            abi.encodeWithSelector(IChainlinkAggregatorLike.latestRoundData.selector),
+            abi.encode(0, price, 0, block.timestamp, 0)
+        );
+        vm.mockCall(priceFeed, abi.encodeWithSelector(IChainlinkAggregatorLike.decimals.selector), abi.encode(decimals));
+
+        controller.workaround_addVault(vault);
+        controller.workaround_setPriceFeed(asset, priceFeed, 1 minutes);
+        controller.workaround_setVaultSettings(vault, maxCapacity, minProportionality, maxProportionality);
+    }
 
     function _resetInitializableStorageSlot() internal {
         // reset the Initializable storage slot to allow usage of deployed instance in tests

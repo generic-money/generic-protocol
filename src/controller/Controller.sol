@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+
+import { AccountingLogic } from "./AccountingLogic.sol";
 import { FeeManager } from "./FeeManager.sol";
 import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
 import { RebalancingManager } from "./RebalancingManager.sol";
+import { VaultLimitsLogic } from "./VaultLimitsLogic.sol";
 import { VaultManager } from "./VaultManager.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
-contract Controller is PriceFeedManager, VaultManager, FeeManager, PeripheryManager, RebalancingManager {
+contract Controller is
+    PriceFeedManager,
+    VaultManager,
+    FeeManager,
+    PeripheryManager,
+    RebalancingManager,
+    AccountingLogic,
+    VaultLimitsLogic
+{
     error Controller_ZeroAdmin();
     error Controller_ZeroShare();
 
