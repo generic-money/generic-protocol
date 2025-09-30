@@ -6,7 +6,7 @@ import { BaseController } from "./BaseController.sol";
 /**
  * @title SafetyBufferManager
  * @dev Abstract contract for managing safety buffer operations in the protocol
- * @notice This contract provides functionality to decrease safety buffers with proper access control
+ * @notice This contract provides functionality to update safety buffer with proper access control
  */
 abstract contract SafetyBufferManager is BaseController {
     /**
@@ -20,15 +20,6 @@ abstract contract SafetyBufferManager is BaseController {
     event SafetyBufferUpdated(uint256 oldBuffer, uint256 newBuffer);
 
     /**
-     * @notice Thrown when attempting to decrease safety buffer by zero amount
-     */
-    error SafetyBuffer_ZeroSafetyBufferDecrease();
-    /**
-     * @notice Thrown when the decrease amount exceeds the current safety buffer
-     */
-    error SafetyBuffer_SafetyBufferDecreaseExceedsCurrent();
-
-    /**
      * @dev Internal initializer function for SafetyBufferManager
      * @notice This function is called during contract initialization
      */
@@ -36,21 +27,12 @@ abstract contract SafetyBufferManager is BaseController {
     function __SafetyBufferManager_init() internal onlyInitializing { }
 
     /**
-     * @notice Decreases the safety buffer by the specified amount
+     * @notice Updates the safety buffer to a new value
      * @dev Only addresses with SAFETY_BUFFER_MANAGER_ROLE can call this function
-     * @param decrease The amount to decrease the safety buffer by (must be > 0 and <= current buffer)
-     * @return newBuffer The new safety buffer amount after the decrease
+     * @param newSafetyBuffer The new safety buffer amount to set
      */
-    function decreaseSafetyBuffer(uint256 decrease)
-        external
-        onlyRole(SAFETY_BUFFER_MANAGER_ROLE)
-        returns (uint256 newBuffer)
-    {
-        require(decrease > 0, SafetyBuffer_ZeroSafetyBufferDecrease());
-        uint256 oldBuffer = safetyBuffer;
-        require(decrease <= oldBuffer, SafetyBuffer_SafetyBufferDecreaseExceedsCurrent());
-        newBuffer = oldBuffer - decrease;
-        emit SafetyBufferUpdated(oldBuffer, newBuffer);
-        safetyBuffer = newBuffer;
+    function updateSafetyBuffer(uint256 newSafetyBuffer) external onlyRole(SAFETY_BUFFER_MANAGER_ROLE) {
+        emit SafetyBufferUpdated(safetyBuffer, newSafetyBuffer);
+        safetyBuffer = newSafetyBuffer;
     }
 }
