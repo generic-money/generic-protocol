@@ -3,12 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import {
-    OneInchSwapper,
-    IOneInchAggregationRouterLike,
-    IERC20,
-    ISwapper
-} from "../../src/periphery/OneInchSwapper.sol";
+import { OneInchSwapper, IOneInchAggregationRouterLike, IERC20, ISwapper } from "../../src/periphery/OneInchSwapper.sol";
 
 abstract contract OneInchSwapperTest is Test {
     OneInchSwapper swapper;
@@ -27,9 +22,7 @@ abstract contract OneInchSwapperTest is Test {
 
         vm.mockCall(assetIn, abi.encodeWithSelector(IERC20.approve.selector), abi.encode(true));
         vm.mockCall(
-            router,
-            abi.encodeWithSelector(IOneInchAggregationRouterLike.swap.selector),
-            abi.encode(amountOut, amountIn)
+            router, abi.encodeWithSelector(IOneInchAggregationRouterLike.swap.selector), abi.encode(amountOut, amountIn)
         );
     }
 }

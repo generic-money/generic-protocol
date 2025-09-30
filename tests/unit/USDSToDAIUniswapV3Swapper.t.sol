@@ -82,8 +82,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_Test is USDSToDAIUniswapV3SwapperTest {
     function test_shouldConvertToDAI_whenUSDSAssetIn() public {
         vm.expectCall(usds, abi.encodeWithSelector(IERC20.approve.selector, daiToUsdsConverter, amountIn));
         vm.expectCall(
-            daiToUsdsConverter,
-            abi.encodeWithSelector(IDaiUsdsConverter.usdsToDai.selector, address(swapper), amountIn)
+            daiToUsdsConverter, abi.encodeWithSelector(IDaiUsdsConverter.usdsToDai.selector, address(swapper), amountIn)
         );
 
         swapper.swap(usds, amountIn, assetOut, minAmountOut, recipient, abi.encode(fee));
@@ -92,8 +91,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_Test is USDSToDAIUniswapV3SwapperTest {
     function test_shouldConvertToUSDS_whenUSDSAssetOut() public {
         vm.expectCall(dai, abi.encodeWithSelector(IERC20.approve.selector, daiToUsdsConverter, amountOut));
         vm.expectCall(
-            daiToUsdsConverter,
-            abi.encodeWithSelector(IDaiUsdsConverter.daiToUsds.selector, recipient, amountOut)
+            daiToUsdsConverter, abi.encodeWithSelector(IDaiUsdsConverter.daiToUsds.selector, recipient, amountOut)
         );
 
         swapper.swap(assetIn, amountIn, usds, minAmountOut, recipient, abi.encode(fee));

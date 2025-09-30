@@ -64,7 +64,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperFor
         uint256 balanceAfter = USDT.balanceOf(user);
 
         assertEq(balanceAfter - balanceBefore, amountOut);
-        assertApproxEqRel(amountIn / 1e12 /* adjust decimals */, amountOut, 1e16); // 1% slippage between stable pairs
+        assertApproxEqRel(amountIn / 1e12, amountOut, 1e16); // 1% slippage between stable pairs
         assertGe(amountOut, minAmountOut);
     }
 
@@ -98,7 +98,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperFor
         uint256 balanceAfter = USDS.balanceOf(user);
 
         assertEq(balanceAfter - balanceBefore, amountOut);
-        assertApproxEqRel(amountIn / 1e12 /* adjust decimals */, amountOut, 1e16); // 1% slippage between stable pairs
+        assertApproxEqRel(amountIn / 1e12, amountOut, 1e16); // 1% slippage between stable pairs
         assertGe(amountOut, minAmountOut);
     }
 }
