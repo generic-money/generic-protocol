@@ -5,7 +5,6 @@ import { Test } from "forge-std/Test.sol";
 
 import {
     USDSToDAIUniswapV3Swapper,
-    UniswapV3Swapper,
     IUniswapSwapRouterLike,
     IUniswapQuoterLike,
     IDaiUsdsConverter,
