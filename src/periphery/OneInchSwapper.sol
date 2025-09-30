@@ -89,6 +89,7 @@ contract OneInchSwapper is ISwapper {
         require(minAmountOut > 0, InsufficientOutputAmount());
 
         SwapperParams memory params = abi.decode(swapperParams, (SwapperParams));
+        require(params.executor != address(0), ZeroAddress());
 
         IERC20(assetIn).forceApprove(address(oneInchRouter), amountIn);
         uint256 spentAmount;

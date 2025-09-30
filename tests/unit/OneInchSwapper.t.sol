@@ -15,7 +15,7 @@ abstract contract OneInchSwapperTest is Test {
     uint256 minAmountOut = 1e18;
     uint256 amountOut = 1e18;
     address recipient = makeAddr("recipient");
-    bytes swapperParams = abi.encode(address(0), 0, "");
+    bytes swapperParams = abi.encode(OneInchSwapper.SwapperParams(makeAddr("executor"), 0, ""));
 
     function setUp() public virtual {
         swapper = new OneInchSwapper(IOneInchAggregationRouterLike(router));
@@ -51,6 +51,13 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
     function test_shouldRevert_whenMinAmountOutIsZero() public {
         vm.expectRevert(OneInchSwapper.InsufficientOutputAmount.selector);
         swapper.swap(assetIn, amountIn, assetOut, 0, recipient, swapperParams);
+    }
+
+    function test_shouldRevert_whenExecutorIsZeroAddress() public {
+        swapperParams = abi.encode(OneInchSwapper.SwapperParams(address(0), 0, ""));
+
+        vm.expectRevert(OneInchSwapper.ZeroAddress.selector);
+        swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
     }
 
     function test_shouldApproveRouter() public {
