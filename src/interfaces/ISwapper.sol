@@ -10,6 +10,11 @@ pragma solidity >=0.8.0;
  */
 interface ISwapper {
     /**
+     * @notice Emitted after a successful token swap
+     */
+    event Swap(address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut);
+
+    /**
      * @notice Swaps one token for another
      * @dev This function performs a token swap from `assetIn` to `assetOut`.
      * The caller must transfer `amountIn` of `assetIn` to the swapper contract

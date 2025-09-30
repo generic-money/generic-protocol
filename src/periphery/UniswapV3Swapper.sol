@@ -35,11 +35,6 @@ contract UniswapV3Swapper is ISwapper {
     }
 
     /**
-     * @notice Emitted after a successful token swap
-     */
-    event Swap(address indexed assetIn, address indexed assetOut, uint256 amountIn, uint256 amountOut);
-
-    /**
      * @notice Thrown when a zero address is provided where a valid address is required
      */
     error ZeroAddress();

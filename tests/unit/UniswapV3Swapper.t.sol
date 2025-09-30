@@ -7,7 +7,8 @@ import {
     UniswapV3Swapper,
     IUniswapSwapRouterLike,
     IUniswapQuoterLike,
-    IERC20
+    IERC20,
+    ISwapper
 } from "../../src/periphery/UniswapV3Swapper.sol";
 
 abstract contract UniswapV3SwapperTest is Test {
@@ -109,7 +110,7 @@ contract UniswapV3Swapper_Swap_Test is UniswapV3SwapperTest {
 
     function test_shouldEmit_Swap() public {
         vm.expectEmit();
-        emit UniswapV3Swapper.Swap(assetIn, assetOut, amountIn, amountOut);
+        emit ISwapper.Swap(assetIn, assetOut, amountIn, amountOut);
 
         swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, abi.encode(fee));
     }
