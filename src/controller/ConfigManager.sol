@@ -30,6 +30,10 @@ abstract contract ConfigManager is BaseController {
      * @notice Emitted when the safety buffer is updated
      */
     event SafetyBufferUpdated(uint256 oldBuffer, uint256 newBuffer);
+    /**
+     * @notice Emitted when the maximum protocol rebalance slippage is updated
+     */
+    event MaxProtocolRebalanceSlippageUpdated(uint256 oldMaxSlippage, uint256 newMaxSlippage);
 
     /**
      * @notice Thrown when attempting to set a fee that exceeds the maximum allowed
@@ -39,6 +43,10 @@ abstract contract ConfigManager is BaseController {
      * @notice Thrown when attempting to set the fee collector to the zero address
      */
     error Config_FeeCollectorZeroAddress();
+    /**
+     * @notice Thrown when attempting to set a max slippage that exceeds the maximum allowed
+     */
+    error Config_InvalidMaxSlippage();
 
     /**
      * @notice Internal initializer for the ConfigManager contract
@@ -81,5 +89,16 @@ abstract contract ConfigManager is BaseController {
     function setSafetyBuffer(uint256 newSafetyBuffer) external onlyRole(CONFIG_MANAGER_ROLE) {
         emit SafetyBufferUpdated(safetyBuffer, newSafetyBuffer);
         safetyBuffer = newSafetyBuffer;
+    }
+
+    /**
+     * @notice Updates the maximum allowable protocol rebalance slippage
+     * @dev Only addresses with CONFIG_MANAGER_ROLE can call this function
+     * @param newMaxSlippage The new maximum slippage in basis points (e.g., 100 = 1%)
+     */
+    function setMaxProtocolRebalanceSlippage(uint256 newMaxSlippage) external onlyRole(CONFIG_MANAGER_ROLE) {
+        require(newMaxSlippage <= MAX_BPS, Config_InvalidMaxSlippage());
+        emit MaxProtocolRebalanceSlippageUpdated(maxProtocolRebalanceSlippage, newMaxSlippage);
+        maxProtocolRebalanceSlippage = uint16(newMaxSlippage);
     }
 }

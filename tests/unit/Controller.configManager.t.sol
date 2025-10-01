@@ -145,3 +145,44 @@ contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManag
         controller.setSafetyBuffer(newBuffer);
     }
 }
+
+contract Controller_ConfigManager_SetMaxProtocolRebalanceSlippage_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setMaxProtocolRebalanceSlippage(0);
+    }
+
+    function testFuzz_shouldRevert_whenInvalidMaxSlippage(uint256 maxSlippage) external {
+        maxSlippage = bound(maxSlippage, controller.MAX_BPS() + 1, type(uint256).max);
+
+        vm.expectRevert(abi.encodeWithSelector(ConfigManager.Config_InvalidMaxSlippage.selector));
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(maxSlippage);
+    }
+
+    function testFuzz_shouldUpdateMaxProtocolRebalanceSlippage(uint256 maxSlippage) external {
+        maxSlippage = bound(maxSlippage, 0, controller.MAX_BPS());
+
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(maxSlippage);
+
+        assertEq(controller.maxProtocolRebalanceSlippage(), maxSlippage);
+    }
+
+    function test_shouldEmit_MaxProtocolRebalanceSlippageUpdated() external {
+        uint256 oldMaxSlippage = 200; // 2%
+        uint256 newMaxSlippage = 150; // 1.5%
+        controller.workaround_setMaxProtocolRebalanceSlippage(oldMaxSlippage);
+
+        vm.expectEmit();
+        emit ConfigManager.MaxProtocolRebalanceSlippageUpdated(oldMaxSlippage, newMaxSlippage);
+
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(newMaxSlippage);
+    }
+}
