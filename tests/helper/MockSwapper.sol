@@ -9,17 +9,17 @@ contract MockSwapper is ISwapper {
     uint256 public amountOut;
 
     function swap(
-        address /* assetIn */,
-        uint256 /* amountIn */,
+        address, /* assetIn */
+        uint256, /* amountIn */
         address assetOut,
-        uint256 /* minAmountOut */,
+        uint256, /* minAmountOut */
         address recipient,
         bytes calldata /* swapperData */
     )
         external
         returns (uint256)
     {
-        IERC20(assetOut).transfer(recipient, amountOut);
+        require(IERC20(assetOut).transfer(recipient, amountOut));
         return amountOut;
     }
 

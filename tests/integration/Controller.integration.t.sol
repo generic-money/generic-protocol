@@ -9,7 +9,6 @@ import { Controller, RebalancingManager } from "../../src/controller/Controller.
 import { BaseController } from "../../src/controller/BaseController.sol";
 import { USDM } from "../../src/USDM.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
-import { ISwapper } from "../../src/interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
 import { MockERC20 } from "../helper/MockERC20.sol";
