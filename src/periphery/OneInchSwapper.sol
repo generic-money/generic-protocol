@@ -35,7 +35,7 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
     /**
      * @notice This mapping tracks which addresses are permitted to execute 1inch swap operations
      */
-    mapping (address executor => bool) public allowedExecutors;
+    mapping(address executor => bool) public allowedExecutors;
 
     /**
      * @notice Emitted when an executor's authorization status is updated
