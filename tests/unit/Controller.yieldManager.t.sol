@@ -7,7 +7,7 @@ import { ReentrancyGuardTransientUpgradeable } from
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { YieldManager } from "../../src/controller/YieldManager.sol";
-import { SafetyBufferManager } from "../../src/controller/SafetyBufferManager.sol";
+import { ConfigManager } from "../../src/controller/ConfigManager.sol";
 import { IMetaShare } from "../../src/interfaces/IMetaShare.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
@@ -90,7 +90,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         controller.workaround_setSafetyBuffer(1e18);
 
         vm.expectEmit();
-        emit SafetyBufferManager.SafetyBufferUpdated(1e18, 6e18);
+        emit ConfigManager.SafetyBufferUpdated(1e18, 6e18);
 
         vm.prank(manager);
         controller.distributeYield(5e18);

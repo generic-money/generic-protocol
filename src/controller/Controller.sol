@@ -4,7 +4,6 @@ pragma solidity 0.8.29;
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { AccountingLogic } from "./AccountingLogic.sol";
-import { FeeManager } from "./FeeManager.sol";
 import { PeripheryManager, ISwapper, IYieldDistributor } from "./PeripheryManager.sol";
 import { PriceFeedManager } from "./PriceFeedManager.sol";
 import { RebalancingManager } from "./RebalancingManager.sol";
@@ -12,7 +11,7 @@ import { VaultLimitsLogic } from "./VaultLimitsLogic.sol";
 import { VaultManager } from "./VaultManager.sol";
 import { YieldManager } from "./YieldManager.sol";
 import { EmergencyPause } from "./EmergencyPause.sol";
-import { SafetyBufferManager } from "./SafetyBufferManager.sol";
+import { ConfigManager } from "./ConfigManager.sol";
 import { IController } from "../interfaces/IController.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
@@ -27,14 +26,13 @@ contract Controller is
     IController,
     PriceFeedManager,
     VaultManager,
-    FeeManager,
+    ConfigManager,
     PeripheryManager,
-    RebalancingManager,
     AccountingLogic,
+    RebalancingManager,
     VaultLimitsLogic,
     YieldManager,
-    EmergencyPause,
-    SafetyBufferManager
+    EmergencyPause
 {
     using Math for uint256;
 
@@ -123,12 +121,11 @@ contract Controller is
 
         __PriceFeedManager_init();
         __VaultManager_init();
-        __FeeManager_init(feeCollector_);
+        __ConfigManager_init(feeCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
         __EmergencyPause_init();
-        __SafetyBufferManager_init();
     }
 
     /**

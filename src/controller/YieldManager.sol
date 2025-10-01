@@ -5,7 +5,7 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { AccountingLogic } from "./AccountingLogic.sol";
-import { SafetyBufferManager } from "./SafetyBufferManager.sol";
+import { ConfigManager } from "./ConfigManager.sol";
 
 /**
  * @title YieldManager
@@ -70,7 +70,7 @@ abstract contract YieldManager is BaseController, AccountingLogic {
 
         if (safetyBufferIncrease > 0) {
             safetyBuffer = newSafetyBuffer;
-            emit SafetyBufferManager.SafetyBufferUpdated(newSafetyBuffer - safetyBufferIncrease, newSafetyBuffer);
+            emit ConfigManager.SafetyBufferUpdated(newSafetyBuffer - safetyBufferIncrease, newSafetyBuffer);
         }
 
         uint256 fee = yield.mulDiv(protocolFee, MAX_BPS);

@@ -54,7 +54,7 @@ abstract contract ControllerIntegrationTest is Test {
         controller.addVault(address(vault2), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
 
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), address(this));
-        controller.grantRole(controller.FEE_MANAGER_ROLE(), address(this));
+        controller.grantRole(controller.CONFIG_MANAGER_ROLE(), address(this));
 
         deal(address(asset1), user, 1_000_000e6);
         deal(address(asset2), user, 1_000_000e8);
