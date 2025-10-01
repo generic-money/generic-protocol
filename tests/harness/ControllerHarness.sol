@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
-
-import { Controller } from "../../src/controller/Controller.sol";
+import { Controller, Math } from "../../src/controller/Controller.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
 
 contract ControllerHarness is Controller {
@@ -49,16 +47,16 @@ contract ControllerHarness is Controller {
         return _convertToAssets(shares, assetPrice, sharePrice, rounding);
     }
 
-    function exposed_vaultLimitsContext() external view returns (Context memory context) {
-        return _vaultLimitsContext();
+    function exposed_vaultsOverview(bool calculateTotalValue) external view returns (VaultsOverview memory) {
+        return _vaultsOverview(calculateTotalValue);
     }
 
     function exposed_maxDepositLimit(address vault) external view returns (uint256 max) {
-        return _maxDepositLimit(_vaultLimitsContext(), vault);
+        return _maxDepositLimit(_vaultsOverview(false), vault);
     }
 
     function exposed_maxWithdrawLimit(address vault) external view returns (uint256 max) {
-        return _maxWithdrawLimit(_vaultLimitsContext(), vault);
+        return _maxWithdrawLimit(_vaultsOverview(false), vault);
     }
 
     function exposed_maxDepositByThisVaultMaxCapacity(
@@ -69,10 +67,11 @@ contract ControllerHarness is Controller {
         pure
         returns (uint256)
     {
-        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
-        context.settings[0].maxCapacity = uint224(maxCapacity);
-        context.assets[0] = vaultAssets;
-        return _maxDepositByThisVaultMaxCapacity(context, 0);
+        VaultsOverview memory overview =
+            VaultsOverview(new address[](1), new uint256[](1), new VaultSettings[](1), 0, 0);
+        overview.settings[0].maxCapacity = uint224(maxCapacity);
+        overview.assets[0] = vaultAssets;
+        return _maxDepositByThisVaultMaxCapacity(overview, 0);
     }
 
     function exposed_maxDepositByThisVaultMaxProportionality(
@@ -84,11 +83,12 @@ contract ControllerHarness is Controller {
         pure
         returns (uint256)
     {
-        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
-        context.settings[0].maxProportionality = maxProportionality;
-        context.assets[0] = vaultAssets;
-        context.totalAssets = totalAssets;
-        return _maxDepositByThisVaultMaxProportionality(context, 0);
+        VaultsOverview memory overview =
+            VaultsOverview(new address[](1), new uint256[](1), new VaultSettings[](1), 0, 0);
+        overview.settings[0].maxProportionality = maxProportionality;
+        overview.assets[0] = vaultAssets;
+        overview.totalAssets = totalAssets;
+        return _maxDepositByThisVaultMaxProportionality(overview, 0);
     }
 
     function exposed_maxDepositByOtherVaultMinProportionality(
@@ -100,11 +100,12 @@ contract ControllerHarness is Controller {
         pure
         returns (uint256)
     {
-        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
-        context.settings[0].minProportionality = minProportionality;
-        context.assets[0] = vaultAssets;
-        context.totalAssets = totalAssets;
-        return _maxDepositByOtherVaultMinProportionality(context, 0);
+        VaultsOverview memory overview =
+            VaultsOverview(new address[](1), new uint256[](1), new VaultSettings[](1), 0, 0);
+        overview.settings[0].minProportionality = minProportionality;
+        overview.assets[0] = vaultAssets;
+        overview.totalAssets = totalAssets;
+        return _maxDepositByOtherVaultMinProportionality(overview, 0);
     }
 
     function exposed_maxWithdrawByThisVaultMinProportionality(
@@ -116,11 +117,12 @@ contract ControllerHarness is Controller {
         pure
         returns (uint256)
     {
-        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
-        context.settings[0].minProportionality = minProportionality;
-        context.assets[0] = vaultAssets;
-        context.totalAssets = totalAssets;
-        return _maxWithdrawByThisVaultMinProportionality(context, 0);
+        VaultsOverview memory overview =
+            VaultsOverview(new address[](1), new uint256[](1), new VaultSettings[](1), 0, 0);
+        overview.settings[0].minProportionality = minProportionality;
+        overview.assets[0] = vaultAssets;
+        overview.totalAssets = totalAssets;
+        return _maxWithdrawByThisVaultMinProportionality(overview, 0);
     }
 
     function exposed_maxWithdrawByOtherVaultMaxProportionality(
@@ -132,11 +134,12 @@ contract ControllerHarness is Controller {
         pure
         returns (uint256)
     {
-        Context memory context = Context(new address[](1), new uint256[](1), new VaultSettings[](1), 0);
-        context.settings[0].maxProportionality = maxProportionality;
-        context.assets[0] = vaultAssets;
-        context.totalAssets = totalAssets;
-        return _maxWithdrawByOtherVaultMaxProportionality(context, 0);
+        VaultsOverview memory overview =
+            VaultsOverview(new address[](1), new uint256[](1), new VaultSettings[](1), 0, 0);
+        overview.settings[0].maxProportionality = maxProportionality;
+        overview.assets[0] = vaultAssets;
+        overview.totalAssets = totalAssets;
+        return _maxWithdrawByOtherVaultMaxProportionality(overview, 0);
     }
 
     function exposed_vaultAssetsDeltaToHitProportionality(
@@ -186,6 +189,10 @@ contract ControllerHarness is Controller {
         _vaultsCount++;
     }
 
+    function workaround_setMainVaultFor(address asset, address vault) external {
+        _vaultFor[asset] = vault;
+    }
+
     function workaround_setVaultSettings(
         address vault,
         uint224 maxCapacity,
@@ -203,6 +210,11 @@ contract ControllerHarness is Controller {
     }
 
     function workaround_setProtocolFee(uint256 fee) external {
-        protocolFee = fee;
+        assert(fee <= 10_000);
+        protocolFee = uint16(fee);
+    }
+
+    function workaround_setPaused(bool _paused) public {
+        paused = _paused;
     }
 }

@@ -3,15 +3,11 @@ pragma solidity 0.8.29;
 
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
-import { VaultLimitsLogic } from "../../src/controller/VaultLimitsLogic.sol";
-
 import { ControllerTest } from "./Controller.t.sol";
 
 using Math for uint256;
 
 abstract contract Controller_VaultLimitsLogic_Test is ControllerTest {
-    uint16 constant MAX_BPS = 10_000;
-
     uint256 errDelta = 0.001e18; // 0.1%
     address thisVault = makeAddr("thisVault");
     address otherVault1 = makeAddr("otherVault1");
@@ -37,61 +33,6 @@ abstract contract Controller_VaultLimitsLogic_Test is ControllerTest {
             minProportionality,
             maxProportionality
         );
-    }
-}
-
-contract Controller_VaultLimitsLogic_VaultLimitsContext_Test is Controller_VaultLimitsLogic_Test {
-    function test_shouldReturnEmpty_whenNoVaults() public view {
-        VaultLimitsLogic.Context memory context = controller.exposed_vaultLimitsContext();
-
-        assertEq(context.vaults.length, 0);
-        assertEq(context.assets.length, 0);
-        assertEq(context.settings.length, 0);
-        assertEq(context.totalAssets, 0);
-    }
-
-    function test_shouldReturnContext_whenOneVault() public {
-        _mockVault(makeAddr("vault1"), 100e18, 1, 2, 3);
-
-        VaultLimitsLogic.Context memory context = controller.exposed_vaultLimitsContext();
-
-        assertEq(context.vaults.length, 1);
-        assertEq(context.vaults[0], makeAddr("vault1"));
-        assertEq(context.assets.length, 1);
-        assertEq(context.assets[0], 100e18);
-        assertEq(context.settings.length, 1);
-        assertEq(context.settings[0].maxCapacity, 1);
-        assertEq(context.settings[0].minProportionality, 2);
-        assertEq(context.settings[0].maxProportionality, 3);
-        assertEq(context.totalAssets, 100e18);
-    }
-
-    function test_shouldReturnValues_whenMultipleVaults() public {
-        _mockVault(makeAddr("vault1"), 100e18, 1, 2, 3);
-        _mockVault(makeAddr("vault2"), 200e18, 4, 5, 6);
-        _mockVault(makeAddr("vault3"), 300e18, 7, 8, 9);
-
-        VaultLimitsLogic.Context memory context = controller.exposed_vaultLimitsContext();
-
-        assertEq(context.vaults.length, 3);
-        assertEq(context.vaults[2], makeAddr("vault1"));
-        assertEq(context.vaults[1], makeAddr("vault2"));
-        assertEq(context.vaults[0], makeAddr("vault3"));
-        assertEq(context.assets.length, 3);
-        assertEq(context.assets[2], 100e18);
-        assertEq(context.assets[1], 200e18);
-        assertEq(context.assets[0], 300e18);
-        assertEq(context.settings.length, 3);
-        assertEq(context.settings[2].maxCapacity, 1);
-        assertEq(context.settings[2].minProportionality, 2);
-        assertEq(context.settings[2].maxProportionality, 3);
-        assertEq(context.settings[1].maxCapacity, 4);
-        assertEq(context.settings[1].minProportionality, 5);
-        assertEq(context.settings[1].maxProportionality, 6);
-        assertEq(context.settings[0].maxCapacity, 7);
-        assertEq(context.settings[0].minProportionality, 8);
-        assertEq(context.settings[0].maxProportionality, 9);
-        assertEq(context.totalAssets, 600e18);
     }
 }
 

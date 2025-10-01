@@ -29,20 +29,6 @@ abstract contract AccountingLogic is BaseController, VaultManager {
     uint256 public constant ASSET_REDEMPTION_MIN_PRICE = 1 * 10 ** NORMALIZED_PRICE_DECIMALS;
 
     /**
-     * @notice Calculates the total value of all backing assets across all vaults
-     * @dev Iterates through all vaults, gets asset prices and vault balances, then sums the total value
-     * @return totalValue The combined value of all vault assets in normalized decimals
-     */
-    function backingAssetsValue() public view returns (uint256 totalValue) {
-        address[] memory _vaults = vaults();
-        for (uint256 i; i < _vaults.length; ++i) {
-            uint256 assetPrice = getAssetPrice(IControlledVault(_vaults[i]).asset());
-            uint256 vaultAssets = IControlledVault(_vaults[i]).totalNormalizedAssets();
-            totalValue += vaultAssets.mulDiv(assetPrice, 10 ** NORMALIZED_PRICE_DECIMALS);
-        }
-    }
-
-    /**
      * @notice Gets the price for depositing a specific asset, capped at maximum deposit price
      * @dev Uses the minimum between market price and maximum allowed deposit price
      * @param asset The address of the asset to get deposit price for
@@ -77,7 +63,19 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @return The share redemption price based on total backing assets and share supply
      */
     function shareRedemptionPrice() public view returns (uint256) {
-        return _shareRedemptionPrice(backingAssetsValue(), _share.totalSupply());
+        return _shareRedemptionPrice(backingAssetsValue());
+    }
+
+    /**
+     * @notice Calculates the total value of all backing assets across all vaults
+     * @dev Iterates through all vaults, gets asset prices and vault balances, then sums the total value
+     * @return totalValue The combined value of all vault assets in normalized decimals
+     */
+    function backingAssetsValue() public view returns (uint256 totalValue) {
+        address[] memory _vaults = vaults();
+        for (uint256 i; i < _vaults.length; ++i) {
+            totalValue += _vaultValue(_vaults[i], IControlledVault(_vaults[i]).totalNormalizedAssets());
+        }
     }
 
     /**
@@ -125,10 +123,10 @@ abstract contract AccountingLogic is BaseController, VaultManager {
     /**
      * @notice Internal function to calculate share redemption price based on backing value and supply
      * @param backingValue The total value of backing assets
-     * @param shareTotalSupply The total supply of shares
      * @return The calculated share redemption price
      */
-    function _shareRedemptionPrice(uint256 backingValue, uint256 shareTotalSupply) internal pure returns (uint256) {
+    function _shareRedemptionPrice(uint256 backingValue) internal view returns (uint256) {
+        uint256 shareTotalSupply = _share.totalSupply();
         if (backingValue >= shareTotalSupply) return SHARE_MINT_PRICE;
         return backingValue.mulDiv(10 ** NORMALIZED_PRICE_DECIMALS, shareTotalSupply);
     }
