@@ -10,20 +10,22 @@ pragma solidity >=0.8.0;
  */
 interface IControlledVault {
     /**
-     * @notice Emitted when assets are withdrawn from the vault during a rebalance operation
-     * @dev This event is triggered when the controller initiates a withdrawal as part of
-     * rebalancing the vault's asset allocation
+     * @notice Emitted when assets are withdrawn from the vault by the controller
+     * @dev This event is triggered when the controller initiates a withdrawal for
+     * rebalancing operations or rewards swapping activities
+     * @param asset The address of the asset withdrawn (can be a reward token)
      * @param assets The amount of assets withdrawn from the vault
+     * @param receiver The address that received the withdrawn assets
      */
-    event RebalanceWithdraw(uint256 assets);
+    event ControllerWithdraw(address indexed asset, uint256 assets, address indexed receiver);
 
     /**
-     * @notice Emitted when assets are deposited into the vault during a rebalance operation
-     * @dev This event is triggered when the controller deposits assets back into the vault
-     * following a rebalancing action
+     * @notice Emitted when assets are deposited into the vault by the controller
+     * @dev This event is triggered when the controller deposits assets into the vault
+     * for rebalancing operations or following rewards swapping activities
      * @param assets The amount of assets deposited into the vault
      */
-    event RebalanceDeposit(uint256 assets);
+    event ControllerDeposit(uint256 assets);
 
     /**
      * @notice Thrown when a caller other than the designated controller attempts to perform
@@ -58,19 +60,21 @@ interface IControlledVault {
     function totalNormalizedAssets() external view returns (uint256);
 
     /**
-     * @notice Withdraws a specified amount of assets from the vault for rebalancing
+     * @notice Withdraws a specified amount of assets from the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's typically used during rebalancing operations to redistribute assets
      * across different vaults.
+     * @param asset The address of the asset to withdraw (can be a reward token)
      * @param assets The amount of assets to withdraw (in asset's native decimals)
+     * @param receiver The address that will receive the withdrawn assets
      */
-    function rebalanceWithdraw(uint256 assets) external;
+    function controllerWithdraw(address asset, uint256 assets, address receiver) external;
 
     /**
-     * @notice Deposits a specified amount of assets into the vault after rebalancing
+     * @notice Deposits a specified amount of assets into the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's typically used to add assets back into the vault following a rebalancing operation.
      * @param assets The amount of assets to deposit (in asset's native decimals)
      */
-    function rebalanceDeposit(uint256 assets) external;
+    function controllerDeposit(uint256 assets) external;
 }
