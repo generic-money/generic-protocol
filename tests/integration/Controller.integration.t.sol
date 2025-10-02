@@ -13,7 +13,7 @@ import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
 import { MockERC20 } from "../helper/MockERC20.sol";
 import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
-import { MockYearnTokenizedStrategy } from "../helper/MockYearnTokenizedStrategy.sol";
+import { MockStrategy } from "../helper/MockStrategy.sol";
 import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
@@ -28,8 +28,8 @@ abstract contract ControllerIntegrationTest is Test {
     MockERC20 asset1 = new MockERC20(6);
     MockERC20 asset2 = new MockERC20(8);
 
-    MockYearnTokenizedStrategy strategy1 = new MockYearnTokenizedStrategy(asset1);
-    MockYearnTokenizedStrategy strategy2 = new MockYearnTokenizedStrategy(asset2);
+    MockStrategy strategy1 = new MockStrategy(asset1);
+    MockStrategy strategy2 = new MockStrategy(asset2);
 
     SingleStrategyVault vault1;
     SingleStrategyVault vault2;
