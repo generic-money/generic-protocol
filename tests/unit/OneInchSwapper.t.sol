@@ -15,9 +15,16 @@ abstract contract OneInchSwapperTest is Test {
     uint256 amountIn = 1e18;
     uint256 minAmountOut = 1e18;
     uint256 amountOut = 1e18;
+    uint256 flags = 5;
+    bytes swapData = hex"1234";
     address recipient = makeAddr("recipient");
     address executor = makeAddr("executor");
-    bytes swapperParams = abi.encode(OneInchSwapper.SwapperParams(executor, 0, ""));
+    IOneInchAggregationRouterLike.SwapDescription desc;
+    bytes swapperParams;
+
+    function _encodeSwapperParams() internal view returns (bytes memory) {
+        return abi.encodeWithSignature("randomSig()", executor, desc, swapData);
+    }
 
     function setUp() public virtual {
         swapper = new OneInchSwapper(owner, IOneInchAggregationRouterLike(router));
@@ -26,6 +33,17 @@ abstract contract OneInchSwapperTest is Test {
         vm.mockCall(
             router, abi.encodeWithSelector(IOneInchAggregationRouterLike.swap.selector), abi.encode(amountOut, amountIn)
         );
+
+        desc = IOneInchAggregationRouterLike.SwapDescription({
+            srcToken: assetIn,
+            dstToken: assetOut,
+            srcReceiver: payable(executor),
+            dstReceiver: payable(address(0)), // will be overwritten in swap()
+            amount: amountIn,
+            minReturnAmount: minAmountOut,
+            flags: flags
+        });
+        swapperParams = _encodeSwapperParams();
     }
 }
 
@@ -62,9 +80,34 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
     }
 
     function test_shouldRevert_whenExecutorIsNotAllowed() public {
-        swapperParams = abi.encode(OneInchSwapper.SwapperParams(makeAddr("notAllowedExecutor"), 0, ""));
+        executor = makeAddr("notAllowedExecutor");
+        swapperParams = _encodeSwapperParams();
 
         vm.expectRevert(OneInchSwapper.UnauthorizedExecutor.selector);
+        swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
+    }
+
+    function test_shouldRevert_whenSrcTokenDoesNotMatchAssetIn() public {
+        desc.srcToken = makeAddr("differentAssetIn");
+        swapperParams = _encodeSwapperParams();
+
+        vm.expectRevert(OneInchSwapper.InvalidSwapDescription.selector);
+        swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
+    }
+
+    function test_shouldRevert_whenDstTokenDoesNotMatchAssetOut() public {
+        desc.dstToken = makeAddr("differentAssetOut");
+        swapperParams = _encodeSwapperParams();
+
+        vm.expectRevert(OneInchSwapper.InvalidSwapDescription.selector);
+        swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
+    }
+
+    function test_shouldRevert_whenAmountInDoesNotMatchDescAmount() public {
+        desc.amount = amountIn + 1;
+        swapperParams = _encodeSwapperParams();
+
+        vm.expectRevert(OneInchSwapper.InvalidSwapDescription.selector);
         swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
     }
 
@@ -75,11 +118,6 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
     }
 
     function test_shouldCallRouterSwap() public {
-        address executor = makeAddr("executor");
-        uint256 flags = 420;
-        bytes memory swapData = "swapData";
-        swapperParams = abi.encode(OneInchSwapper.SwapperParams(executor, flags, swapData));
-
         vm.expectCall(
             router,
             abi.encodeWithSelector(
@@ -88,7 +126,7 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
                 IOneInchAggregationRouterLike.SwapDescription({
                     srcToken: assetIn,
                     dstToken: assetOut,
-                    srcReceiver: payable(address(swapper)),
+                    srcReceiver: payable(executor),
                     dstReceiver: payable(recipient),
                     amount: amountIn,
                     minReturnAmount: minAmountOut,

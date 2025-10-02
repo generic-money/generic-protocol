@@ -21,18 +21,6 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
     IOneInchAggregationRouterLike public immutable oneInchRouter;
 
     /**
-     * @notice Parameters required for executing a swap through 1inch router
-     * @param executor The address authorized to execute the swap
-     * @param flags Flags that control various swap options and features
-     * @param swapData Additional data required for the swap execution
-     */
-    struct SwapperParams {
-        address executor;
-        uint256 flags;
-        bytes swapData;
-    }
-
-    /**
      * @notice This mapping tracks which addresses are permitted to execute 1inch swap operations
      */
     mapping(address executor => bool) public allowedExecutors;
@@ -66,6 +54,10 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
      * @notice Thrown when an unauthorized executor attempts to perform a swap
      */
     error UnauthorizedExecutor();
+    /**
+     * @notice Thrown when the swap description parameters do not match the expected values
+     */
+    error InvalidSwapDescription();
 
     /**
      * @notice Initializes the OneInchSwapper with the 1inch router address
@@ -83,8 +75,10 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
      * @param assetOut The address of the output token to receive
      * @param minAmountOut The minimum amount of output tokens expected
      * @param recipient The address that will receive the output tokens
-     * @param swapperParams Encoded SwapperParams containing executor, flags, and swap data
-     * @return amountOut The actual amount of output tokens received from the swap
+     * @param swapperParams The transaction data obtained from the 1inch API /swap endpoint response. This parameter
+     * contains the encoded swap transaction data that should be passed directly to the 1inch router contract to execute
+     * the token swap.
+     * @return The actual amount of output tokens received from the swap
      */
     function swap(
         address assetIn,
@@ -95,7 +89,7 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
         bytes calldata swapperParams
     )
         external
-        returns (uint256 amountOut)
+        returns (uint256)
     {
         require(assetIn != address(0), ZeroAddress());
         require(assetOut != address(0), ZeroAddress());
@@ -103,27 +97,25 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
         require(amountIn > 0, InsufficientInputAmount());
         require(minAmountOut > 0, InsufficientOutputAmount());
 
-        SwapperParams memory params = abi.decode(swapperParams, (SwapperParams));
-        require(allowedExecutors[params.executor], UnauthorizedExecutor());
+        (address executor, IOneInchAggregationRouterLike.SwapDescription memory desc, bytes memory swapData) =
+            abi.decode(swapperParams[4:], (address, IOneInchAggregationRouterLike.SwapDescription, bytes));
+
+        require(allowedExecutors[executor], UnauthorizedExecutor());
+        require(desc.srcToken == assetIn, InvalidSwapDescription());
+        require(desc.dstToken == assetOut, InvalidSwapDescription());
+        require(desc.amount == amountIn, InvalidSwapDescription());
+
+        desc.dstReceiver = payable(recipient);
 
         IERC20(assetIn).forceApprove(address(oneInchRouter), amountIn);
-        uint256 spentAmount;
-        (amountOut, spentAmount) = oneInchRouter.swap(
-            params.executor,
-            IOneInchAggregationRouterLike.SwapDescription({
-                srcToken: assetIn,
-                dstToken: assetOut,
-                srcReceiver: payable(address(this)),
-                dstReceiver: payable(recipient),
-                amount: amountIn,
-                minReturnAmount: minAmountOut,
-                flags: params.flags
-            }),
-            params.swapData
-        );
+        (uint256 amountOut, uint256 spentAmount) = oneInchRouter.swap(executor, desc, swapData);
+
         require(amountOut >= minAmountOut, InsufficientOutputAmount());
         require(spentAmount == amountIn, PartialFill());
+
         emit Swap(assetIn, assetOut, amountIn, amountOut);
+
+        return amountOut;
     }
 
     /**
