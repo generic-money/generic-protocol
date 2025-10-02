@@ -68,13 +68,11 @@ contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperFor
     }
 
     function test_shouldSwapUSDTtoUSDS() public {
-        uint256 amountIn = 1_000_000e18;
+        uint256 amountIn = 1_000_000e6;
         uint24 fee = 100;
         uint256 minAmountOut = swapper.getAmountOut(address(USDT), amountIn, address(USDS), abi.encode(fee));
 
-        deal(address(USDT), user, amountIn);
-        vm.prank(user);
-        require(USDT.transfer(address(swapper), amountIn));
+        deal(address(USDT), address(swapper), amountIn); // deal to user and then transfer fails
 
         uint256 balanceBefore = USDS.balanceOf(user);
         vm.expectCall(
@@ -97,7 +95,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperFor
         uint256 balanceAfter = USDS.balanceOf(user);
 
         assertEq(balanceAfter - balanceBefore, amountOut);
-        assertApproxEqRel(amountIn / 1e12, amountOut, 1e16); // 1% slippage between stable pairs
+        assertApproxEqRel(amountIn * 1e12, amountOut, 1e16); // 1% slippage between stable pairs
         assertGe(amountOut, minAmountOut);
     }
 }
