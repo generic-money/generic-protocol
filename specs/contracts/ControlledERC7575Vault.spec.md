@@ -11,7 +11,7 @@ ControlledERC7575Vault is a base vault implementation that manages individual co
 - [x] Controller-based delegation for all user operations with dynamic pricing
 - [x] Controller integration for USDM minting/burning with dynamic pricing ratios
 - [x] Extensible hooks for custom vault implementations (strategy integration, etc.)
-- [x] Rebalancing support for cross-vault operations
+- [x] Controller operations support for cross-vault rebalancing and reward token management
 - [x] Safe asset transfers using OpenZeppelin's SafeERC20
 - [x] Immutable implementation for security
 
@@ -35,14 +35,14 @@ ControlledERC7575Vault (implementation)
 
 ### Inheritance Tree
 - `IERC7575Vault` - ERC7575 standard vault interface
-- `IControlledVault` - Controller integration interface for rebalancing
+- `IControlledVault` - Controller integration interface for rebalancing and reward token management
 
 ## 3. Interface Definition
 
 This contract implements two key interfaces:
 
 - **IERC7575Vault**: Standard ERC7575 vault operations
-- **IControlledVault**: Controller integration for rebalancing
+- **IControlledVault**: Controller integration for rebalancing and reward token management
 
 ## 4. State Variables
 
@@ -290,30 +290,37 @@ constructor(IERC20 asset_, IController controller_)
 
 ---
 
-### rebalanceWithdraw(uint256 assets)
+### controllerWithdraw(address asset, uint256 assets, address receiver)
 
-**Description**: Withdraws assets for rebalancing operations
+**Description**: Withdraws assets from the vault by the controller
 
 **Access Control**: External, only callable by controller
 
 **Parameters**:
+- `asset`: The address of the asset to withdraw (can be a reward token)
 - `assets`: Amount of assets to withdraw (in asset's native decimals)
+- `receiver`: The address that will receive the withdrawn assets
 
 **Implementation Flow**:
 1. Validates caller is controller (reverts with `CallerNotController` if not)
-2. Calls `_beforeWithdraw()` hook to prepare liquidity
-3. Transfers assets to controller
-4. Emits RebalanceWithdraw event
+2. Calls `_beforeWithdraw()` hook to prepare liquidity (only if withdrawing the vault's primary asset)
+3. Transfers assets to specified receiver using SafeERC20
+4. Emits ControllerWithdraw event
 
 **State Changes**:
-- Vault transfers assets to controller
-- May trigger strategy withdrawal via hooks
+- Vault transfers assets to specified receiver
+- May trigger strategy withdrawal via hooks (only for primary asset)
+
+**Notes**:
+- Supports withdrawal of different asset types, not just the vault's primary asset
+- Used for both rebalancing operations and reward token withdrawals
+- The `_beforeWithdraw()` hook is only called when withdrawing the vault's primary asset
 
 ---
 
-### rebalanceDeposit(uint256 assets)
+### controllerDeposit(uint256 assets)
 
-**Description**: Deposits assets into the vault during rebalancing operations
+**Description**: Deposits assets into the vault by the controller
 
 **Access Control**: External, only callable by controller
 
@@ -323,12 +330,16 @@ constructor(IERC20 asset_, IController controller_)
 **Implementation Flow**:
 1. Validates caller is controller (reverts with `CallerNotController` if not)
 2. Calls `_afterDeposit()` hook for post-deposit processing
-3. Emits RebalanceDeposit event
+3. Emits ControllerDeposit event
 
 **Note**: The controller is expected to transfer the assets into the vault before calling this function
 
 **State Changes**:
 - May trigger strategy allocation via hooks
+
+**Notes**:
+- Used during rebalancing operations to allocate assets that are already present in the vault
+- Used following rewards swapping activities to deposit converted assets
 
 ---
 
