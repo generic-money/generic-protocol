@@ -57,6 +57,7 @@ abstract contract ControllerIntegrationTest is Test {
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), address(this));
         controller.grantRole(controller.CONFIG_MANAGER_ROLE(), address(this));
         controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), address(this));
+        controller.grantRole(controller.REWARDS_MANAGER_ROLE(), address(this));
 
         deal(address(asset1), user, 1_000_000e6);
         deal(address(asset2), user, 1_000_000e8);
@@ -451,5 +452,36 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
         assertEq(vault1.totalAssets(), 50e6);
         assertEq(vault1Same.totalAssets(), 50e6);
         assertEq(strategy1.totalAssets(), 100e6);
+    }
+}
+
+contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
+    MockERC20 reward = new MockERC20(6);
+
+    function test_sellRewards() public {
+        vm.prank(user);
+        vault1.deposit(100e6, user);
+
+        deal(address(reward), address(vault1), 10e18);
+
+        uint256 swapAmount = 3621e6;
+        deal(address(asset1), address(swapper), swapAmount);
+        swapper.setAmountOut(swapAmount);
+
+        controller.sellRewards(address(vault1), address(reward), 0, "");
+
+        assertEq(vault1.totalAssets(), 100e6 + swapAmount);
+        assertEq(strategy1.totalAssets(), 100e6 + swapAmount);
+    }
+
+    function test_claimRewards() public {
+        vm.prank(user);
+        vault1.deposit(100e6, user);
+
+        deal(address(reward), address(vault1), 10e18);
+
+        controller.claimRewards(address(vault1), address(reward), user);
+
+        assertEq(reward.balanceOf(user), 10e18);
     }
 }
