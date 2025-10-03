@@ -102,7 +102,9 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
 
         vm.expectCall(
             fromVault,
-            abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector, fromAsset, _fromAmount, address(swapper))
+            abi.encodeWithSelector(
+                IControlledVault.controllerWithdraw.selector, fromAsset, _fromAmount, address(swapper)
+            )
         );
 
         vm.prank(manager);
