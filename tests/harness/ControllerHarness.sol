@@ -183,7 +183,7 @@ contract ControllerHarness is Controller {
     }
 
     function workaround_addVault(address vault) external {
-        require(vault != SENTINEL_VAULTS && vault != address(0) && !isVault(vault), "Invalid vault");
+        assert(vault != SENTINEL_VAULTS && vault != address(0) && !isVault(vault));
         _vaults[vault] = _vaults[SENTINEL_VAULTS];
         _vaults[SENTINEL_VAULTS] = vault;
         _vaultsCount++;
