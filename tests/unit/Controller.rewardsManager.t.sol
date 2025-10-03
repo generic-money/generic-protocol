@@ -88,7 +88,9 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
         );
         vm.expectCall(
             address(swapper),
-            abi.encodeWithSelector(ISwapper.swap.selector, rewardAsset, rewards, vaultAsset, minAmountOut, vault, swapperData)
+            abi.encodeWithSelector(
+                ISwapper.swap.selector, rewardAsset, rewards, vaultAsset, minAmountOut, vault, swapperData
+            )
         );
         vm.expectCall(vault, abi.encodeWithSelector(IControlledVault.controllerDeposit.selector, swapAmount));
 
@@ -170,8 +172,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
     function test_shouldClaimRewards() external {
         vm.expectCall(
-            vault,
-            abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector, rewardAsset, rewards, receiver)
+            vault, abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector, rewardAsset, rewards, receiver)
         );
 
         vm.prank(manager);
