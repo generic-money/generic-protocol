@@ -54,7 +54,7 @@ abstract contract ControllerIntegrationTest is Test {
         controller.addVault(address(vault2), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
 
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), address(this));
-        controller.grantRole(controller.FEE_MANAGER_ROLE(), address(this));
+        controller.grantRole(controller.CONFIG_MANAGER_ROLE(), address(this));
 
         deal(address(asset1), user, 1_000_000e6);
         deal(address(asset2), user, 1_000_000e8);
@@ -330,6 +330,8 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 }
 
 contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTest {
+    uint256 errDelta = 0.000001e18;
+
     function test_distributeYield() public {
         // Deposit
         vm.startPrank(user);
@@ -351,17 +353,34 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         controller.setProtocolFee(2000); // 20%
 
         // Distribute yield
-        controller.distributeYield({ safetyBuffer: 5e18 });
+        uint256 yield = controller.distributeYield({ safetyBufferIncrease: 5e18 });
+
+        assertApproxEqRel(yield, 12e18, errDelta);
 
         // Check yield distributor balance
-        assertApproxEqRel(usdm.balanceOf(yieldDistributor), 12e18, 0.000001e18); // distributed yield
-        assertApproxEqRel(usdm.balanceOf(feeCollector), 3e18, 0.000001e18); // fees
+        assertApproxEqRel(usdm.balanceOf(yieldDistributor), 12e18, errDelta); // distributed yield
+        assertApproxEqRel(usdm.balanceOf(feeCollector), 3e18, errDelta); // fees
 
         // Check vault assets after yield distribution
         assertApproxEqAbs(vault1.totalAssets(), 110e6, 1);
         assertApproxEqAbs(vault2.totalAssets(), 210e8, 1);
         assertApproxEqAbs(strategy1.totalAssets(), 110e6, 1);
         assertApproxEqAbs(strategy2.totalAssets(), 210e8, 1);
+
+        // Simulate yield
+        vm.startPrank(user);
+        require(asset1.transfer(address(strategy1), 10e6));
+        require(asset2.transfer(address(strategy2), 10e8));
+        vm.stopPrank();
+
+        // Distribute yield
+        yield = controller.distributeYield({ safetyBufferIncrease: 1e18 }); // new safety buffer is 6e18
+
+        assertApproxEqRel(yield, 15.2e18, errDelta);
+
+        // Check yield distributor balance
+        assertApproxEqRel(usdm.balanceOf(yieldDistributor), 27.2e18, errDelta);
+        assertApproxEqRel(usdm.balanceOf(feeCollector), 6.8e18, errDelta);
     }
 }
 

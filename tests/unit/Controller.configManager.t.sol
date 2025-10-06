@@ -3,33 +3,33 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { FeeManager } from "../../src/controller/FeeManager.sol";
+import { ConfigManager } from "../../src/controller/ConfigManager.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 
-abstract contract Controller_FeeManager_Test is ControllerTest {
+abstract contract Controller_ConfigManager_Test is ControllerTest {
     address manager = makeAddr("manager");
     bytes32 managerRole;
 
     function setUp() public virtual override {
         super.setUp();
 
-        managerRole = controller.FEE_MANAGER_ROLE();
+        managerRole = controller.CONFIG_MANAGER_ROLE();
         vm.prank(admin);
         controller.grantRole(managerRole, manager);
     }
 }
 
-contract Controller_FeeManager_SetProtocolFee_Test is Controller_FeeManager_Test {
+contract Controller_ConfigManager_SetProtocolFee_Test is Controller_ConfigManager_Test {
     uint256 fee = 1000; // 10%
 
-    function testFuzz_shouldRevert_whenCallerNotFeeManager(address caller) public {
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
         vm.assume(caller != manager);
 
-        vm.prank(caller);
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
+        vm.prank(caller);
         controller.setProtocolFee(fee);
     }
 
@@ -37,8 +37,8 @@ contract Controller_FeeManager_SetProtocolFee_Test is Controller_FeeManager_Test
         uint256 maxFee = controller.MAX_PROTOCOL_FEE();
         newFee = bound(newFee, maxFee + 1, type(uint256).max);
 
+        vm.expectRevert(abi.encodeWithSelector(ConfigManager.Config_FeeExceedsMax.selector, maxFee, newFee));
         vm.prank(manager);
-        vm.expectRevert(abi.encodeWithSelector(FeeManager.Fee_ExceedsMax.selector, maxFee, newFee));
         controller.setProtocolFee(newFee);
     }
 
@@ -55,7 +55,7 @@ contract Controller_FeeManager_SetProtocolFee_Test is Controller_FeeManager_Test
         uint256 fee1 = 1500; // 15%
 
         vm.expectEmit();
-        emit FeeManager.ProtocolFeeUpdated(0, fee1);
+        emit ConfigManager.ProtocolFeeUpdated(0, fee1);
 
         vm.prank(manager);
         controller.setProtocolFee(fee1);
@@ -63,27 +63,27 @@ contract Controller_FeeManager_SetProtocolFee_Test is Controller_FeeManager_Test
         uint256 fee2 = 800; // 8
 
         vm.expectEmit();
-        emit FeeManager.ProtocolFeeUpdated(fee1, fee2);
+        emit ConfigManager.ProtocolFeeUpdated(fee1, fee2);
 
         vm.prank(manager);
         controller.setProtocolFee(fee2);
     }
 }
 
-contract Controller_FeeManager_SetFeeCollector_Test is Controller_FeeManager_Test {
-    function testFuzz_shouldRevert_whenCallerNotFeeManager(address caller) public {
+contract Controller_ConfigManager_SetFeeCollector_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
         vm.assume(caller != manager);
 
-        vm.prank(caller);
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
+        vm.prank(caller);
         controller.setFeeCollector(feeCollector);
     }
 
     function test_shouldRevert_whenFeeCollectorZeroAddress() public {
+        vm.expectRevert(ConfigManager.Config_FeeCollectorZeroAddress.selector);
         vm.prank(manager);
-        vm.expectRevert(FeeManager.Fee_FeeCollectorZeroAddress.selector);
         controller.setFeeCollector(address(0));
     }
 
@@ -100,7 +100,7 @@ contract Controller_FeeManager_SetFeeCollector_Test is Controller_FeeManager_Tes
         address feeCollector1 = makeAddr("feeCollector1");
 
         vm.expectEmit();
-        emit FeeManager.FeeCollectorUpdated(feeCollector, feeCollector1);
+        emit ConfigManager.FeeCollectorUpdated(feeCollector, feeCollector1);
 
         vm.prank(manager);
         controller.setFeeCollector(feeCollector1);
@@ -108,9 +108,40 @@ contract Controller_FeeManager_SetFeeCollector_Test is Controller_FeeManager_Tes
         address feeCollector2 = makeAddr("feeCollector2");
 
         vm.expectEmit();
-        emit FeeManager.FeeCollectorUpdated(feeCollector1, feeCollector2);
+        emit ConfigManager.FeeCollectorUpdated(feeCollector1, feeCollector2);
 
         vm.prank(manager);
         controller.setFeeCollector(feeCollector2);
+    }
+}
+
+contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setSafetyBuffer(0);
+    }
+
+    function testFuzz_shouldUpdateSafetyBuffer(uint256 buffer) external {
+        vm.prank(manager);
+        controller.setSafetyBuffer(buffer);
+
+        assertEq(controller.safetyBuffer(), buffer);
+    }
+
+    function test_shouldEmit_SafetyBufferUpdated() external {
+        uint256 oldBuffer = 10e18;
+        uint256 newBuffer = 9e18;
+        controller.workaround_setSafetyBuffer(oldBuffer);
+
+        vm.expectEmit();
+        emit ConfigManager.SafetyBufferUpdated(oldBuffer, newBuffer);
+
+        vm.prank(manager);
+        controller.setSafetyBuffer(newBuffer);
     }
 }

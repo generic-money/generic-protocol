@@ -217,4 +217,8 @@ contract ControllerHarness is Controller {
     function workaround_setPaused(bool _paused) public {
         paused = _paused;
     }
+
+    function workaround_setSafetyBuffer(uint256 buffer) public {
+        safetyBuffer = buffer;
+    }
 }

@@ -7,7 +7,7 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {
     Controller,
-    FeeManager,
+    ConfigManager,
     PeripheryManager,
     EmergencyPause,
     IMetaShare,
@@ -134,7 +134,7 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldRevert_whenZeroFeeCollector() public {
-        vm.expectRevert(FeeManager.Fee_FeeCollectorZeroAddress.selector);
+        vm.expectRevert(ConfigManager.Config_FeeCollectorZeroAddress.selector);
         controller.initialize(admin, share, address(0), swapper, yieldDistributor);
     }
 

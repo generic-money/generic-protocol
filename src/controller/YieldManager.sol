@@ -5,6 +5,7 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { AccountingLogic } from "./AccountingLogic.sol";
+import { ConfigManager } from "./ConfigManager.sol";
 
 /**
  * @title YieldManager
@@ -23,7 +24,7 @@ abstract contract YieldManager is BaseController, AccountingLogic {
     /**
      * @dev Emitted when yield is distributed to the yield distributor
      */
-    event YieldDistributed(address indexed yieldDistributor, uint256 yield, uint256 safetyBuffer);
+    event YieldDistributed(address indexed yieldDistributor, uint256 yield);
     /**
      * @dev Emitted when protocol fees are collected
      */
@@ -50,10 +51,10 @@ abstract contract YieldManager is BaseController, AccountingLogic {
      * @dev Calculates yield as the difference between backing assets value and share total supply.
      * Deducts safety buffer and protocol fees before distribution.
      * Only callable when share redemption price equals mint price (distribution not paused).
-     * @param safetyBuffer Amount to keep as safety buffer, must be less than available yield
+     * @param safetyBufferIncrease Amount to increase the safety buffer, must be less than available yield
      * @return yield The net amount of yield distributed after fees and safety buffer
      */
-    function distributeYield(uint256 safetyBuffer)
+    function distributeYield(uint256 safetyBufferIncrease)
         external
         nonReentrant
         onlyRole(YIELD_MANAGER_ROLE)
@@ -63,8 +64,14 @@ abstract contract YieldManager is BaseController, AccountingLogic {
         require(_shareRedemptionPrice(value) == SHARE_MINT_PRICE, Yield_DistributionPaused());
 
         yield = value - _share.totalSupply(); // share redemption price is 1 with same decimals
-        require(yield > safetyBuffer, Yield_ExcessiveSafetyBuffer());
-        yield -= safetyBuffer;
+        uint256 newSafetyBuffer = safetyBuffer + safetyBufferIncrease;
+        require(yield > newSafetyBuffer, Yield_ExcessiveSafetyBuffer());
+        yield -= newSafetyBuffer;
+
+        if (safetyBufferIncrease > 0) {
+            safetyBuffer = newSafetyBuffer;
+            emit ConfigManager.SafetyBufferUpdated(newSafetyBuffer - safetyBufferIncrease, newSafetyBuffer);
+        }
 
         uint256 fee = yield.mulDiv(protocolFee, MAX_BPS);
         if (fee > 0) {
@@ -74,6 +81,6 @@ abstract contract YieldManager is BaseController, AccountingLogic {
 
         yield -= fee;
         _share.mint(address(_yieldDistributor), yield);
-        emit YieldDistributed(address(_yieldDistributor), yield, safetyBuffer);
+        emit YieldDistributed(address(_yieldDistributor), yield);
     }
 }
