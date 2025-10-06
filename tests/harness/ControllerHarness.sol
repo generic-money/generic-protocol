@@ -221,4 +221,9 @@ contract ControllerHarness is Controller {
     function workaround_setSafetyBuffer(uint256 buffer) public {
         safetyBuffer = buffer;
     }
+
+    function workaround_setMaxProtocolRebalanceSlippage(uint256 maxSlippage) public {
+        assert(maxSlippage <= MAX_BPS);
+        maxProtocolRebalanceSlippage = uint16(maxSlippage);
+    }
 }

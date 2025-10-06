@@ -83,6 +83,14 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     uint8 internal _vaultsCount;
 
     /**
+     * @notice Maximum allowable slippage during protocol-level rebalancing operations (in basis points)
+     * @dev This slippage threshold applies to the entire backing value of the protocol, not just the
+     * individual rebalancing amounts. It serves as a safety mechanism to prevent excessive value
+     * loss during rebalancing activities across all protocol assets.
+     */
+    uint16 public maxProtocolRebalanceSlippage;
+
+    /**
      * @notice Protocol fee charged on yield generation (in basis points)
      * @dev Fee is deducted from protocol yields before distribution.
      * Maximum allowable fee is 30% (3000 basis points).

@@ -5,22 +5,21 @@ import { Test } from "forge-std/Test.sol";
 
 import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
-import { Controller } from "../../src/controller/Controller.sol";
+import { Controller, RebalancingManager } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
 import { USDM } from "../../src/USDM.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
-import { ISwapper } from "../../src/interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
 import { MockERC20 } from "../helper/MockERC20.sol";
 import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
 import { MockYearnTokenizedStrategy } from "../helper/MockYearnTokenizedStrategy.sol";
+import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
     USDM usdm;
     address feeCollector = makeAddr("feeCollector");
-    address swapper = makeAddr("swapper");
     address yieldDistributor = makeAddr("yieldDistributor");
 
     MockPriceFeed priceFeed1 = new MockPriceFeed(1e8, 8);
@@ -35,12 +34,14 @@ abstract contract ControllerIntegrationTest is Test {
     SingleStrategyVault vault1;
     SingleStrategyVault vault2;
 
+    MockSwapper swapper = new MockSwapper();
+
     address user = makeAddr("user");
 
     function setUp() public {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         usdm = new USDM(address(controller));
-        controller.initialize(address(this), usdm, feeCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor));
+        controller.initialize(address(this), usdm, feeCollector, swapper, IYieldDistributor(yieldDistributor));
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
         controller.setPriceFeed(address(asset1), priceFeed1, 1 hours);
@@ -55,6 +56,7 @@ abstract contract ControllerIntegrationTest is Test {
 
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), address(this));
         controller.grantRole(controller.CONFIG_MANAGER_ROLE(), address(this));
+        controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), address(this));
 
         deal(address(asset1), user, 1_000_000e6);
         deal(address(asset2), user, 1_000_000e8);
@@ -385,5 +387,69 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
 }
 
 contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
-// todo: needs swapper implementation
+    function test_rebalance_whenDiffAssets() public {
+        // Deposit
+        vm.startPrank(user);
+        vault1.deposit(100e6, user);
+        vault2.deposit(200e8, user);
+        vm.stopPrank();
+
+        deal(address(asset1), address(swapper), 1_000_000e6);
+        deal(address(asset2), address(swapper), 1_000_000e8);
+
+        swapper.setAmountOut(50e8);
+
+        controller.rebalance(address(vault1), 50e6, address(vault2), 45e8, "");
+
+        assertEq(vault1.totalAssets(), 50e6);
+        assertEq(vault2.totalAssets(), 250e8);
+        assertEq(strategy1.totalAssets(), 50e6);
+        assertEq(strategy2.totalAssets(), 250e8);
+
+        swapper.setAmountOut(97e6); // slippage - 3, 1%
+
+        // revert if trade slippage too high
+        controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
+        controller.setSafetyBuffer(5e18);
+        vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
+        controller.rebalance(address(vault2), 100e8, address(vault1), 98e6, "");
+
+        // revert if backing value slippage too high
+        controller.setMaxProtocolRebalanceSlippage(50); // 0.5%
+        controller.setSafetyBuffer(5e18);
+        vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
+        controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
+
+        // revert if slippage higher than safety buffer
+        controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
+        controller.setSafetyBuffer(1e18);
+        vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
+        controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
+
+        // success if within limits
+        controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
+        controller.setSafetyBuffer(5e18);
+        controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
+
+        assertEq(vault1.totalAssets(), 147e6);
+        assertEq(vault2.totalAssets(), 150e8);
+        assertEq(strategy1.totalAssets(), 147e6);
+        assertEq(strategy2.totalAssets(), 150e8);
+    }
+
+    function test_rebalance_whenSameAssets() public {
+        SingleStrategyVault vault1Same = new SingleStrategyVault(asset1, controller, strategy1, address(0));
+        controller.addVault(address(vault1Same), BaseController.VaultSettings(1_000_000e18, 0, 10_000), false);
+
+        vm.prank(user);
+        vault1.deposit(100e6, user);
+
+        swapper.setAmountOut(0); // should not be used
+
+        controller.rebalance(address(vault1), 50e6, address(vault1Same), 0, "");
+
+        assertEq(vault1.totalAssets(), 50e6);
+        assertEq(vault1Same.totalAssets(), 50e6);
+        assertEq(strategy1.totalAssets(), 100e6);
+    }
 }
