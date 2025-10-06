@@ -7,7 +7,7 @@ import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/trans
 
 import { Controller, RebalancingManager } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
-import { USDM } from "../../src/USDM.sol";
+import { gmUSD } from "../../src/gmUSD.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
@@ -18,7 +18,7 @@ import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
-    USDM usdm;
+    gmUSD gmusd;
     address feeCollector = makeAddr("feeCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
@@ -40,8 +40,8 @@ abstract contract ControllerIntegrationTest is Test {
 
     function setUp() public {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
-        usdm = new USDM(address(controller));
-        controller.initialize(address(this), usdm, feeCollector, swapper, IYieldDistributor(yieldDistributor));
+        gmusd = new gmUSD(address(controller));
+        controller.initialize(address(this), gmusd, feeCollector, swapper, IYieldDistributor(yieldDistributor));
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
         controller.setPriceFeed(address(asset1), priceFeed1, 1 hours);
@@ -68,7 +68,7 @@ abstract contract ControllerIntegrationTest is Test {
         vm.stopPrank();
 
         vm.label(address(controller), "Controller");
-        vm.label(address(usdm), "USDM");
+        vm.label(address(gmusd), "gmUSD");
         vm.label(address(vault1), "Vault1");
         vm.label(address(vault2), "Vault2");
         vm.label(address(strategy1), "Strategy1");
@@ -90,7 +90,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
 
         assertEq(shares1, 100e18);
         assertEq(shares2, 200e18);
-        assertEq(usdm.balanceOf(user), 300e18);
+        assertEq(gmusd.balanceOf(user), 300e18);
 
         assertEq(vault1.totalAssets(), 100e6);
         assertEq(vault2.totalAssets(), 200e8);
@@ -110,7 +110,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         vm.prank(user);
         vault1.withdraw(90e6, user, user);
 
-        assertEq(usdm.balanceOf(user), 210e18);
+        assertEq(gmusd.balanceOf(user), 210e18);
 
         assertEq(vault1.totalAssets(), 10e6);
         assertEq(strategy1.totalAssets(), 10e6);
@@ -122,7 +122,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         vm.prank(user);
         vault2.withdraw(150e8, user, user);
 
-        assertEq(usdm.balanceOf(user), 60e18);
+        assertEq(gmusd.balanceOf(user), 60e18);
 
         assertEq(vault2.totalAssets(), 50e8);
         assertEq(strategy2.totalAssets(), 50e8);
@@ -143,7 +143,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
 
         assertEq(shares1, 100e18); // 100 * min(1.1, 1) = 100
         assertEq(shares2, 180e18); // 200 * min(0.9, 1) = 180
-        assertEq(usdm.balanceOf(user), 280e18); // 100 * min(1.1, 1) + 200 * min(0.9, 1) = 280
+        assertEq(gmusd.balanceOf(user), 280e18); // 100 * min(1.1, 1) + 200 * min(0.9, 1) = 280
 
         assertEq(vault1.totalAssets(), 100e6);
         assertEq(vault2.totalAssets(), 200e8);
@@ -173,7 +173,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         shares1 = vault1.withdraw(90e6, user, user);
 
         assertEq(shares1, 100e18); // 90 * max(0.72, 1) = 90 -> 90 / 0.9 = 100
-        assertEq(usdm.balanceOf(user), 180e18); // 280 - 100
+        assertEq(gmusd.balanceOf(user), 180e18); // 280 - 100
 
         assertEq(vault1.totalAssets(), 10e6);
         assertEq(strategy1.totalAssets(), 10e6);
@@ -193,7 +193,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         shares2 = vault2.withdraw(150e8, user, user);
 
         assertEq(shares2, 180e18); // 150 * max(1.2, 1) / 1 = 180
-        assertEq(usdm.balanceOf(user), 0);
+        assertEq(gmusd.balanceOf(user), 0);
 
         assertEq(vault2.totalAssets(), 50e8);
         assertEq(strategy2.totalAssets(), 50e8);
@@ -215,7 +215,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 
         assertEq(assets1, 100e6);
         assertEq(assets2, 200e8);
-        assertEq(usdm.balanceOf(user), 300e18);
+        assertEq(gmusd.balanceOf(user), 300e18);
 
         assertEq(vault1.totalAssets(), 100e6);
         assertEq(vault2.totalAssets(), 200e8);
@@ -235,7 +235,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         vm.prank(user);
         vault1.redeem(90e18, user, user);
 
-        assertEq(usdm.balanceOf(user), 210e18);
+        assertEq(gmusd.balanceOf(user), 210e18);
 
         assertEq(vault1.totalAssets(), 10e6);
         assertEq(strategy1.totalAssets(), 10e6);
@@ -247,7 +247,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         vm.prank(user);
         vault2.redeem(150e18, user, user);
 
-        assertEq(usdm.balanceOf(user), 60e18);
+        assertEq(gmusd.balanceOf(user), 60e18);
 
         assertEq(vault2.totalAssets(), 50e8);
         assertEq(strategy2.totalAssets(), 50e8);
@@ -271,7 +271,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 
         assertEq(assets1, 100e6); // 100 / min(1.1, 1) = 100
         assertEq(assets2, 250e8); // 200 / min(0.8, 1) = 250
-        assertEq(usdm.balanceOf(user), 300e18);
+        assertEq(gmusd.balanceOf(user), 300e18);
 
         assertEq(vault1.totalAssets(), 100e6);
         assertEq(vault2.totalAssets(), 250e8);
@@ -301,7 +301,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         assets1 = vault1.redeem(60e18, user, user);
 
         assertEq(assets1, 45e6); // 60 * 0.9 / max(1.2, 1) = 45
-        assertEq(usdm.balanceOf(user), 240e18); // 300 - 60
+        assertEq(gmusd.balanceOf(user), 240e18); // 300 - 60
 
         assertEq(vault1.totalAssets(), 55e6);
         assertEq(strategy1.totalAssets(), 55e6);
@@ -322,7 +322,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         assets2 = vault2.redeem(150e18, user, user);
 
         assertEq(assets2, 125e8); // 150 * 1 / max(1.2, 1) = 125
-        assertEq(usdm.balanceOf(user), 90e18);
+        assertEq(gmusd.balanceOf(user), 90e18);
 
         assertEq(vault2.totalAssets(), 125e8);
         assertEq(strategy2.totalAssets(), 125e8);
@@ -361,8 +361,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         assertApproxEqRel(yield, 12e18, errDelta);
 
         // Check yield distributor balance
-        assertApproxEqRel(usdm.balanceOf(yieldDistributor), 12e18, errDelta); // distributed yield
-        assertApproxEqRel(usdm.balanceOf(feeCollector), 3e18, errDelta); // fees
+        assertApproxEqRel(gmusd.balanceOf(yieldDistributor), 12e18, errDelta); // distributed yield
+        assertApproxEqRel(gmusd.balanceOf(feeCollector), 3e18, errDelta); // fees
 
         // Check vault assets after yield distribution
         assertApproxEqAbs(vault1.totalAssets(), 110e6, 1);
@@ -382,8 +382,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         assertApproxEqRel(yield, 15.2e18, errDelta);
 
         // Check yield distributor balance
-        assertApproxEqRel(usdm.balanceOf(yieldDistributor), 27.2e18, errDelta);
-        assertApproxEqRel(usdm.balanceOf(feeCollector), 6.8e18, errDelta);
+        assertApproxEqRel(gmusd.balanceOf(yieldDistributor), 27.2e18, errDelta);
+        assertApproxEqRel(gmusd.balanceOf(feeCollector), 6.8e18, errDelta);
     }
 }
 
