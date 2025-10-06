@@ -45,6 +45,10 @@ contract SingleStrategyVault is ControlledERC7575Vault {
      */
     error ZeroStrategy();
     /**
+     * @notice Thrown when the strategy's asset does not match the vault's asset
+     */
+    error MismatchedAsset();
+    /**
      * @notice Thrown when caller is not the authorized manager
      */
     error CallerNotManager();
@@ -73,6 +77,7 @@ contract SingleStrategyVault is ControlledERC7575Vault {
         ControlledERC7575Vault(asset_, controller_)
     {
         require(address(strategy_) != address(0), ZeroStrategy());
+        require(strategy_.asset() == address(asset_), MismatchedAsset());
 
         _strategy = strategy_;
         _manager = manager_;

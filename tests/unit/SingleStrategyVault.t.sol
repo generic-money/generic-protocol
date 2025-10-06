@@ -22,8 +22,8 @@ abstract contract SingleStrategyVaultTest is Test {
 
     function setUp() public virtual {
         vm.mockCall(asset, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(18));
-
         vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.asset.selector), abi.encode(address(asset)));
 
         vault = new VaultHarness(IERC20(asset), IController(controller), IERC4626(strategy), manager);
     }
@@ -41,6 +41,13 @@ contract SingleStrategyVault_Constructor_Test is SingleStrategyVaultTest {
     function test_shouldRevert_whenZeroStrategy() public {
         vm.expectRevert(Vault.ZeroStrategy.selector);
         new VaultHarness(IERC20(asset), IController(controller), IERC4626(address(0)), manager);
+    }
+
+    function test_shouldRevert_whenStrategyAssetMismatch() public {
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.asset.selector), abi.encode(makeAddr("diffAsset")));
+
+        vm.expectRevert(Vault.MismatchedAsset.selector);
+        new VaultHarness(IERC20(asset), IController(controller), IERC4626(strategy), manager);
     }
 
     function test_shouldApproveStrategy() public {
