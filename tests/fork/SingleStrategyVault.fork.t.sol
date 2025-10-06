@@ -33,7 +33,7 @@ abstract contract SingleStrategyVaultForkTest is Test {
     }
 }
 
-contract SingleStrategyVaultFork_Strategy_Test is SingleStrategyVaultForkTest {
+contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
     function test_shouldAutoAllocate_whenAboveThreshold() public {
         uint256 depositAssets = 200e6; // 200 USDC
 
