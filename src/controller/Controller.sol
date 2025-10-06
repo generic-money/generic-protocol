@@ -12,6 +12,7 @@ import { VaultManager } from "./VaultManager.sol";
 import { YieldManager } from "./YieldManager.sol";
 import { EmergencyPause } from "./EmergencyPause.sol";
 import { ConfigManager } from "./ConfigManager.sol";
+import { RewardsManager } from "./RewardsManager.sol";
 import { IController } from "../interfaces/IController.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
@@ -32,7 +33,8 @@ contract Controller is
     RebalancingManager,
     VaultLimitsLogic,
     YieldManager,
-    EmergencyPause
+    EmergencyPause,
+    RewardsManager
 {
     using Math for uint256;
 
@@ -126,6 +128,7 @@ contract Controller is
         __RebalancingManager_init();
         __YieldManager_init();
         __EmergencyPause_init();
+        __RewardsManager_init();
     }
 
     /**

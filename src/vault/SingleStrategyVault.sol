@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
+import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+
 import { ControlledERC7575Vault, SafeERC20, IERC20, IController } from "./ControlledERC7575Vault.sol";
-import { IYearnTokenizedStrategy } from "../interfaces/IYearnTokenizedStrategy.sol";
 
 /**
  * @title SingleStrategyVault
- * @notice A vault implementation that manages assets by depositing into a single Yearn V3 tokenized strategy
+ * @notice A vault implementation that manages assets by depositing into a single ERC4626 vault
  * @dev Extends ControlledERC7575Vault to provide automated allocation/deallocation functionality
  * The vault automatically allocates assets to the strategy when deposits exceed the threshold
  * and deallocates assets when withdrawals require more than the available unallocated balance
  */
 contract SingleStrategyVault is ControlledERC7575Vault {
     /**
-     * @notice The Yearn V3 tokenized strategy used for yield generation
+     * @notice The ERC4626 vault used for yield generation
      */
-    IYearnTokenizedStrategy private immutable _strategy;
+    IERC4626 private immutable _strategy;
     /**
      * @notice The address authorized to manage allocations and vault parameters
      */
@@ -60,13 +61,13 @@ contract SingleStrategyVault is ControlledERC7575Vault {
      *
      * @param asset_ The underlying ERC20 asset that the vault accepts
      * @param controller_ The controller contract that governs this vault
-     * @param strategy_ The Yearn V3 tokenized strategy for yield generation (cannot be zero address)
+     * @param strategy_ The ERC4626 vault for yield generation (cannot be zero address)
      * @param manager_ The address authorized to manage vault operations.
      */
     constructor(
         IERC20 asset_,
         IController controller_,
-        IYearnTokenizedStrategy strategy_,
+        IERC4626 strategy_,
         address manager_
     )
         ControlledERC7575Vault(asset_, controller_)
@@ -80,7 +81,7 @@ contract SingleStrategyVault is ControlledERC7575Vault {
     }
 
     /**
-     * @notice Returns the address of the underlying Yearn strategy
+     * @notice Returns the address of the underlying ERC4626 vault
      * @return The address of the strategy contract
      */
     function strategy() external view returns (address) {

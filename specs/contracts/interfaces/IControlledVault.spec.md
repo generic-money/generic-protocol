@@ -3,12 +3,14 @@
 ## 1. Overview
 
 ### Purpose
-IControlledVault defines the interface for vaults that can be managed by a controller contract within the USDM protocol. This interface enables controller contracts to interact with and manage vault operations, particularly for rebalancing and cross-vault asset management purposes. It provides the necessary abstraction for controller-managed operations while maintaining strict access control.
+IControlledVault defines the interface for vaults that can be managed by a controller contract within the USDM protocol. This interface enables controller contracts to interact with and manage vault operations, particularly for rebalancing, cross-vault asset management, and reward token handling purposes. It provides the necessary abstraction for controller-managed operations while maintaining strict access control and supporting multi-asset operations.
 
 ### Context in USDM Protocol
 - Enables centralized management of multiple vaults through a single Controller
 - Supports rebalancing operations across different asset vaults
+- Handles reward token withdrawals and swapping operations
 - Provides normalized asset calculations for consistent cross-vault operations
+- Supports multi-asset operations beyond the vault's primary asset
 - Ensures proper access control for controller-only functions
 
 ## 2. Interface Definition
@@ -16,22 +18,35 @@ IControlledVault defines the interface for vaults that can be managed by a contr
 ```solidity
 interface IControlledVault {
     /**
-     * @notice Emitted when assets are withdrawn from the vault during a rebalance operation
+     * @notice Emitted when assets are withdrawn from the vault by the controller
+     * @dev This event is triggered when the controller initiates a withdrawal for
+     * rebalancing operations or rewards swapping activities
+     * @param asset The address of the asset withdrawn (can be a reward token)
      * @param assets The amount of assets withdrawn from the vault
+     * @param receiver The address that received the withdrawn assets
      */
-    event RebalanceWithdraw(uint256 assets);
+    event ControllerWithdraw(address indexed asset, uint256 assets, address indexed receiver);
 
     /**
-     * @notice Emitted when assets are deposited into the vault during a rebalance operation
+     * @notice Emitted when assets are deposited into the vault by the controller
+     * @dev This event is triggered when the controller deposits assets into the vault
+     * for rebalancing operations or following rewards swapping activities
      * @param assets The amount of assets deposited into the vault
      */
-    event RebalanceDeposit(uint256 assets);
+    event ControllerDeposit(uint256 assets);
 
     /**
      * @notice Thrown when a caller other than the designated controller attempts to perform
      * a controller-only operation
      */
     error CallerNotController();
+
+    /**
+     * @notice Returns the address of the underlying asset managed by the vault
+     * @dev This is typically an ERC20 token address that the vault holds and manages
+     * @return The address of the underlying asset
+     */
+    function asset() external view returns (address);
 
     /**
      * @notice Returns the address of the controller contract that manages this vault
@@ -51,25 +66,44 @@ interface IControlledVault {
     function totalNormalizedAssets() external view returns (uint256);
 
     /**
-     * @notice Withdraws a specified amount of assets from the vault for rebalancing
+     * @notice Withdraws a specified amount of assets from the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's typically used during rebalancing operations to redistribute assets
      * across different vaults.
+     * @param asset The address of the asset to withdraw (can be a reward token)
      * @param assets The amount of assets to withdraw (in asset's native decimals)
+     * @param receiver The address that will receive the withdrawn assets
      */
-    function rebalanceWithdraw(uint256 assets) external;
+    function controllerWithdraw(address asset, uint256 assets, address receiver) external;
 
     /**
-     * @notice Deposits a specified amount of assets into the vault after rebalancing
+     * @notice Deposits a specified amount of assets into the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's typically used to add assets back into the vault following a rebalancing operation.
      * @param assets The amount of assets to deposit (in asset's native decimals)
      */
-    function rebalanceDeposit(uint256 assets) external;
+    function controllerDeposit(uint256 assets) external;
 }
 ```
 
 ## 3. Functions
+
+### asset() → address
+
+**Description**: Returns the address of the underlying asset managed by the vault.
+
+**Returns**: The address of the underlying asset
+
+**Access**: Public view function
+
+**Notes**:
+- This is typically an ERC20 token address that the vault holds and manages
+- Used by the controller to identify which asset type the vault manages
+- Essential for multi-asset operations and asset-specific logic
+
+**Security Considerations**:
+- Should return the correct asset address consistently
+- Critical for proper asset handling in controller operations
 
 ### controller() → address
 
@@ -108,12 +142,14 @@ interface IControlledVault {
 - Example: USDC (6 decimals) → multiply by 10^12 to get 18 decimals
 - Example: DAI (18 decimals) → use as-is
 
-### rebalanceWithdraw(uint256 assets)
+### controllerWithdraw(address asset, uint256 assets, address receiver)
 
-**Description**: Withdraws a specified amount of assets from the vault for rebalancing purposes.
+**Description**: Withdraws a specified amount of assets from the vault by the controller.
 
 **Parameters**:
+- `asset`: The address of the asset to withdraw (can be a reward token)
 - `assets`: The amount of assets to withdraw (in asset's native decimals)
+- `receiver`: The address that will receive the withdrawn assets
 
 **Access**: Controller-only function
 
@@ -123,25 +159,28 @@ interface IControlledVault {
 
 **Notes**:
 - Used during rebalancing operations to redistribute assets across vaults
-- Assets are withdrawn in the underlying asset's native decimals
+- Can withdraw different asset types, not just the vault's primary asset
+- Supports reward token withdrawals for rewards swapping activities
+- Assets are withdrawn in the specified asset's native decimals
 - The vault handles any internal decimal scaling as needed
-- Withdrawn assets are typically transferred to other vaults or the Controller
+- Withdrawn assets are transferred to the specified receiver address
 
 **Process Flow**:
 1. Verify caller is the authorized controller
-2. Withdraw the specified amount from vault storage/strategies
-3. Transfer assets to the controller
-4. Emit `RebalanceWithdraw` event
+2. Withdraw the specified amount of the specified asset from vault storage/strategies
+3. Transfer assets to the specified receiver
+4. Emit `ControllerWithdraw` event
 5. Update internal accounting
 
 **Error Conditions**:
 - Reverts with `CallerNotController()` if caller is not the controller
 - May revert if insufficient assets available for withdrawal
 - May revert if withdrawal would violate vault constraints
+- May revert if asset transfer to receiver fails
 
-### rebalanceDeposit(uint256 assets)
+### controllerDeposit(uint256 assets)
 
-**Description**: Deposits a specified amount of assets into the vault after rebalancing operations.
+**Description**: Deposits a specified amount of assets into the vault by the controller.
 
 **Parameters**:
 - `assets`: The amount of assets to deposit (in asset's native decimals)
@@ -154,6 +193,7 @@ interface IControlledVault {
 
 **Notes**:
 - Used during rebalancing operations to add assets back into the vault
+- Used following rewards swapping activities to deposit converted assets
 - Assets are deposited in the underlying asset's native decimals
 - The vault handles any internal decimal scaling as needed
 - Deposited assets typically come from other vaults or the Controller
@@ -162,7 +202,7 @@ interface IControlledVault {
 1. Verify caller is the authorized controller
 2. Accept the asset transfer from the controller
 3. Update vault storage/strategy allocations as appropriate
-4. Emit `RebalanceDeposit` event
+4. Emit `ControllerDeposit` event
 5. Update internal accounting
 
 **Error Conditions**:
@@ -172,41 +212,47 @@ interface IControlledVault {
 
 ## 4. Events
 
-### RebalanceWithdraw(uint256 assets)
+### ControllerWithdraw(address indexed asset, uint256 assets, address indexed receiver)
 
-**Description**: Emitted when assets are withdrawn from the vault during a rebalance operation.
+**Description**: Emitted when assets are withdrawn from the vault by the controller.
 
-**When Emitted**: During `rebalanceWithdraw()` function execution
+**When Emitted**: During `controllerWithdraw()` function execution
 
 **Parameters**:
+- `asset`: The address of the asset withdrawn (can be a reward token)
 - `assets`: The amount of assets withdrawn from the vault (in native asset decimals)
+- `receiver`: The address that received the withdrawn assets
 
 **Usage**:
-- Enables tracking of rebalancing operations
+- Enables tracking of rebalancing operations and reward token withdrawals
 - Provides transparency for controller-initiated withdrawals
 - Can be used for analytics and monitoring
+- Allows tracking of multi-asset operations
 
 **Notes**:
-- The `assets` parameter is in the underlying asset's native decimals, not normalized
-- This allows external systems to understand the actual asset amounts transferred
+- The `assets` parameter is in the specified asset's native decimals, not normalized
+- The `asset` parameter identifies which specific asset was withdrawn
+- The `receiver` parameter shows where the assets were sent
+- This allows external systems to understand the actual asset amounts and destinations
 
-### RebalanceDeposit(uint256 assets)
+### ControllerDeposit(uint256 assets)
 
-**Description**: Emitted when assets are deposited into the vault during a rebalance operation.
+**Description**: Emitted when assets are deposited into the vault by the controller.
 
-**When Emitted**: During `rebalanceDeposit()` function execution
+**When Emitted**: During `controllerDeposit()` function execution
 
 **Parameters**:
 - `assets`: The amount of assets deposited into the vault (in native asset decimals)
 
 **Usage**:
-- Enables tracking of rebalancing operations
+- Enables tracking of rebalancing operations and post-swap deposits
 - Provides transparency for controller-initiated deposits
 - Can be used for analytics and monitoring
 
 **Notes**:
 - The `assets` parameter is in the underlying asset's native decimals, not normalized
 - This allows external systems to understand the actual asset amounts transferred
+- Used for both rebalancing deposits and deposits following rewards swapping
 
 ## 5. Errors
 
@@ -215,8 +261,8 @@ interface IControlledVault {
 **Description**: Thrown when a caller other than the designated controller attempts to perform a controller-only operation.
 
 **When Thrown**:
-- `rebalanceWithdraw()` called by unauthorized address
-- `rebalanceDeposit()` called by unauthorized address
+- `controllerWithdraw()` called by unauthorized address
+- `controllerDeposit()` called by unauthorized address
 - Any other controller-only function called by non-controller
 
 **Usage**:
@@ -273,10 +319,12 @@ normalizedAmount = daiAmount * 10**(18-18) = daiAmount * 1
 
 Controllers implementing vault management should:
 
-1. **Discovery**: Query `totalNormalizedAssets()` for rebalancing calculations
+1. **Discovery**: Query `totalNormalizedAssets()` for rebalancing calculations and `asset()` for asset identification
 2. **Authorization**: Ensure proper authentication before calling restricted functions
 3. **Coordination**: Coordinate rebalancing across multiple vaults using both withdrawal and deposit operations
-4. **Error Handling**: Handle vault-specific errors appropriately
+4. **Multi-Asset Support**: Handle different asset types through the flexible `controllerWithdraw()` interface
+5. **Reward Management**: Utilize reward token withdrawal capabilities for yield optimization
+6. **Error Handling**: Handle vault-specific errors appropriately
 
 ### Vault Implementation
 
@@ -284,23 +332,36 @@ Vaults implementing this interface should:
 
 1. **Access Control**: Implement robust controller verification
 2. **Decimal Handling**: Correctly implement normalization logic
-3. **State Management**: Maintain accurate asset tracking
-4. **Event Emission**: Emit required events for transparency
+3. **State Management**: Maintain accurate asset tracking for multiple asset types
+4. **Event Emission**: Emit required events with complete parameter information for transparency
+5. **Multi-Asset Support**: Handle withdrawals of different asset types beyond the primary vault asset
+6. **Receiver Management**: Support flexible asset transfer destinations
 
 ## 9. Use Cases
 
 ### Cross-Vault Rebalancing
 
 The Controller can use this interface to:
-- Query normalized asset levels across all vaults
+- Query normalized asset levels across all vaults using `totalNormalizedAssets()`
+- Identify vault asset types using `asset()`
 - Calculate optimal asset distribution
 - Execute coordinated withdrawals and deposits for rebalancing
 - Maintain target allocation ratios
+- Transfer assets directly between vaults through flexible receiver specification
+
+### Reward Token Management
+
+The interface enables:
+- Withdrawal of reward tokens from vaults for swapping
+- Centralized reward token processing and conversion
+- Optimal yield harvesting across multiple vaults
+- Flexible asset routing to external swap contracts
 
 ### Risk Management
 
 The interface enables:
 - Centralized monitoring of vault asset levels
-- Emergency asset reallocation
+- Emergency asset reallocation with flexible destinations
 - Automated rebalancing based on market conditions
 - Coordinated response to liquidity events
+- Multi-asset emergency withdrawals

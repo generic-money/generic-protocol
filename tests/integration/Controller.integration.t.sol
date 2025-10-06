@@ -13,7 +13,7 @@ import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
 import { MockERC20 } from "../helper/MockERC20.sol";
 import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
-import { MockYearnTokenizedStrategy } from "../helper/MockYearnTokenizedStrategy.sol";
+import { MockStrategy } from "../helper/MockStrategy.sol";
 import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
@@ -28,8 +28,8 @@ abstract contract ControllerIntegrationTest is Test {
     MockERC20 asset1 = new MockERC20(6);
     MockERC20 asset2 = new MockERC20(8);
 
-    MockYearnTokenizedStrategy strategy1 = new MockYearnTokenizedStrategy(asset1);
-    MockYearnTokenizedStrategy strategy2 = new MockYearnTokenizedStrategy(asset2);
+    MockStrategy strategy1 = new MockStrategy(asset1);
+    MockStrategy strategy2 = new MockStrategy(asset2);
 
     SingleStrategyVault vault1;
     SingleStrategyVault vault2;
@@ -57,6 +57,7 @@ abstract contract ControllerIntegrationTest is Test {
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), address(this));
         controller.grantRole(controller.CONFIG_MANAGER_ROLE(), address(this));
         controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), address(this));
+        controller.grantRole(controller.REWARDS_MANAGER_ROLE(), address(this));
 
         deal(address(asset1), user, 1_000_000e6);
         deal(address(asset2), user, 1_000_000e8);
@@ -451,5 +452,36 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
         assertEq(vault1.totalAssets(), 50e6);
         assertEq(vault1Same.totalAssets(), 50e6);
         assertEq(strategy1.totalAssets(), 100e6);
+    }
+}
+
+contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
+    MockERC20 reward = new MockERC20(6);
+
+    function test_sellRewards() public {
+        vm.prank(user);
+        vault1.deposit(100e6, user);
+
+        deal(address(reward), address(vault1), 10e18);
+
+        uint256 swapAmount = 3621e6;
+        deal(address(asset1), address(swapper), swapAmount);
+        swapper.setAmountOut(swapAmount);
+
+        controller.sellRewards(address(vault1), address(reward), 0, "");
+
+        assertEq(vault1.totalAssets(), 100e6 + swapAmount);
+        assertEq(strategy1.totalAssets(), 100e6 + swapAmount);
+    }
+
+    function test_claimRewards() public {
+        vm.prank(user);
+        vault1.deposit(100e6, user);
+
+        deal(address(reward), address(vault1), 10e18);
+
+        controller.claimRewards(address(vault1), address(reward), user);
+
+        assertEq(reward.balanceOf(user), 10e18);
     }
 }

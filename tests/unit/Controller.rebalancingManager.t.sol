@@ -84,10 +84,28 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, 0, toVault, minToAmount, swapperData);
     }
 
-    function testFuzz_shouldRebalanceWithdraw_onFromVault(uint256 _fromAmount) public {
+    function testFuzz_shouldWithdraw_fromFromVault_whenSameAssets(uint256 _fromAmount) public {
+        vm.assume(_fromAmount > 0);
+        _mockVaultAsset(toVault, fromAsset);
+
+        vm.expectCall(
+            fromVault,
+            abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector, fromAsset, _fromAmount, toVault)
+        );
+
+        vm.prank(manager);
+        controller.rebalance(fromVault, _fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function testFuzz_shouldWithdraw_fromFromVault_whenDiffAssets(uint256 _fromAmount) public {
         vm.assume(_fromAmount > 0);
 
-        vm.expectCall(fromVault, abi.encodeWithSelector(IControlledVault.rebalanceWithdraw.selector, _fromAmount));
+        vm.expectCall(
+            fromVault,
+            abi.encodeWithSelector(
+                IControlledVault.controllerWithdraw.selector, fromAsset, _fromAmount, address(swapper)
+            )
+        );
 
         vm.prank(manager);
         controller.rebalance(fromVault, _fromAmount, toVault, minToAmount, swapperData);
@@ -96,7 +114,6 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
     function test_shouldCallSwap_whenDiffAssets() public {
         swapperData = hex"deadbeef";
 
-        vm.expectCall(fromAsset, abi.encodeWithSelector(IERC20.transfer.selector, address(swapper), fromAmount));
         vm.expectCall(
             address(swapper),
             abi.encodeWithSelector(
@@ -111,7 +128,6 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
     function test_shouldNotCallSwap_whenSameAssets() public {
         _mockVaultAsset(toVault, fromAsset);
 
-        vm.expectCall(fromAsset, abi.encodeWithSelector(IERC20.transfer.selector, address(swapper)), 0);
         vm.expectCall(address(swapper), abi.encodeWithSelector(ISwapper.swap.selector), 0);
 
         vm.prank(manager);
@@ -126,19 +142,19 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
-    function test_shouldRebalanceDeposit_onToVault_whenDiffAssets() public {
+    function test_shouldDeposit_toToVault_whenDiffAssets() public {
         // swapper will return toAmount to toVault
-        vm.expectCall(toVault, abi.encodeWithSelector(IControlledVault.rebalanceDeposit.selector, toAmount));
+        vm.expectCall(toVault, abi.encodeWithSelector(IControlledVault.controllerDeposit.selector, toAmount));
 
         vm.prank(manager);
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
-    function test_shouldRebalanceDeposit_onToVault_whenSameAssets() public {
+    function test_shouldDeposit_toToVault_whenSameAssets() public {
         _mockVaultAsset(toVault, fromAsset);
 
-        vm.expectCall(fromAsset, abi.encodeWithSelector(IERC20.transfer.selector, toVault, fromAmount));
-        vm.expectCall(toVault, abi.encodeWithSelector(IControlledVault.rebalanceDeposit.selector, fromAmount));
+        // controller will withdraw fromAmount to toVault
+        vm.expectCall(toVault, abi.encodeWithSelector(IControlledVault.controllerDeposit.selector, fromAmount));
 
         vm.prank(manager);
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);

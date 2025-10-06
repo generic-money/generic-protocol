@@ -105,9 +105,8 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         internal
         returns (uint256 toAmount)
     {
-        IControlledVault(fromVault).rebalanceWithdraw(amount);
-        IERC20(asset).safeTransfer(toVault, amount);
-        IControlledVault(toVault).rebalanceDeposit(amount);
+        IControlledVault(fromVault).controllerWithdraw(asset, amount, toVault);
+        IControlledVault(toVault).controllerDeposit(amount);
         return amount;
     }
 
@@ -141,10 +140,9 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         // Calculate minimum overall protocol backing value after rebalance to limit slippage
         uint256 originalBackingValue = backingAssetsValue();
 
-        IControlledVault(fromVault).rebalanceWithdraw(fromAmount);
-        IERC20(fromAsset).safeTransfer(address(_swapper), fromAmount);
+        IControlledVault(fromVault).controllerWithdraw(fromAsset, fromAmount, address(_swapper));
         toAmount = _swapper.swap(fromAsset, fromAmount, toAsset, minToAmount, toVault, swapperData);
-        IControlledVault(toVault).rebalanceDeposit(toAmount);
+        IControlledVault(toVault).controllerDeposit(toAmount);
 
         // Individual swap slippage protection
         require(toAmount >= minToAmount, Rebalance_SlippageTooHigh());
