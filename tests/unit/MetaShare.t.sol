@@ -3,11 +3,9 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { MetaShare, ERC20Mintable, IController } from "../../src/share/MetaShare.sol";
-import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
+import { MetaShare, IController } from "../../src/share/MetaShare.sol";
 
 abstract contract MetaShareTest is Test {
     MetaShare share;
