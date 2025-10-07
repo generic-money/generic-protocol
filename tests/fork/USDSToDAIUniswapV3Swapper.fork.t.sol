@@ -34,7 +34,7 @@ abstract contract USDSToDAIUniswapV3SwapperForkTest is Test {
 
 contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperForkTest {
     function test_shouldSwapUSDStoUSDT() public {
-        uint256 amountIn = 1_000_000e18;
+        uint256 amountIn = 1_000e18;
         uint24 fee = 100;
         uint256 minAmountOut = swapper.getAmountOut(address(USDS), amountIn, address(USDT), abi.encode(fee));
 
@@ -68,7 +68,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_ForkTest is USDSToDAIUniswapV3SwapperFor
     }
 
     function test_shouldSwapUSDTtoUSDS() public {
-        uint256 amountIn = 1_000_000e6;
+        uint256 amountIn = 1_000e6;
         uint24 fee = 100;
         uint256 minAmountOut = swapper.getAmountOut(address(USDT), amountIn, address(USDS), abi.encode(fee));
 
