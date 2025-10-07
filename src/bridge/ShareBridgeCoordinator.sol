@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Ownable2Step, Ownable} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
-import {IBridgeAdapter} from "../interfaces/IBridgeAdapter.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import { ReentrancyGuardTransient } from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 
 /**
  * @title ShareBridgeCoordinator
@@ -48,11 +48,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param messageId Unique identifier for tracking the bridge transaction
      */
     event BridgeInitiated(
-        uint256 indexed destChainId,
-        address indexed recipient,
-        uint256 amount,
-        address adapter,
-        bytes32 messageId
+        uint256 indexed destChainId, address indexed recipient, uint256 amount, address adapter, bytes32 messageId
     );
 
     /**
@@ -62,12 +58,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param amount Amount of share tokens unlocked
      * @param messageId Unique identifier of the bridge message
      */
-    event BridgeReceived(
-        uint256 indexed srcChainId,
-        address indexed recipient,
-        uint256 amount,
-        bytes32 messageId
-    );
+    event BridgeReceived(uint256 indexed srcChainId, address indexed recipient, uint256 amount, bytes32 messageId);
 
     /**
      * @notice Emitted when chain support status is updated
@@ -102,9 +93,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Destination chain identifier
      * @return supported True when the chain is enabled for routing
      */
-    function supportedChains(
-        uint256 chainId
-    ) public view returns (bool supported) {
+    function supportedChains(uint256 chainId) public view returns (bool supported) {
         supported = chainConfigs[chainId].supported;
     }
 
@@ -113,9 +102,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Destination chain identifier
      * @return adapter Address of the adapter override or zero when unset
      */
-    function preferredAdapter(
-        uint256 chainId
-    ) public view returns (IBridgeAdapter adapter) {
+    function preferredAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter) {
         adapter = chainConfigs[chainId].preferredAdapter;
     }
 
@@ -125,11 +112,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param _defaultAdapter Default adapter for chains without preferred adapter
      * @param _owner Default owner of the share bridge coordinator
      */
-    constructor(
-        address _shareToken,
-        IBridgeAdapter _defaultAdapter,
-        address _owner
-    ) Ownable(_owner) {
+    constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _owner) Ownable(_owner) {
         shareToken = IERC20(_shareToken);
         defaultAdapter = _defaultAdapter;
     }
@@ -147,34 +130,24 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
         address recipient,
         uint256 amount,
         bytes calldata params
-    ) external payable nonReentrant returns (bytes32 messageId) {
+    )
+        external
+        payable
+        nonReentrant
+        returns (bytes32 messageId)
+    {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
 
         IBridgeAdapter adapter = getAdapter(chainId);
-        uint256 feeRequired = adapter.estimateBridgeFee(
-            chainId,
-            amount,
-            params
-        );
+        uint256 feeRequired = adapter.estimateBridgeFee(chainId, amount, params);
         if (msg.value < feeRequired) revert InsufficientFee();
 
         shareToken.safeTransferFrom(msg.sender, address(this), amount);
 
-        messageId = adapter.bridge{value: msg.value}(
-            chainId,
-            recipient,
-            amount,
-            params
-        );
+        messageId = adapter.bridge{ value: msg.value }(chainId, recipient, amount, params);
 
-        emit BridgeInitiated(
-            chainId,
-            recipient,
-            amount,
-            address(adapter),
-            messageId
-        );
+        emit BridgeInitiated(chainId, recipient, amount, address(adapter), messageId);
     }
 
     /**
@@ -188,7 +161,11 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
         uint256 chainId,
         uint256 amount,
         bytes calldata params
-    ) external view returns (uint256 fee) {
+    )
+        external
+        view
+        returns (uint256 fee)
+    {
         if (amount == 0) revert ZeroNotValidInput();
 
         IBridgeAdapter adapter = getAdapter(chainId);
@@ -200,9 +177,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID to check
      * @return supported Whether the chain is supported
      */
-    function isChainSupported(
-        uint256 chainId
-    ) external view returns (bool supported) {
+    function isChainSupported(uint256 chainId) external view returns (bool supported) {
         return supportedChains(chainId);
     }
 
@@ -221,7 +196,11 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
         address recipient,
         uint256 amount,
         uint256 nonce
-    ) external nonReentrant returns (bool success) {
+    )
+        external
+        nonReentrant
+        returns (bool success)
+    {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
 
@@ -239,9 +218,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
 
         shareToken.safeTransfer(recipient, amount);
 
-        bytes32 messageId = keccak256(
-            abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce)
-        );
+        bytes32 messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce));
 
         emit BridgeReceived(srcChainId, recipient, amount, messageId);
 
@@ -253,10 +230,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID to update
      * @param supported Whether to support the chain
      */
-    function setSupportedChain(
-        uint256 chainId,
-        bool supported
-    ) external onlyOwner {
+    function setSupportedChain(uint256 chainId, bool supported) external onlyOwner {
         if (chainId == 0) revert ZeroNotValidInput();
 
         chainConfigs[chainId].supported = supported;
@@ -269,15 +243,10 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID
      * @param adapter Adapter address that must reference this hub
      */
-    function setPreferredAdapter(
-        uint256 chainId,
-        address adapter
-    ) external onlyOwner {
+    function setPreferredAdapter(uint256 chainId, address adapter) external onlyOwner {
         if (adapter == address(0)) revert ZeroNotValidInput();
 
-        try IBridgeAdapter(adapter).bridgeCoordinator() returns (
-            address coordinatorAddress
-        ) {
+        try IBridgeAdapter(adapter).bridgeCoordinator() returns (address coordinatorAddress) {
             if (coordinatorAddress != address(this)) revert InvalidAdapter();
         } catch {
             revert InvalidAdapter();
@@ -293,9 +262,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID
      * @return adapter Address of the adapter to use
      */
-    function getAdapter(
-        uint256 chainId
-    ) public view returns (IBridgeAdapter adapter) {
+    function getAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter) {
         ChainConfig storage config = chainConfigs[chainId];
 
         if (config.supported == false) {
