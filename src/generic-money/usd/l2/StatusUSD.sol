@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { MetaShareL2 } from "./share/MetaShareL2.sol";
+import { MetaShareL2 } from "../../../share/MetaShareL2.sol";
 
 /**
  * @title Status USD

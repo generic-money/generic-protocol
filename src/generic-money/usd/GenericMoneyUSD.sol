@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { MetaShare } from "./share/MetaShare.sol";
+import { MetaShare } from "../../share/MetaShare.sol";
 
 /**
  * @title Generic Money USD
