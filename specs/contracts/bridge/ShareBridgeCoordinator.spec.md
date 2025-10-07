@@ -37,10 +37,10 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
   - Read accessor that surfaces the per-chain adapter override; returns `address(0)` when no override is stored.
 - `isChainSupported(uint256 chainId) external view returns (bool)`
   - Pure whitelist check that front-ends can poll.
-- `settleInboundBridge(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external returns (bool success)`
+- `settleInboundBridge(uint256 srcChainId, address sender, address recipient, uint256 amount, uint256 nonce) external`
   - Callable only when `chainConfigs[srcChainId].supported` is true, and by either the `defaultAdapter` or a configured `preferredAdapter(srcChainId)` (both are accepted when an override exists).
   - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
-  - Transfers `amount` of share tokens from the coordinator to `recipient`, computes `messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce))`, emits `BridgeReceived`, and returns `true`.
+  - Transfers `amount` of share tokens from the coordinator to `recipient`, computes `messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce))`, and emits `BridgeReceived`.
 - `setSupportedChain(uint256 chainId, bool supported) external`
   - `onlyOwner` (timelock-owned) mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
   - Removing support should not affect in-flight messages but blocks new outbound requests.

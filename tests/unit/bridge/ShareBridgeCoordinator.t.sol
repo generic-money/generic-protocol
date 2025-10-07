@@ -393,9 +393,7 @@ contract ShareBridgeCoordinator_SettleInbound_Success_Test is ShareBridgeCoordin
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        bool success = hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 1);
-
-        assertTrue(success);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 1);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -424,9 +422,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(secondaryAdapter));
-        bool success = hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 7);
-
-        assertTrue(success);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 7);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -442,9 +438,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        bool success = hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 8);
-
-        assertTrue(success);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 8);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }

@@ -188,7 +188,6 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param recipient Address receiving unlocked share tokens on L1
      * @param amount Amount of share tokens to release
      * @param nonce Message nonce supplied by the adapter for replay protection
-     * @return success Whether the transfer was settled successfully
      */
     function settleInboundBridge(
         uint256 srcChainId,
@@ -199,7 +198,6 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
     )
         external
         nonReentrant
-        returns (bool success)
     {
         if (recipient == address(0)) revert ZeroNotValidInput();
         if (amount == 0) revert ZeroNotValidInput();
@@ -221,8 +219,6 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
         bytes32 messageId = keccak256(abi.encode(msg.sender, srcChainId, sender, recipient, amount, nonce));
 
         emit BridgeReceived(srcChainId, recipient, amount, messageId);
-
-        return true;
     }
 
     /**
