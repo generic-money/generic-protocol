@@ -4,8 +4,10 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { MetaShare, Ownable, IMetaShare, IController } from "../../src/share/MetaShare.sol";
+import { MetaShare, ERC20Mintable, IController } from "../../src/share/MetaShare.sol";
+import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
 
 abstract contract MetaShareTest is Test {
     MetaShare share;
@@ -50,7 +52,7 @@ contract MetaShare_Mint_Test is MetaShareTest {
         vm.assume(to != address(0));
 
         vm.expectEmit();
-        emit IMetaShare.Mint(to, amount);
+        emit IERC20Mintable.Mint(to, amount);
 
         vm.prank(owner);
         share.mint(to, amount);
@@ -112,7 +114,7 @@ contract MetaShare_Burn_Test is MetaShareTest {
         amount = bound(amount, 0, initialBalance);
 
         vm.expectEmit();
-        emit IMetaShare.Burn(from, amount);
+        emit IERC20Mintable.Burn(from, amount);
 
         vm.prank(owner);
         share.burn(from, spender, amount);
@@ -156,7 +158,7 @@ contract MetaShare_Burn_Test is MetaShareTest {
 contract MetaShare_RenounceOwnership_Test is MetaShareTest {
     function test_shouldRevert_whenRenounceOwnership_whenOwner() public {
         vm.prank(owner);
-        vm.expectRevert(MetaShare.RenounceOwnershipDisabled.selector);
+        vm.expectRevert(ERC20Mintable.RenounceOwnershipDisabled.selector);
         share.renounceOwnership();
     }
 
@@ -164,7 +166,7 @@ contract MetaShare_RenounceOwnership_Test is MetaShareTest {
         vm.assume(notOwner != owner);
 
         vm.prank(notOwner);
-        vm.expectRevert(MetaShare.RenounceOwnershipDisabled.selector);
+        vm.expectRevert(ERC20Mintable.RenounceOwnershipDisabled.selector);
         share.renounceOwnership();
     }
 }

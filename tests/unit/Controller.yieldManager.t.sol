@@ -8,7 +8,7 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { YieldManager } from "../../src/controller/YieldManager.sol";
 import { ConfigManager } from "../../src/controller/ConfigManager.sol";
-import { IMetaShare } from "../../src/interfaces/IMetaShare.sol";
+import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 import { ReentrancySpy } from "../helper/ReentrancySpy.sol";
@@ -102,7 +102,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
 
         vm.expectCall(
             address(share),
-            abi.encodeWithSelector(IMetaShare.mint.selector, feeCollector, fee) // 5% of 10e18 yield
+            abi.encodeWithSelector(IERC20Mintable.mint.selector, feeCollector, fee) // 5% of 10e18 yield
         );
 
         vm.prank(manager);
@@ -124,7 +124,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
     function test_shouldDistributeYield() public {
         vm.expectCall(
             address(share),
-            abi.encodeWithSelector(IMetaShare.mint.selector, address(yieldDistributor), 10e18) // full yield
+            abi.encodeWithSelector(IERC20Mintable.mint.selector, address(yieldDistributor), 10e18) // full yield
         );
 
         vm.prank(manager);
@@ -162,7 +162,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         ReentrancySpy spy = new ReentrancySpy();
 
         vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
-        vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(IMetaShare.mint.selector));
+        vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(IERC20Mintable.mint.selector));
         ReentrancySpy(address(share)).reenter(
             address(controller), abi.encodeWithSelector(YieldManager.distributeYield.selector, 0)
         );
