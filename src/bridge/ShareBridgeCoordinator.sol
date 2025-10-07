@@ -244,7 +244,11 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param adapter Adapter address that must reference this hub
      */
     function setPreferredAdapter(uint256 chainId, address adapter) external onlyOwner {
-        if (adapter == address(0)) revert ZeroNotValidInput();
+        if (adapter == address(0)) {
+            chainConfigs[chainId].preferredAdapter = IBridgeAdapter(address(0));
+            emit PreferredAdapterSet(chainId, address(0));
+            return;
+        }
 
         try IBridgeAdapter(adapter).bridgeCoordinator() returns (address coordinatorAddress) {
             if (coordinatorAddress != address(this)) revert InvalidAdapter();
