@@ -123,11 +123,13 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @notice Initializes the coordinator
      * @param _shareToken Canonical share token held in escrow on this chain
      * @param _defaultAdapter Default adapter for chains without preferred adapter
+     * @param _owner Default owner of the share bridge coordinator
      */
     constructor(
         address _shareToken,
-        IBridgeAdapter _defaultAdapter
-    ) Ownable(msg.sender) {
+        IBridgeAdapter _defaultAdapter,
+        address _owner
+    ) Ownable(_owner) {
         shareToken = IERC20(_shareToken);
         defaultAdapter = _defaultAdapter;
     }

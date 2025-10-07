@@ -85,7 +85,7 @@ abstract contract ShareBridgeCoordinatorTest is Test {
         defaultAdapter = new MockBridgeAdapter(address(0), 0.01 ether);
         secondaryAdapter = new MockBridgeAdapter(address(0), 0.02 ether);
 
-        hub = new ShareBridgeCoordinator(address(share), defaultAdapter);
+        hub = new ShareBridgeCoordinator(address(share), defaultAdapter, msg.sender);
 
         defaultAdapter.updateBridgeCoordinator(address(hub));
         secondaryAdapter.updateBridgeCoordinator(address(hub));

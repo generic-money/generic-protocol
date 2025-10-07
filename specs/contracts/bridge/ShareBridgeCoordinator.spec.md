@@ -22,8 +22,8 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 - `PreferredAdapterSet(chainId, adapter)`
 
 ## 3. Function Specifications
-- `constructor(address _shareToken, IBridgeAdapter _defaultAdapter)`
-  - Sets immutable references. Both arguments must be non-zero contracts. Deployers wire governance-controlled adapters elsewhere.
+- `constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _owner)`
+  - Sets immutable references for the share token and the bridge adapter. Both arguments must be non-zero contracts. Owner is passed as the third parameter.
 - `bridge(uint256 chainId, address recipient, uint256 amount, bytes params) external payable returns (bytes32 messageId)`
   - Preconditions: `amount > 0`, recipient not zero, `chainConfigs[chainId].supported == true`.
   - Quotes `adapter.estimateBridgeFee(chainId, amount, params)` and requires `msg.value >= quote`.
