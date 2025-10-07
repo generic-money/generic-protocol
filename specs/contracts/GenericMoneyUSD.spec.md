@@ -1,32 +1,37 @@
-# Contract Specification: gmUSD
+# Contract Specification: GenericMoneyUSD
 
 ## 1. Overview
 
 ### Purpose
 
-gmUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The gmUSD contract is a simple wrapper around MetaShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from MetaShare while offering a clean, branded interface for the gmUSD Stablecoin token.
+GenericMoneyUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The GenericMoneyUSD contract is a simple wrapper around MetaShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from MetaShare while offering a clean, branded interface for the Generic Money USD token.
 
 ### Key Features
 
 - [x] Inherits all MetaShare functionality
 - [x] ERC20 compliance for standard token operations
+- [x] ERC20Permit (EIP-2612) support for gasless approvals
 - [x] ERC7575Share compliance for multi-asset vault integration
 - [x] Controlled minting & burning functionality with owner access control
 - [x] Two-step ownership transfer for secure administrative control
-- [x] Predefined token metadata (name: "gmUSD Stablecoin", symbol: "gmUSD")
+- [x] Predefined token metadata (name: "Generic Money USD", symbol: "gmUSD")
 
 ## 2. Architecture
 
 ### Contract Hierarchy
 
 ```
-Ownable2Step, ERC20
+Ownable2Step, ERC20, ERC20Permit
     ↑ inherits
-IMetaShare, IERC7575Share, IERC20
+IERC20Mintable
+    ↑ implements
+ERC20Mintable
+    ↑ extends
+IMetaShare, IERC7575Share
     ↑ implements
 MetaShare
     ↑ extends
-gmUSD
+GenericMoneyUSD
 ```
 
 ### External Dependencies
@@ -39,8 +44,8 @@ gmUSD
 ### Contract Code
 
 ```solidity
-contract gmUSD is MetaShare {
-    constructor(address controller) MetaShare(controller, "gmUSD Stablecoin", "gmUSD") { }
+contract GenericMoneyUSD is MetaShare {
+    constructor(address controller) MetaShare(controller, "Generic Money USD", "gmUSD") { }
 }
 ```
 
@@ -50,7 +55,7 @@ contract gmUSD is MetaShare {
 constructor(address controller)
 ```
 
-**Description**: Initializes the gmUSD token by calling the MetaShare constructor with predefined metadata
+**Description**: Initializes the GenericMoneyUSD token by calling the MetaShare constructor with predefined metadata
 
 **Parameters**:
 
@@ -58,8 +63,8 @@ constructor(address controller)
 
 **Implementation Details**:
 
-- Calls `MetaShare(controller, "gmUSD Stablecoin", "gmUSD")`
-- Sets token name to "gmUSD Stablecoin"
+- Calls `MetaShare(controller, "Generic Money USD", "gmUSD")`
+- Sets token name to "Generic Money USD"
 - Sets token symbol to "gmUSD"
 - Sets the controller as the owner of the contract
 - Inherits 18 decimal places from ERC20 default
@@ -86,6 +91,7 @@ All functionality is inherited from MetaShare. See MetaShare specification for d
 
 - Standard ERC20 operations: transfer, approve, allowance, etc.
 - `totalSupply()`, `balanceOf()`, `decimals()` (18), `name()`, `symbol()`
+- ERC20Permit (EIP-2612) functions: `permit()`, `nonces()`, `DOMAIN_SEPARATOR()`
 
 ### Ownership Functions (inherited)
 
@@ -98,9 +104,9 @@ All functionality is inherited from MetaShare. See MetaShare specification for d
 
 ### Protocol Integration
 
-gmUSD serves as:
+GenericMoneyUSD serves as:
 
-- The primary share token for the gmUSD protocol
+- The primary share token for the Generic Money protocol
 - A unified interface to multiple stablecoin vaults
 - A synthetic stablecoin backed by diversified assets
 - The token that users receive when depositing into the protocol
@@ -109,8 +115,8 @@ gmUSD serves as:
 
 The controller (owner) can:
 
-- Mint gmUSD tokens when users deposit assets
-- Burn gmUSD tokens when users redeem assets (with allowance checks if burning on behalf of another address)
+- Mint GenericMoneyUSD tokens when users deposit assets
+- Burn GenericMoneyUSD tokens when users redeem assets (with allowance checks if burning on behalf of another address)
 - Manage the relationship between assets and their corresponding vaults
 - Coordinate rebalancing operations across vaults
 
@@ -124,7 +130,7 @@ The controller (owner) can:
 
 ### Asset Backing
 
-- gmUSD represents claims on underlying vault assets
+- GenericMoneyUSD represents claims on underlying vault assets
 - Controller ensures proper asset backing through mint/burn operations
 - Vault mappings are managed by the controller for consistency
 

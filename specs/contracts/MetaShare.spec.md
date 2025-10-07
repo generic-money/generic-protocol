@@ -5,6 +5,8 @@
 ### Purpose
 MetaShare is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements controlled minting and burning capabilities with owner-based access control and acts as a central token representing claims against a diversified basket of stablecoin assets managed by various vault strategies.
 
+**Note**: This specification covers the main MetaShare contract. A simplified Layer 2 variant (`MetaShareL2`) also exists that inherits only from `ERC20Mintable` without the ERC7575Share functionality or vault discovery capabilities.
+
 ### Key Features
 - [x] ERC20 compliance for standard token operations
 - [x] ERC7575Share compliance for multi-asset vault integration
@@ -17,7 +19,9 @@ MetaShare is a synthetic asset backed by multiple stablecoin vaults, serving as 
 
 ### Contract Hierarchy
 ```
-Ownable2Step, ERC20
+Ownable2Step, ERC20, ERC20Permit
+    ↑ inherits
+ERC20Mintable
     ↑ inherits
 IMetaShare, IERC7575Share, IERC20, IERC165
     ↑ implements
@@ -25,17 +29,22 @@ MetaShare
 ```
 
 ### External Dependencies
-- **IMetaShare**: Interface defining minting/burning functionality
+- **IMetaShare**: Interface defining minting/burning functionality (extends IERC20Mintable and IERC7575Share)
+- **IERC20Mintable**: Interface for controlled minting/burning functionality
 - **IERC7575Share**: Share token interface for multi-asset vault systems
 - **IController**: Controller interface for vault management
+- **ERC20Mintable**: Base implementation with controlled minting and burning capabilities
 - **Ownable2Step**: Two-step ownership transfer mechanism from OpenZeppelin
 - **ERC20**: Standard ERC20 token implementation from OpenZeppelin
+- **ERC20Permit**: EIP-2612 permit functionality for gasless approvals
 - **IERC165**: Interface detection support from OpenZeppelin
 
 ### Inheritance Tree
-- `Ownable2Step` - Secure two-step ownership transfer with access control
-- `ERC20` - Standard fungible token implementation
-- `IMetaShare` - Custom minting/burning interface
+- `ERC20Mintable` - Controlled minting/burning with ownership and permit functionality
+  - `Ownable2Step` - Secure two-step ownership transfer with access control
+  - `ERC20` - Standard fungible token implementation
+  - `ERC20Permit` - EIP-2612 permit functionality for gasless approvals
+- `IMetaShare` - Custom interface combining mintable and share functionality
 
 ## 3. State Variables
 
@@ -52,6 +61,16 @@ string private _symbol;          // Token symbol
 uint256 private _totalSupply;    // Total token supply
 mapping(address => uint256) private _balances;                      // User balances
 mapping(address => mapping(address => uint256)) private _allowances; // Spending allowances
+```
+
+### Inherited State (from ERC20Permit)
+```solidity
+mapping(address => uint256) private _nonces;  // Permit nonces for each address
+bytes32 private _CACHED_DOMAIN_SEPARATOR;     // Cached domain separator
+uint256 private _CACHED_CHAIN_ID;             // Cached chain ID
+bytes32 private _HASHED_NAME;                 // Hashed token name
+bytes32 private _HASHED_VERSION;              // Hashed version
+bytes32 private _TYPE_HASH;                   // EIP-712 type hash
 ```
 
 ## 4. Custom Errors
@@ -80,14 +99,18 @@ constructor(address controller, string memory name, string memory symbol)
 - `symbol`: Token symbol (e.g., "USDM")
 
 **Implementation Details**:
-- Calls `Ownable(controller)` to set initial owner
-- Calls `ERC20(name, symbol)` to set token metadata
+- Calls `ERC20Mintable(controller, name, symbol)` constructor
+- ERC20Mintable constructor internally calls:
+  - `Ownable(controller)` to set initial owner
+  - `ERC20(name, symbol)` to set token metadata
+  - `ERC20Permit(name)` to initialize permit functionality
 - Sets decimals to 18 (ERC20 default)
 
 **State Changes**:
 - Sets `_owner` to `controller` address
 - Sets token metadata (`_name`, `_symbol`)
 - Initializes ERC20 mappings
+- Initializes permit-related state variables
 
 **Access Control**: Constructor (one-time execution)
 
@@ -98,6 +121,8 @@ constructor(address controller, string memory name, string memory symbol)
 **Description**: Mints new MetaShare tokens to the specified address, increasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
+
+**Implementation**: Inherited from `ERC20Mintable`
 
 **Parameters**:
 - `to`: Address to receive the newly minted tokens
@@ -131,6 +156,8 @@ constructor(address controller, string memory name, string memory symbol)
 **Description**: Burns tokens from the specified address, decreasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
+
+**Implementation**: Inherited from `ERC20Mintable`
 
 **Parameters**:
 - `from`: Address to burn tokens from
@@ -184,7 +211,7 @@ constructor(address controller, string memory name, string memory symbol)
 - Prevents accidental or malicious loss of administrative control
 - Maintains protocol security by requiring an active owner
 
-**Implementation**:
+**Implementation**: Inherited from `ERC20Mintable`
 ```solidity
 function renounceOwnership() public pure override {
     revert RenounceOwnershipDisabled();
@@ -205,7 +232,11 @@ function renounceOwnership() public pure override {
 **Returns**: Address of the vault managing this asset
 
 **Implementation**:
-- Calls `IController(owner()).vaultFor(asset)`
+```solidity
+function vault(address asset) external view returns (address) {
+    return IController(owner()).vaultFor(asset);
+}
+```
 - Delegates vault discovery to the controller
 
 **Usage**:
@@ -236,9 +267,11 @@ function renounceOwnership() public pure override {
 
 **Implementation**:
 ```solidity
-return interfaceId == type(IERC165).interfaceId
-    || interfaceId == type(IERC20).interfaceId
-    || interfaceId == type(IERC7575Share).interfaceId;
+function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+    return interfaceId == type(IERC165).interfaceId
+        || interfaceId == type(IERC20).interfaceId
+        || interfaceId == type(IERC7575Share).interfaceId;
+}
 ```
 
 ## 6. Inherited Functions
@@ -278,6 +311,13 @@ return interfaceId == type(IERC165).interfaceId
 - `name()` - Returns token name
 - `symbol()` - Returns token symbol
 - `decimals()` - Returns 18 (default)
+
+### From ERC20Permit
+
+**Permit Functions**:
+- `permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)` - Approves spender via signature
+- `nonces(address owner)` - Returns current nonce for permit
+- `DOMAIN_SEPARATOR()` - Returns EIP-712 domain separator
 
 ## 7. Events
 
@@ -344,7 +384,9 @@ return interfaceId == type(IERC165).interfaceId
 **Battle-Tested Base Contracts**:
 - Uses OpenZeppelin's audited ERC20 implementation
 - Inherits from proven Ownable2Step contract
+- Includes ERC20Permit for gasless approvals (EIP-2612)
 - Leverages community-validated security patterns
+- ERC20Mintable provides controlled supply management
 
 ## 9. Integration Patterns
 
@@ -395,6 +437,15 @@ metaShare.approve(spender, amount);
 // Check balances and allowances
 uint256 balance = metaShare.balanceOf(user);
 uint256 allowance = metaShare.allowance(owner, spender);
+```
+
+**Gasless Approvals (EIP-2612)**:
+```solidity
+// Users can approve spending via signature without gas
+metaShare.permit(owner, spender, amount, deadline, v, r, s);
+
+// Check current nonce for permit
+uint256 nonce = metaShare.nonces(owner);
 ```
 
 **Vault Discovery**:
