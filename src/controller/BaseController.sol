@@ -17,6 +17,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     uint256 public constant MAX_BPS = 10_000;
 
     /**
+     * @notice Indicates whether the protocol is currently paused
+     * @dev When true, prevents certain operations like deposits and withdrawals
+     */
+    bool public paused;
+
+    /**
      * @notice Share token contract for controlled vaults
      * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
      */
@@ -43,14 +49,14 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Configuration parameters for individual vaults
      * @dev Defines operational limits and risk parameters for vault management
      * @param maxCapacity Maximum total value that can be deposited into the vault (in asset units)
-     * @param maxProportionality Maximum proportion of total protocol assets this vault can hold (in basis points)
      * @param minProportionality Minimum proportion of total protocol assets this vault should maintain (in basis
      * points)
+     * @param maxProportionality Maximum proportion of total protocol assets this vault can hold (in basis points)
      */
     struct VaultSettings {
         uint224 maxCapacity;
-        uint16 maxProportionality;
         uint16 minProportionality;
+        uint16 maxProportionality;
     }
 
     /**
@@ -58,6 +64,11 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev Stores operational parameters for each registered vault including capacity and proportionality limits
      */
     mapping(address vault => VaultSettings) public vaultSettings;
+
+    /**
+     * @notice Mapping of asset addresses to their designated main vaults
+     */
+    mapping(address asset => address) internal _vaultFor;
 
     /**
      * @notice Linked list implementation for efficient vault management
@@ -69,19 +80,22 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Total number of vaults currently registered in the system
      * @dev Maintained separately for efficient count queries without requiring linked list traversal
      */
-    uint256 internal _vaultsCount;
+    uint8 internal _vaultsCount;
 
     /**
-     * @notice Mapping of asset addresses to their designated main vaults
+     * @notice Maximum allowable slippage during protocol-level rebalancing operations (in basis points)
+     * @dev This slippage threshold applies to the entire backing value of the protocol, not just the
+     * individual rebalancing amounts. It serves as a safety mechanism to prevent excessive value
+     * loss during rebalancing activities across all protocol assets.
      */
-    mapping(address asset => address) internal _vaultFor;
+    uint16 public maxProtocolRebalanceSlippage;
 
     /**
      * @notice Protocol fee charged on yield generation (in basis points)
      * @dev Fee is deducted from protocol yields before distribution.
      * Maximum allowable fee is 30% (3000 basis points).
      */
-    uint256 public protocolFee;
+    uint16 public protocolFee;
 
     /**
      * @notice Address that receives collected protocol fees from yield generation
@@ -100,4 +114,11 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev Handles the distribution of generated yields to appropriate recipients and fee collection
      */
     IYieldDistributor internal _yieldDistributor;
+
+    /**
+     * @notice Safety buffer amount maintained to stabilize share redemption prices
+     * @dev Buffer is used to maintain stable share redemption prices during periods of expected
+     * asset volatility, ensuring consistent pricing for share holders during market fluctuations.
+     */
+    uint256 public safetyBuffer;
 }

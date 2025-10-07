@@ -3,11 +3,11 @@
 ## 1. Overview
 
 ### Purpose
-SingleStrategyVault is a concrete implementation of ControlledERC7575Vault that manages assets by depositing them into a single Yearn V3 tokenized strategy for yield generation. It provides automated allocation/deallocation functionality with configurable thresholds and manual management capabilities.
+SingleStrategyVault is a concrete implementation of ControlledERC7575Vault that manages assets by depositing them into a single ERC4626 vault for yield generation. It provides automated allocation/deallocation functionality with configurable thresholds and manual management capabilities.
 
 ### Key Features
 - [x] Extends ControlledERC7575Vault with strategy integration
-- [x] Automated asset allocation to Yearn V3 strategies
+- [x] Automated asset allocation to ERC4626 vaults
 - [x] Configurable auto-allocation threshold
 - [x] Manual allocation/deallocation management
 - [x] Automatic liquidity management for withdrawals
@@ -31,7 +31,7 @@ SingleStrategyVault (strategy integration)
 
 ### External Dependencies
 - **IController**: Central controller for vault operations and dynamic pricing
-- **IYearnTokenizedStrategy**: Yearn V3 tokenized strategy for yield generation
+- **IERC4626**: ERC4626 vault for yield generation
 - **IERC20**: Underlying asset contract (USDC/USDT/USDS)
 - **SafeERC20**: OpenZeppelin's safe ERC20 transfer utilities
 
@@ -71,8 +71,8 @@ IController internal immutable _controller;
 uint8 internal immutable _decimalsOffset;
 
 // SingleStrategyVault specific:
-IYearnTokenizedStrategy private immutable _strategy;  // Yearn V3 strategy for yield
-address private immutable _manager;                   // Authorized manager address
+IERC4626 private immutable _strategy;  // ERC4626 vault for yield
+address private immutable _manager;     // Authorized manager address
 ```
 
 ### Public State
@@ -100,7 +100,7 @@ error CallerNotManager();    // Thrown when caller is not authorized manager
 constructor(
     IERC20 asset_,
     IController controller_,
-    IYearnTokenizedStrategy strategy_,
+    IERC4626 strategy_,
     address manager_
 )
 ```
@@ -110,7 +110,7 @@ constructor(
 **Parameters**:
 - `asset_`: The underlying ERC20 asset that the vault accepts
 - `controller_`: The controller contract that governs this vault
-- `strategy_`: The Yearn V3 tokenized strategy for yield generation (cannot be zero address)
+- `strategy_`: The ERC4626 vault for yield generation (cannot be zero address)
 - `manager_`: The address authorized to manage vault operations (can be zero to disable management)
 
 **Validation**:
@@ -127,7 +127,7 @@ constructor(
 
 ### strategy() → address
 
-**Description**: Returns the address of the underlying Yearn strategy
+**Description**: Returns the address of the underlying ERC4626 vault
 
 **Access Control**: External view
 

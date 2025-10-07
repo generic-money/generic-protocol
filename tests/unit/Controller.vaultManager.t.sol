@@ -152,16 +152,16 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
         vm.assume(minProp <= maxProp);
 
         settings.maxCapacity = maxCapacity;
-        settings.maxProportionality = maxProp;
         settings.minProportionality = minProp;
+        settings.maxProportionality = maxProp;
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, isMainVaultForAsset);
 
-        (uint224 actualMaxCapacity, uint16 actualMaxProp, uint16 actualMinProp) = controller.vaultSettings(vault[0]);
+        (uint224 actualMaxCapacity, uint16 actualMinProp, uint16 actualMaxProp) = controller.vaultSettings(vault[0]);
         assertEq(actualMaxCapacity, settings.maxCapacity);
-        assertEq(actualMaxProp, settings.maxProportionality);
         assertEq(actualMinProp, settings.minProportionality);
+        assertEq(actualMaxProp, settings.maxProportionality);
     }
 
     function test_shouldEmit_VaultAdded() public {
@@ -243,7 +243,7 @@ contract Controller_VaultManager_RemoveVault_Test is Controller_VaultManager_Tes
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -361,7 +361,7 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -420,16 +420,16 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
         vm.assume(minProp <= maxProp);
 
         settings.maxCapacity = maxCapacity;
-        settings.maxProportionality = maxProp;
         settings.minProportionality = minProp;
+        settings.maxProportionality = maxProp;
 
         vm.prank(manager);
         controller.updateVaultSettings(vault[0], settings);
 
-        (uint224 actualMaxCapacity, uint16 actualMaxProp, uint16 actualMinProp) = controller.vaultSettings(vault[0]);
+        (uint224 actualMaxCapacity, uint16 actualMinProp, uint16 actualMaxProp) = controller.vaultSettings(vault[0]);
         assertEq(actualMaxCapacity, settings.maxCapacity);
-        assertEq(actualMaxProp, settings.maxProportionality);
         assertEq(actualMinProp, settings.minProportionality);
+        assertEq(actualMaxProp, settings.maxProportionality);
     }
 
     function test_shouldEmit_VaultSettingsUpdated() public {
@@ -455,7 +455,7 @@ contract Controller_VaultManager_SetMainVault_Test is Controller_VaultManager_Te
 
         _mockVault(mainVault, asset[0]);
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(mainVault, settings, true);
@@ -509,7 +509,7 @@ contract Controller_VaultManager_IsVault_Test is Controller_VaultManager_Test {
     function setUp() public override {
         super.setUp();
 
-        settings = BaseController.VaultSettings(1, 3, 2);
+        settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -550,7 +550,7 @@ contract Controller_VaultManager_Vaults_Test is Controller_VaultManager_Test {
     }
 
     function test_shouldReturnAllAddedVaultsInOrder() public {
-        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 3, 2);
+        BaseController.VaultSettings memory settings = BaseController.VaultSettings(1, 2, 3);
 
         vm.prank(manager);
         controller.addVault(vault[0], settings, true);
@@ -564,5 +564,92 @@ contract Controller_VaultManager_Vaults_Test is Controller_VaultManager_Test {
         assertEq(currentVaults[0], vault[2]);
         assertEq(currentVaults[1], vault[1]);
         assertEq(currentVaults[2], vault[0]);
+    }
+}
+
+contract Controller_VaultManager_VaultsOverview_Test is Controller_VaultManager_Test {
+    function test_shouldReturnEmpty_whenNoVaults() public view {
+        VaultManager.VaultsOverview memory overview = controller.exposed_vaultsOverview(false);
+
+        assertEq(overview.vaults.length, 0);
+        assertEq(overview.assets.length, 0);
+        assertEq(overview.settings.length, 0);
+        assertEq(overview.totalAssets, 0);
+        assertEq(overview.totalValue, 0);
+    }
+
+    function test_shouldReturnOverview_whenOneVault() public {
+        _mockVault(makeAddr("vault1"), makeAddr("asset1"), 100e18, makeAddr("feed1"), 1.1e8, 8, 1, 2, 3);
+
+        VaultManager.VaultsOverview memory overview = controller.exposed_vaultsOverview(true);
+
+        assertEq(overview.vaults.length, 1);
+        assertEq(overview.vaults[0], makeAddr("vault1"));
+        assertEq(overview.assets.length, 1);
+        assertEq(overview.assets[0], 100e18);
+        assertEq(overview.settings.length, 1);
+        assertEq(overview.settings[0].maxCapacity, 1);
+        assertEq(overview.settings[0].minProportionality, 2);
+        assertEq(overview.settings[0].maxProportionality, 3);
+        assertEq(overview.totalAssets, 100e18);
+        assertEq(overview.totalValue, 110e18);
+    }
+
+    function test_shouldReturnOverview_whenMultipleVaults() public {
+        _mockVault(makeAddr("vault1"), makeAddr("asset1"), 100e18, makeAddr("feed1"), 1.1e8, 8, 1, 2, 3);
+        _mockVault(makeAddr("vault2"), makeAddr("asset2"), 200e18, makeAddr("feed2"), 1.2e8, 8, 4, 5, 6);
+        _mockVault(makeAddr("vault3"), makeAddr("asset3"), 300e18, makeAddr("feed3"), 1.3e8, 8, 7, 8, 9);
+
+        VaultManager.VaultsOverview memory overview = controller.exposed_vaultsOverview(true);
+
+        assertEq(overview.vaults.length, 3);
+        assertEq(overview.vaults[2], makeAddr("vault1"));
+        assertEq(overview.vaults[1], makeAddr("vault2"));
+        assertEq(overview.vaults[0], makeAddr("vault3"));
+        assertEq(overview.assets.length, 3);
+        assertEq(overview.assets[2], 100e18);
+        assertEq(overview.assets[1], 200e18);
+        assertEq(overview.assets[0], 300e18);
+        assertEq(overview.settings.length, 3);
+        assertEq(overview.settings[2].maxCapacity, 1);
+        assertEq(overview.settings[2].minProportionality, 2);
+        assertEq(overview.settings[2].maxProportionality, 3);
+        assertEq(overview.settings[1].maxCapacity, 4);
+        assertEq(overview.settings[1].minProportionality, 5);
+        assertEq(overview.settings[1].maxProportionality, 6);
+        assertEq(overview.settings[0].maxCapacity, 7);
+        assertEq(overview.settings[0].minProportionality, 8);
+        assertEq(overview.settings[0].maxProportionality, 9);
+        assertEq(overview.totalAssets, 600e18);
+        assertEq(overview.totalValue, 740e18);
+    }
+
+    function test_shouldReturnOverviewWithoutTotalValue_whenMultipleVaults() public {
+        _mockVault(makeAddr("vault1"), makeAddr("asset1"), 100e18, makeAddr("feed1"), 1.1e8, 8, 1, 2, 3);
+        _mockVault(makeAddr("vault2"), makeAddr("asset2"), 200e18, makeAddr("feed2"), 1.2e8, 9, 4, 5, 6);
+        _mockVault(makeAddr("vault3"), makeAddr("asset3"), 300e18, makeAddr("feed3"), 1.3e8, 10, 7, 8, 9);
+
+        VaultManager.VaultsOverview memory overview = controller.exposed_vaultsOverview(false);
+
+        assertEq(overview.vaults.length, 3);
+        assertEq(overview.vaults[2], makeAddr("vault1"));
+        assertEq(overview.vaults[1], makeAddr("vault2"));
+        assertEq(overview.vaults[0], makeAddr("vault3"));
+        assertEq(overview.assets.length, 3);
+        assertEq(overview.assets[2], 100e18);
+        assertEq(overview.assets[1], 200e18);
+        assertEq(overview.assets[0], 300e18);
+        assertEq(overview.settings.length, 3);
+        assertEq(overview.settings[2].maxCapacity, 1);
+        assertEq(overview.settings[2].minProportionality, 2);
+        assertEq(overview.settings[2].maxProportionality, 3);
+        assertEq(overview.settings[1].maxCapacity, 4);
+        assertEq(overview.settings[1].minProportionality, 5);
+        assertEq(overview.settings[1].maxProportionality, 6);
+        assertEq(overview.settings[0].maxCapacity, 7);
+        assertEq(overview.settings[0].minProportionality, 8);
+        assertEq(overview.settings[0].maxProportionality, 9);
+        assertEq(overview.totalAssets, 600e18);
+        assertEq(overview.totalValue, 0);
     }
 }

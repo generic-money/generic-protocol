@@ -346,7 +346,7 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
     }
 
     /**
-     * @notice Withdraws assets from the vault for rebalancing purposes
+     * @notice Withdraws assets from the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's used during rebalancing operations to redistribute assets across
      * different vaults in the protocol. The function executes any necessary
@@ -357,21 +357,23 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * - Vault must have sufficient assets to transfer
      *
      * Emits:
-     * - {RebalanceWithdraw} event with the withdrawn asset amount
+     * - {ControllerWithdraw} event with the withdrawn asset amount
      *
+     * @param asset_ The address of the asset to withdraw (can be a reward token)
      * @param assets The amount of assets to withdraw (in asset's native decimals)
+     * @param receiver The address that will receive the withdrawn assets
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset drainage
      */
-    function rebalanceWithdraw(uint256 assets) external nonReentrant {
+    function controllerWithdraw(address asset_, uint256 assets, address receiver) external nonReentrant {
         require(msg.sender == address(_controller), CallerNotController());
-        _beforeWithdraw(assets);
-        _asset.safeTransfer(address(_controller), assets);
-        emit RebalanceWithdraw(assets);
+        if (asset_ == address(_asset)) _beforeWithdraw(assets);
+        IERC20(asset_).safeTransfer(receiver, assets);
+        emit ControllerWithdraw(asset_, assets, receiver);
     }
 
     /**
-     * @notice Deposits assets into the vault during rebalancing operations
+     * @notice Deposits assets into the vault by controller
      * @dev This function can only be called by the designated controller contract.
      * It's used during rebalancing operations to allocate assets that are already
      * present in the vault. The controller is expected to transfer the assets into
@@ -382,16 +384,16 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * - Can only be called by the controller contract
      *
      * Emits:
-     * - {RebalanceDeposit} event with the deposited asset amount
+     * - {ControllerDeposit} event with the deposited asset amount
      *
      * @param assets The amount of assets to deposit (in asset's native decimals)
      *
      * @custom:security Access restricted to controller only to prevent unauthorized asset manipulation
      */
-    function rebalanceDeposit(uint256 assets) external nonReentrant {
+    function controllerDeposit(uint256 assets) external nonReentrant {
         require(msg.sender == address(_controller), CallerNotController());
         _afterDeposit(assets);
-        emit RebalanceDeposit(assets);
+        emit ControllerDeposit(assets);
     }
 
     /**

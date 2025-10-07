@@ -3,12 +3,11 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/vault/SingleStrategyVault.sol";
-import { IYearnTokenizedStrategy, IERC4626 } from "../../src/interfaces/IYearnTokenizedStrategy.sol";
+import { SingleStrategyVault as Vault, IERC20, IController, IERC4626 } from "../../src/vault/SingleStrategyVault.sol";
 
 abstract contract SingleStrategyVaultForkTest is Test {
     IERC20 constant USDC = IERC20(0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48);
-    IYearnTokenizedStrategy constant USDC_STRATEGY = IYearnTokenizedStrategy(0x074134A2784F4F66b6ceD6f68849382990Ff3215);
+    IERC4626 constant USDC_STRATEGY = IERC4626(0x074134A2784F4F66b6ceD6f68849382990Ff3215);
 
     Vault vault;
 
@@ -33,7 +32,7 @@ abstract contract SingleStrategyVaultForkTest is Test {
     }
 }
 
-contract SingleStrategyVaultFork_Strategy_Test is SingleStrategyVaultForkTest {
+contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
     function test_shouldAutoAllocate_whenAboveThreshold() public {
         uint256 depositAssets = 200e6; // 200 USDC
 

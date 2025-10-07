@@ -705,63 +705,75 @@ contract ControlledERC7575Vault_MaxRedeem_Test is ControlledERC7575VaultTest {
     }
 }
 
-contract ControlledERC7575Vault_RebalanceWithdraw_Test is ControlledERC7575VaultTest {
+contract ControlledERC7575Vault_ControllerWithdraw_Test is ControlledERC7575VaultTest {
     uint256 assets = 420e18;
+    address receiver = makeAddr("receiver");
 
     function test_shouldRevert_whenCallerNotController() public {
         vm.prank(makeAddr("notController"));
         vm.expectRevert(IControlledVault.CallerNotController.selector);
-        vault.rebalanceWithdraw(assets);
+        vault.controllerWithdraw(asset, assets, receiver);
     }
 
-    function test_shouldCallBeforeWithdrawCallback() public {
+    function test_shouldCallBeforeWithdrawCallback_whenAssetIsVaultAsset() public {
         vm.prank(controller);
-        vault.rebalanceWithdraw(assets);
+        vault.controllerWithdraw(asset, assets, receiver);
 
         (bool called, uint256 callbackAssets) = vault.beforeWithdrawCallback();
         assertTrue(called);
         assertEq(callbackAssets, assets);
     }
 
-    function test_shouldTransferAssetsToController() public {
-        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, controller, assets));
+    function test_shouldNotCallBeforeWithdrawCallback_whenAssetIsNotVaultAsset() public {
+        address notVaultAsset = makeAddr("notVaultAsset");
+        vm.mockCall(notVaultAsset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
 
         vm.prank(controller);
-        vault.rebalanceWithdraw(assets);
+        vault.controllerWithdraw(notVaultAsset, assets, receiver);
+
+        (bool called,) = vault.beforeWithdrawCallback();
+        assertFalse(called);
     }
 
-    function test_shouldEmit_RebalanceWithdraw() public {
-        vm.expectEmit();
-        emit IControlledVault.RebalanceWithdraw(assets);
+    function test_shouldTransferAssetsToReceiver() public {
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transfer.selector, receiver, assets));
 
         vm.prank(controller);
-        vault.rebalanceWithdraw(assets);
+        vault.controllerWithdraw(asset, assets, receiver);
+    }
+
+    function test_shouldEmit_ControllerWithdraw() public {
+        vm.expectEmit();
+        emit IControlledVault.ControllerWithdraw(asset, assets, receiver);
+
+        vm.prank(controller);
+        vault.controllerWithdraw(asset, assets, receiver);
     }
 }
 
-contract ControlledERC7575Vault_RebalanceDeposit_Test is ControlledERC7575VaultTest {
+contract ControlledERC7575Vault_ControllerDeposit_Test is ControlledERC7575VaultTest {
     uint256 assets = 420e18;
 
     function test_shouldRevert_whenCallerNotController() public {
         vm.prank(makeAddr("notController"));
         vm.expectRevert(IControlledVault.CallerNotController.selector);
-        vault.rebalanceDeposit(assets);
+        vault.controllerDeposit(assets);
     }
 
     function test_shouldCallAfterDepositCallback() public {
         vm.prank(controller);
-        vault.rebalanceDeposit(assets);
+        vault.controllerDeposit(assets);
 
         (bool called, uint256 callbackAssets) = vault.afterDepositCallback();
         assertTrue(called);
         assertEq(callbackAssets, assets);
     }
 
-    function test_shouldEmit_RebalanceDeposit() public {
+    function test_shouldEmit_ControllerDeposit() public {
         vm.expectEmit();
-        emit IControlledVault.RebalanceDeposit(assets);
+        emit IControlledVault.ControllerDeposit(assets);
 
         vm.prank(controller);
-        vault.rebalanceDeposit(assets);
+        vault.controllerDeposit(assets);
     }
 }

@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { MetaShare } from "./share/MetaShare.sol";
 
 /**
- * @title USDM Stablecoin
+ * @title gmUSD Stablecoin
  * @notice A synthetic asset backed by multiple stablecoin vaults, serving as the Share contract
  * in the ERC7575 Multi-asset vault standard.
  * @dev This contract implements controlled minting and burning capabilities with owner-based
@@ -16,6 +16,6 @@ import { MetaShare } from "./share/MetaShare.sol";
  * - Controlled minting and burning functionality with owner access control
  * - Two-step ownership transfer for secure administrative control
  */
-contract USDM is MetaShare {
-    constructor(address controller) MetaShare(controller, "USDM Stablecoin", "USDM") { }
+contract gmUSD is MetaShare {
+    constructor(address controller) MetaShare(controller, "gmUSD Stablecoin", "gmUSD_T") { }
 }

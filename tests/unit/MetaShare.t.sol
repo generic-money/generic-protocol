@@ -170,10 +170,6 @@ contract MetaShare_RenounceOwnership_Test is MetaShareTest {
 }
 
 contract MetaShare_Vault_Test is MetaShareTest {
-    function _mockVault(address asset, address vault) internal {
-        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset), abi.encode(vault));
-    }
-
     function setUp() public override {
         super.setUp();
 
@@ -189,7 +185,7 @@ contract MetaShare_Vault_Test is MetaShareTest {
         vm.assume(asset != address(0));
         vm.assume(vault != address(0));
 
-        _mockVault(asset, vault);
+        vm.mockCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset), abi.encode(vault));
 
         vm.expectCall(owner, abi.encodeWithSelector(IController.vaultFor.selector, asset));
 

@@ -5,8 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { IERC20Metadata } from "@openzeppelin/contracts/interfaces/IERC20Metadata.sol";
 
-import { SingleStrategyVault as Vault, IERC20, IController } from "../../src/vault/SingleStrategyVault.sol";
-import { IYearnTokenizedStrategy, IERC4626 } from "../../src/interfaces/IYearnTokenizedStrategy.sol";
+import { SingleStrategyVault as Vault, IERC20, IController, IERC4626 } from "../../src/vault/SingleStrategyVault.sol";
 
 import { SingleStrategyVaultHarness as VaultHarness } from "../harness/SingleStrategyVaultHarness.sol";
 
@@ -23,10 +22,10 @@ abstract contract SingleStrategyVaultTest is Test {
 
     function setUp() public virtual {
         vm.mockCall(asset, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(18));
-
         vm.mockCall(asset, abi.encodeWithSelector(IERC20.balanceOf.selector), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.asset.selector), abi.encode(address(asset)));
 
-        vault = new VaultHarness(IERC20(asset), IController(controller), IYearnTokenizedStrategy(strategy), manager);
+        vault = new VaultHarness(IERC20(asset), IController(controller), IERC4626(strategy), manager);
     }
 }
 
@@ -41,13 +40,20 @@ contract SingleStrategyVault_Constructor_Test is SingleStrategyVaultTest {
 
     function test_shouldRevert_whenZeroStrategy() public {
         vm.expectRevert(Vault.ZeroStrategy.selector);
-        new VaultHarness(IERC20(asset), IController(controller), IYearnTokenizedStrategy(address(0)), manager);
+        new VaultHarness(IERC20(asset), IController(controller), IERC4626(address(0)), manager);
+    }
+
+    function test_shouldRevert_whenStrategyAssetMismatch() public {
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.asset.selector), abi.encode(makeAddr("diffAsset")));
+
+        vm.expectRevert(Vault.MismatchedAsset.selector);
+        new VaultHarness(IERC20(asset), IController(controller), IERC4626(strategy), manager);
     }
 
     function test_shouldApproveStrategy() public {
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, strategy, type(uint256).max));
 
-        new VaultHarness(IERC20(asset), IController(controller), IYearnTokenizedStrategy(strategy), manager);
+        new VaultHarness(IERC20(asset), IController(controller), IERC4626(strategy), manager);
     }
 }
 

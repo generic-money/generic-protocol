@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.29;
+
+import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
+
+import { ConfigManager } from "../../src/controller/ConfigManager.sol";
+
+import { ControllerTest } from "./Controller.t.sol";
+
+abstract contract Controller_ConfigManager_Test is ControllerTest {
+    address manager = makeAddr("manager");
+    bytes32 managerRole;
+
+    function setUp() public virtual override {
+        super.setUp();
+
+        managerRole = controller.CONFIG_MANAGER_ROLE();
+        vm.prank(admin);
+        controller.grantRole(managerRole, manager);
+    }
+}
+
+contract Controller_ConfigManager_SetProtocolFee_Test is Controller_ConfigManager_Test {
+    uint256 fee = 1000; // 10%
+
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setProtocolFee(fee);
+    }
+
+    function testFuzz_shouldRevert_whenFeeExceedsMax(uint256 newFee) public {
+        uint256 maxFee = controller.MAX_PROTOCOL_FEE();
+        newFee = bound(newFee, maxFee + 1, type(uint256).max);
+
+        vm.expectRevert(abi.encodeWithSelector(ConfigManager.Config_FeeExceedsMax.selector, maxFee, newFee));
+        vm.prank(manager);
+        controller.setProtocolFee(newFee);
+    }
+
+    function testFuzz_shouldSetProtocolFee(uint256 newFee) public {
+        newFee = bound(newFee, 0, controller.MAX_PROTOCOL_FEE());
+
+        vm.prank(manager);
+        controller.setProtocolFee(newFee);
+
+        assertEq(controller.protocolFee(), newFee);
+    }
+
+    function test_shouldEmit_ProtocolFeeUpdated() public {
+        uint256 fee1 = 1500; // 15%
+
+        vm.expectEmit();
+        emit ConfigManager.ProtocolFeeUpdated(0, fee1);
+
+        vm.prank(manager);
+        controller.setProtocolFee(fee1);
+
+        uint256 fee2 = 800; // 8
+
+        vm.expectEmit();
+        emit ConfigManager.ProtocolFeeUpdated(fee1, fee2);
+
+        vm.prank(manager);
+        controller.setProtocolFee(fee2);
+    }
+}
+
+contract Controller_ConfigManager_SetFeeCollector_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setFeeCollector(feeCollector);
+    }
+
+    function test_shouldRevert_whenFeeCollectorZeroAddress() public {
+        vm.expectRevert(ConfigManager.Config_FeeCollectorZeroAddress.selector);
+        vm.prank(manager);
+        controller.setFeeCollector(address(0));
+    }
+
+    function testFuzz_shouldSetFeeCollector(address newFeeCollector) public {
+        vm.assume(newFeeCollector != address(0));
+
+        vm.prank(manager);
+        controller.setFeeCollector(newFeeCollector);
+
+        assertEq(controller.feeCollector(), newFeeCollector);
+    }
+
+    function test_shouldEmit_FeeCollectorUpdated() public {
+        address feeCollector1 = makeAddr("feeCollector1");
+
+        vm.expectEmit();
+        emit ConfigManager.FeeCollectorUpdated(feeCollector, feeCollector1);
+
+        vm.prank(manager);
+        controller.setFeeCollector(feeCollector1);
+
+        address feeCollector2 = makeAddr("feeCollector2");
+
+        vm.expectEmit();
+        emit ConfigManager.FeeCollectorUpdated(feeCollector1, feeCollector2);
+
+        vm.prank(manager);
+        controller.setFeeCollector(feeCollector2);
+    }
+}
+
+contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setSafetyBuffer(0);
+    }
+
+    function testFuzz_shouldUpdateSafetyBuffer(uint256 buffer) external {
+        vm.prank(manager);
+        controller.setSafetyBuffer(buffer);
+
+        assertEq(controller.safetyBuffer(), buffer);
+    }
+
+    function test_shouldEmit_SafetyBufferUpdated() external {
+        uint256 oldBuffer = 10e18;
+        uint256 newBuffer = 9e18;
+        controller.workaround_setSafetyBuffer(oldBuffer);
+
+        vm.expectEmit();
+        emit ConfigManager.SafetyBufferUpdated(oldBuffer, newBuffer);
+
+        vm.prank(manager);
+        controller.setSafetyBuffer(newBuffer);
+    }
+}
+
+contract Controller_ConfigManager_SetMaxProtocolRebalanceSlippage_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setMaxProtocolRebalanceSlippage(0);
+    }
+
+    function testFuzz_shouldRevert_whenInvalidMaxSlippage(uint256 maxSlippage) external {
+        maxSlippage = bound(maxSlippage, controller.MAX_BPS() + 1, type(uint256).max);
+
+        vm.expectRevert(abi.encodeWithSelector(ConfigManager.Config_InvalidMaxSlippage.selector));
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(maxSlippage);
+    }
+
+    function testFuzz_shouldUpdateMaxProtocolRebalanceSlippage(uint256 maxSlippage) external {
+        maxSlippage = bound(maxSlippage, 0, controller.MAX_BPS());
+
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(maxSlippage);
+
+        assertEq(controller.maxProtocolRebalanceSlippage(), maxSlippage);
+    }
+
+    function test_shouldEmit_MaxProtocolRebalanceSlippageUpdated() external {
+        uint256 oldMaxSlippage = 200; // 2%
+        uint256 newMaxSlippage = 150; // 1.5%
+        controller.workaround_setMaxProtocolRebalanceSlippage(oldMaxSlippage);
+
+        vm.expectEmit();
+        emit ConfigManager.MaxProtocolRebalanceSlippageUpdated(oldMaxSlippage, newMaxSlippage);
+
+        vm.prank(manager);
+        controller.setMaxProtocolRebalanceSlippage(newMaxSlippage);
+    }
+}
