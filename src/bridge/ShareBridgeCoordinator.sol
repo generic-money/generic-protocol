@@ -250,11 +250,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
             return;
         }
 
-        try IBridgeAdapter(adapter).bridgeCoordinator() returns (address coordinatorAddress) {
-            if (coordinatorAddress != address(this)) revert InvalidAdapter();
-        } catch {
-            revert InvalidAdapter();
-        }
+        require(IBridgeAdapter(adapter).bridgeCoordinator() == address(this), InvalidAdapter());
 
         chainConfigs[chainId].preferredAdapter = IBridgeAdapter(adapter);
 
