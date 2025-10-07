@@ -278,7 +278,7 @@ contract ShareBridgeCoordinator_SettleInbound_RevertInvalidAdapter_Test is Share
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
 
         vm.expectRevert(ShareBridgeCoordinator.InvalidAdapter.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 100e6, 1);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 100e6, 1, bytes32("invalid"));
     }
 }
 
@@ -286,7 +286,7 @@ contract ShareBridgeCoordinator_SettleInbound_RevertUnsupportedChain_Test is Sha
     function test_receiveMessage_shouldRevert_whenChainNotSupported() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.ChainNotSupported.selector, ARBITRUM_CHAIN_ID));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 10, 1);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 10, 1, bytes32("unsupported"));
     }
 }
 
@@ -364,13 +364,13 @@ contract ShareBridgeCoordinator_SettleInbound_RevertZeroInputs_Test is ShareBrid
     function test_receiveMessage_shouldRevert_whenRecipientZero() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), address(0), 1, 1);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), address(0), 1, 1, bytes32("zero-recipient"));
     }
 
     function test_receiveMessage_shouldRevert_whenAmountZero() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 0, 1);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 0, 1, bytes32("zero-amount"));
     }
 }
 
@@ -393,7 +393,7 @@ contract ShareBridgeCoordinator_SettleInbound_Success_Test is ShareBridgeCoordin
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 1);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 1, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -422,7 +422,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(secondaryAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 7);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 7, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -438,7 +438,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 8);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 8, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
