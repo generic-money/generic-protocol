@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
 import { ReentrancyGuardTransient } from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 
@@ -12,7 +12,7 @@ import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
  * @notice Central escrow and routing layer for ERC-7575 share tokens bridged across chains
  * @dev Locks the canonical share token when bridging out and unlocks it when bridging back
  */
-contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
+contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
 
     // Custom errors
@@ -74,6 +74,9 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      */
     event PreferredAdapterSet(uint256 indexed chainId, address indexed adapter);
 
+    /// @notice Role identifier for managing bridge configuration
+    bytes32 public constant BRIDGE_CONFIG_ROLE = keccak256("BRIDGE_CONFIG_ROLE");
+
     /// @notice Canonical share token held in escrow and locked during outbound bridge requests
     IERC20 public immutable shareToken;
     /// @notice Default bridge adapter (LayerZero in production deploys) used whenever no chain preferred adapter exists
@@ -110,11 +113,16 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @notice Initializes the coordinator
      * @param _shareToken Canonical share token held in escrow on this chain
      * @param _defaultAdapter Default adapter for chains without preferred adapter
-     * @param _owner Default owner of the share bridge coordinator
+     * @param _admin Default admin granted configuration permissions
      */
-    constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _owner) Ownable(_owner) {
+    constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _admin) {
+        if (_shareToken == address(0) || address(_defaultAdapter) == address(0) || _admin == address(0)) {
+            revert ZeroNotValidInput();
+        }
         shareToken = IERC20(_shareToken);
         defaultAdapter = _defaultAdapter;
+        _grantRole(DEFAULT_ADMIN_ROLE, _admin);
+        _grantRole(BRIDGE_CONFIG_ROLE, _admin);
     }
 
     /**
@@ -228,7 +236,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID to update
      * @param supported Whether to support the chain
      */
-    function setSupportedChain(uint256 chainId, bool supported) external onlyOwner {
+    function setSupportedChain(uint256 chainId, bool supported) external onlyRole(BRIDGE_CONFIG_ROLE) {
         if (chainId == 0) revert ZeroNotValidInput();
 
         chainConfigs[chainId].supported = supported;
@@ -241,7 +249,7 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
      * @param chainId Chain ID
      * @param adapter Adapter address that must reference this hub
      */
-    function setPreferredAdapter(uint256 chainId, address adapter) external onlyOwner {
+    function setPreferredAdapter(uint256 chainId, address adapter) external onlyRole(BRIDGE_CONFIG_ROLE) {
         if (adapter == address(0)) {
             chainConfigs[chainId].preferredAdapter = IBridgeAdapter(address(0));
             emit PreferredAdapterSet(chainId, address(0));
@@ -271,5 +279,12 @@ contract ShareBridgeCoordinator is Ownable2Step, ReentrancyGuardTransient {
 
         if (adapter != IBridgeAdapter(address(0))) return adapter;
         adapter = defaultAdapter;
+    }
+
+    /**
+     * @inheritdoc AccessControl
+     */
+    function supportsInterface(bytes4 interfaceId) public view override(AccessControl) returns (bool) {
+        return super.supportsInterface(interfaceId);
     }
 }

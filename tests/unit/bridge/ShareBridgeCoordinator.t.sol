@@ -2,6 +2,7 @@
 pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
+import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
 import { ShareBridgeCoordinator } from "../../../src/bridge/ShareBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../../src/interfaces/IBridgeAdapter.sol";
@@ -75,7 +76,7 @@ abstract contract ShareBridgeCoordinatorTest is Test {
     MockERC20 share;
     MockBridgeAdapter defaultAdapter;
     MockBridgeAdapter secondaryAdapter;
-    address hubOwner;
+    address hubAdmin;
 
     address user = makeAddr("user");
     address recipient = makeAddr("recipient");
@@ -86,8 +87,8 @@ abstract contract ShareBridgeCoordinatorTest is Test {
         defaultAdapter = new MockBridgeAdapter(address(0), 0.01 ether);
         secondaryAdapter = new MockBridgeAdapter(address(0), 0.02 ether);
 
-        hub = new ShareBridgeCoordinator(address(share), defaultAdapter, msg.sender);
-        hubOwner = hub.owner();
+        hubAdmin = makeAddr("hubAdmin");
+        hub = new ShareBridgeCoordinator(address(share), defaultAdapter, hubAdmin);
 
         defaultAdapter.updateBridgeCoordinator(address(hub));
         secondaryAdapter.updateBridgeCoordinator(address(hub));
@@ -127,7 +128,7 @@ contract ShareBridgeCoordinator_Bridge_Success_Test is ShareBridgeCoordinatorTes
 
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
@@ -162,7 +163,7 @@ contract ShareBridgeCoordinator_Bridge_Success_Test is ShareBridgeCoordinatorTes
     }
 
     function test_bridge_shouldRespectPreferredAdapter() public {
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 
         bytes memory params = hex"1234";
@@ -209,7 +210,7 @@ contract ShareBridgeCoordinator_Bridge_RevertInsufficientFee_Test is ShareBridge
 
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
@@ -226,7 +227,7 @@ contract ShareBridgeCoordinator_Bridge_RevertInsufficientFee_Test is ShareBridge
 contract ShareBridgeCoordinator_EstimateFee_Success_Test is ShareBridgeCoordinatorTest {
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
@@ -256,7 +257,7 @@ contract ShareBridgeCoordinator_GetAdapter_RevertUnsupportedChain_Test is ShareB
 contract ShareBridgeCoordinator_GetAdapter_Success_Test is ShareBridgeCoordinatorTest {
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
@@ -265,7 +266,7 @@ contract ShareBridgeCoordinator_GetAdapter_Success_Test is ShareBridgeCoordinato
     }
 
     function test_getAdapter_shouldReturnPreferred() public {
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 
         assertEq(address(hub.getAdapter(ARBITRUM_CHAIN_ID)), address(secondaryAdapter));
@@ -274,7 +275,7 @@ contract ShareBridgeCoordinator_GetAdapter_Success_Test is ShareBridgeCoordinato
 
 contract ShareBridgeCoordinator_SettleInbound_RevertInvalidAdapter_Test is ShareBridgeCoordinatorTest {
     function test_receiveMessage_shouldRevert_whenCallerNotAdapter() public {
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
 
         vm.expectRevert(ShareBridgeCoordinator.InvalidAdapter.selector);
@@ -295,7 +296,7 @@ contract ShareBridgeCoordinator_SetSupportedChain_Test is ShareBridgeCoordinator
         vm.expectEmit();
         emit ShareBridgeCoordinator.ChainSupportUpdated(ARBITRUM_CHAIN_ID, true);
 
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
         assertTrue(hub.supportedChains(ARBITRUM_CHAIN_ID));
         assertTrue(hub.isChainSupported(ARBITRUM_CHAIN_ID));
@@ -303,7 +304,7 @@ contract ShareBridgeCoordinator_SetSupportedChain_Test is ShareBridgeCoordinator
         vm.expectEmit();
         emit ShareBridgeCoordinator.ChainSupportUpdated(ARBITRUM_CHAIN_ID, false);
 
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, false);
         assertFalse(hub.supportedChains(ARBITRUM_CHAIN_ID));
         assertFalse(hub.isChainSupported(ARBITRUM_CHAIN_ID));
@@ -311,20 +312,30 @@ contract ShareBridgeCoordinator_SetSupportedChain_Test is ShareBridgeCoordinator
 
     function test_setSupportedChain_shouldRevert_whenChainIdZero() public {
         vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(0, true);
+    }
+
+    function test_setSupportedChain_shouldRevert_whenCallerMissingRole() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector, user, hub.BRIDGE_CONFIG_ROLE()
+            )
+        );
+        vm.prank(user);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 }
 
 contract ShareBridgeCoordinator_SetPreferredAdapter_RevertInvalidAdapter_Test is ShareBridgeCoordinatorTest {
     function test_setPreferredAdapter_shouldClear_whenAdapterZero() public {
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 
         vm.expectEmit();
         emit ShareBridgeCoordinator.PreferredAdapterSet(ARBITRUM_CHAIN_ID, address(0));
 
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(0));
 
         assertEq(address(hub.preferredAdapter(ARBITRUM_CHAIN_ID)), address(0));
@@ -338,7 +349,7 @@ contract ShareBridgeCoordinator_SetPreferredAdapter_Test is ShareBridgeCoordinat
         vm.expectEmit();
         emit ShareBridgeCoordinator.PreferredAdapterSet(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
 
         assertEq(address(hub.preferredAdapter(ARBITRUM_CHAIN_ID)), address(secondaryAdapter));
@@ -349,7 +360,17 @@ contract ShareBridgeCoordinator_SetPreferredAdapter_Test is ShareBridgeCoordinat
         secondaryAdapter.updateBridgeCoordinator(fakeCoordinator);
 
         vm.expectRevert(ShareBridgeCoordinator.InvalidAdapter.selector);
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
+        hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
+    }
+
+    function test_setPreferredAdapter_shouldRevert_whenCallerMissingRole() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector, user, hub.BRIDGE_CONFIG_ROLE()
+            )
+        );
+        vm.prank(user);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
     }
 }
@@ -357,7 +378,7 @@ contract ShareBridgeCoordinator_SetPreferredAdapter_Test is ShareBridgeCoordinat
 contract ShareBridgeCoordinator_SettleInbound_RevertZeroInputs_Test is ShareBridgeCoordinatorTest {
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
     }
 
@@ -379,7 +400,7 @@ contract ShareBridgeCoordinator_SettleInbound_Success_Test is ShareBridgeCoordin
 
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
         deal(address(share), address(hub), BRIDGE_AMOUNT);
     }
@@ -404,9 +425,9 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
 
     function setUp() public override {
         super.setUp();
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
-        vm.prank(hubOwner);
+        vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
         deal(address(share), address(hub), BRIDGE_AMOUNT);
     }
