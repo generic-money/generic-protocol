@@ -37,6 +37,11 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
      */
     error InsufficientFee();
 
+    /**
+     * @notice The lane doesn't exist or its paused
+     */
+    error LaneNotAvailable(bytes32 laneId);
+
     // Events
 
     /**
@@ -74,8 +79,29 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
      */
     event PreferredAdapterSet(uint256 indexed chainId, address indexed adapter);
 
+    /**
+     * @notice Emitted whenever inbound lane parameters are (re)configured.
+     * @param laneId Hash identifier derived from `srcChainId` and `adapter`.
+     * @param srcChainId Source chain the lane represents.
+     * @param adapter Adapter contract that serves the lane.
+     * @param capacity Maximum burst that can be released immediately.
+     * @param refillRate Units per second replenished into `available`.
+     * @param mode Operational mode applied to the lane.
+     */
+    event LaneConfigured(
+        bytes32 indexed laneId,
+        uint256 indexed srcChainId,
+        address indexed adapter,
+        uint128 capacity,
+        uint128 refillRate,
+        LaneMode mode
+    );
+
     /// @notice Role identifier for managing bridge configuration
     bytes32 public constant BRIDGE_CONFIG_ROLE = keccak256("BRIDGE_CONFIG_ROLE");
+
+    /// @notice Role identifier allowed to configure inbound lane limiters.
+    bytes32 public constant QUEUE_MANAGER_ROLE = keccak256("QUEUE_MANAGER_ROLR");
 
     /// @notice Canonical share token held in escrow and locked during outbound bridge requests
     IERC20 public immutable shareToken;
@@ -87,6 +113,61 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         bool supported;
         IBridgeAdapter preferredAdapter;
     }
+
+    /// @notice The different statuses of the redeeming queue (Lane)
+    enum LaneMode {
+        Active,
+        QueueOnly,
+        Paused
+    }
+
+    /**
+     * @notice Lifecycle marker for queued bridge messages.
+     * @dev Pending entries are still held in escrow, Released have been unlocked, Cancelled require off-chain
+     * remediation.
+     */
+    enum QueueStatus {
+        Pending,
+        Released,
+        Cancelled
+    }
+
+    /// @notice Token-bucket limiter guarding a specific `(srcChainId, adapter)` lane
+    struct LaneLimiter {
+        uint128 capacity; // max burst that can be released immediately
+        uint128 refillRate; // units per second added back to available
+        uint128 available;
+        uint64 lastRefill;
+        LaneMode mode;
+    }
+
+    /// @notice Metadata persisted for messages deferred by the rate limiter.
+    struct QueuedMessage {
+        bytes32 messageId;
+        address recipient;
+        address adapter;
+        uint128 amount;
+        uint64 enqueueTimestamp;
+        QueueStatus status;
+    }
+
+    /**
+     * @notice Pointers for the per-lane FIFO queue.
+     * @dev `head` tracks the next message to process, `tail` the next free slot.
+     */
+    struct LaneQueuePointers {
+        uint64 head;
+        uint64 tail;
+    }
+
+    /// @notice Registry of per (chainId, adapter) configuration of the rate limiter lane
+    mapping(bytes32 laneId => LaneLimiter) public laneLimiters;
+
+    /// @notice Per-lane queue pointers keyed by the `(srcChainId, adapter)` lane hash.
+    mapping(bytes32 laneId => LaneQueuePointers) private lanePointers;
+
+    /// @notice Ring buffer storage for queued messages per lane and queue index.
+    mapping(bytes32 laneId => mapping(uint256 index => QueuedMessage)) private laneQueue;
 
     /// @notice Registry of per-chain configuration keyed by the destination `chainId`
     mapping(uint256 chainId => ChainConfig) private chainConfigs;
@@ -123,6 +204,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         defaultAdapter = _defaultAdapter;
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(BRIDGE_CONFIG_ROLE, _admin);
+        _grantRole(QUEUE_MANAGER_ROLE, _admin);
     }
 
     /**
@@ -224,11 +306,134 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
             revert InvalidAdapter();
         }
 
+        // Passing the sender as this function can only be called by the adapters
+        bytes32 laneId = _laneId(srcChainId, msg.sender);
+        LaneLimiter storage limiter = laneLimiters[laneId];
+
+        _refill(limiter);
+
+        if (limiter.capacity == 0 || limiter.mode == LaneMode.Paused) {
+            revert LaneNotAvailable(laneId);
+        }
+
+        if (amount > type(uint128).max) revert ZeroNotValidInput();
+        uint128 castAmount = uint128(amount);
+
+        if (limiter.mode == LaneMode.QueueOnly || castAmount > limiter.available) {
+            LaneQueuePointers storage pointers = lanePointers[laneId];
+            uint64 index = pointers.tail;
+
+            _enqueueMessage(laneId, index, messageId, recipient, castAmount);
+
+            pointers.tail = index + 1;
+            return;
+        }
+
+        limiter.available -= castAmount;
+
+        // TODO: Check if we actually need this
         sender;
         nonce;
         shareToken.safeTransfer(recipient, amount);
 
         emit BridgeReceived(srcChainId, recipient, amount, messageId);
+    }
+
+    // TODO: Add natspec
+    function _refill(LaneLimiter storage limiter) internal {
+        if (limiter.refillRate == 0) return;
+
+        uint256 elapsed = block.timestamp - limiter.lastRefill;
+        if (elapsed == 0) return;
+
+        uint256 refillAmount = elapsed * limiter.refillRate;
+        uint256 newAvailable = limiter.available + refillAmount;
+
+        if (newAvailable > limiter.capacity) {
+            newAvailable = limiter.capacity;
+        }
+
+        limiter.available = uint128(newAvailable);
+        limiter.lastRefill = uint64(block.timestamp);
+    }
+
+    /**
+     * @notice Store a message in the lane queue.
+     * @param laneId Lane hash derived from source chain and adapter.
+     * @param index Queue index where the message will sit.
+     * @param messageId Adapter-supplied identifier for the bridge message.
+     * @param recipient Address that will receive tokens once released.
+     * @param amount Amount of shares locked for the message.
+     */
+    function _enqueueMessage(
+        bytes32 laneId,
+        uint64 index,
+        bytes32 messageId,
+        address recipient,
+        uint128 amount
+    )
+        internal
+    {
+        laneQueue[laneId][index] = QueuedMessage({
+            messageId: messageId,
+            recipient: recipient,
+            adapter: msg.sender,
+            amount: amount,
+            enqueueTimestamp: uint64(block.timestamp),
+            status: QueueStatus.Pending
+        });
+    }
+
+    /**
+     * @notice Process queued messages for a specific lane once capacity becomes available.
+     * @param srcChainId Source chain whose lane will be drained.
+     * @param adapter Adapter address that identified the lane.
+     * @param maxToProcess Maximum number of queued entries to attempt (0 processes all available).
+     * @return processed Number of queued messages that were released.
+     */
+    function claimQueued(
+        uint256 srcChainId,
+        address adapter,
+        uint256 maxToProcess
+    )
+        external
+        returns (uint256 processed)
+    {
+        if (adapter == address(0)) revert ZeroNotValidInput();
+
+        bytes32 laneId = _laneId(srcChainId, adapter);
+        LaneLimiter storage limiter = laneLimiters[laneId];
+        if (limiter.capacity == 0 || limiter.mode == LaneMode.Paused) revert LaneNotAvailable(laneId);
+
+        _refill(limiter);
+
+        LaneQueuePointers storage pointers = lanePointers[laneId];
+        uint64 head = pointers.head;
+        uint64 tail = pointers.tail;
+
+        while (head < tail && (maxToProcess == 0 || processed < maxToProcess)) {
+            QueuedMessage storage queued = laneQueue[laneId][head];
+
+            if (queued.status != QueueStatus.Pending) {
+                head += 1;
+                continue;
+            }
+
+            if (queued.amount > limiter.available) {
+                break;
+            }
+
+            limiter.available -= queued.amount;
+            queued.status = QueueStatus.Released;
+
+            shareToken.safeTransfer(queued.recipient, queued.amount);
+            emit BridgeReceived(srcChainId, queued.recipient, queued.amount, queued.messageId);
+
+            processed += 1;
+            head += 1;
+        }
+
+        pointers.head = head;
     }
 
     /**
@@ -261,6 +466,37 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         chainConfigs[chainId].preferredAdapter = IBridgeAdapter(adapter);
 
         emit PreferredAdapterSet(chainId, adapter);
+    }
+
+    // TODO: Add natspec. Also we should mention here that when this function is called, the available refreshes which
+    // can lead to higher bridges than expected in that time.
+    function configureLane(
+        uint256 srcChainId,
+        address adapter,
+        uint128 capacity,
+        uint128 refillRate,
+        LaneMode mode
+    )
+        public
+        onlyRole(QUEUE_MANAGER_ROLE)
+    {
+        if (srcChainId == 0 || adapter == address(0)) revert ZeroNotValidInput();
+
+        bytes32 laneId = _laneId(srcChainId, adapter);
+        LaneLimiter storage limiter = laneLimiters[laneId];
+
+        limiter.capacity = capacity;
+        limiter.refillRate = refillRate;
+        limiter.available = capacity;
+        limiter.lastRefill = uint64(block.timestamp);
+
+        limiter.mode = mode;
+
+        emit LaneConfigured(laneId, srcChainId, adapter, capacity, refillRate, mode);
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(chainId, adapter));
     }
 
     /**
