@@ -101,7 +101,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
     bytes32 public constant BRIDGE_CONFIG_ROLE = keccak256("BRIDGE_CONFIG_ROLE");
 
     /// @notice Role identifier allowed to configure inbound lane limiters.
-    bytes32 public constant QUEUE_MANAGER_ROLE = keccak256("QUEUE_MANAGER_ROLR");
+    bytes32 public constant QUEUE_MANAGER_ROLE = keccak256("QUEUE_MANAGER_ROLE");
 
     /// @notice Canonical share token held in escrow and locked during outbound bridge requests
     IERC20 public immutable shareToken;
@@ -164,10 +164,10 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
     mapping(bytes32 laneId => LaneLimiter) public laneLimiters;
 
     /// @notice Per-lane queue pointers keyed by the `(srcChainId, adapter)` lane hash.
-    mapping(bytes32 laneId => LaneQueuePointers) private lanePointers;
+    mapping(bytes32 laneId => LaneQueuePointers) public lanePointers;
 
     /// @notice Ring buffer storage for queued messages per lane and queue index.
-    mapping(bytes32 laneId => mapping(uint256 index => QueuedMessage)) private laneQueue;
+    mapping(bytes32 laneId => mapping(uint256 index => QueuedMessage)) public laneQueue;
 
     /// @notice Registry of per-chain configuration keyed by the destination `chainId`
     mapping(uint256 chainId => ChainConfig) private chainConfigs;
@@ -274,18 +274,14 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
     /**
      * @notice Release canonical share tokens for a validated inbound bridge transfer
      * @param srcChainId Source chain ID that originated the transfer
-     * @param sender Address that initiated the bridge on the source chain
      * @param recipient Address receiving unlocked share tokens on L1
      * @param amount Amount of share tokens to release
-     * @param nonce Message nonce supplied by the adapter for replay protection
      * @param messageId Adapter-supplied identifier for the bridged message
      */
     function settleInboundBridge(
         uint256 srcChainId,
-        address sender,
         address recipient,
         uint256 amount,
-        uint256 nonce,
         bytes32 messageId
     )
         external
@@ -331,15 +327,16 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
 
         limiter.available -= castAmount;
 
-        // TODO: Check if we actually need this
-        sender;
-        nonce;
         shareToken.safeTransfer(recipient, amount);
 
         emit BridgeReceived(srcChainId, recipient, amount, messageId);
     }
 
-    // TODO: Add natspec
+    /**
+     * @notice Refill a lane's available capacity based on elapsed time.
+     * @dev Caps `available` at `capacity` and updates `lastRefill` to the current block timestamp.
+     * @param limiter Lane limiter reference to mutate.
+     */
     function _refill(LaneLimiter storage limiter) internal {
         if (limiter.refillRate == 0) return;
 
@@ -359,6 +356,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
 
     /**
      * @notice Store a message in the lane queue.
+     * @dev Records `msg.sender` as the adapter that submitted the settlement for future auditing.
      * @param laneId Lane hash derived from source chain and adapter.
      * @param index Queue index where the message will sit.
      * @param messageId Adapter-supplied identifier for the bridge message.
@@ -468,15 +466,16 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         emit PreferredAdapterSet(chainId, adapter);
     }
 
-    // TODO: Add natspec. Also we should mention here that when this function is called, the available refreshes which
-    // can lead to higher bridges than expected in that time.
-    function configureLane(
-        uint256 srcChainId,
-        address adapter,
-        uint128 capacity,
-        uint128 refillRate,
-        LaneMode mode
-    )
+    /**
+     * @notice Configure or update rate-limit parameters for an inbound lane.
+     * @dev Resets `available` to the new `capacity`, effectively refreshing immediate headroom.
+     * @param srcChainId Source chain that the lane represents.
+     * @param adapter Adapter contract authorised to settle messages for the lane.
+     * @param capacity Maximum burst amount unlockable without queueing.
+     * @param refillRate Units per second replenished into `available`.
+     * @param mode Operational mode controlling queue behaviour.
+     */
+    function configureLane(uint256 srcChainId, address adapter, uint128 capacity, uint128 refillRate, LaneMode mode)
         public
         onlyRole(QUEUE_MANAGER_ROLE)
     {
@@ -495,8 +494,12 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         emit LaneConfigured(laneId, srcChainId, adapter, capacity, refillRate, mode);
     }
 
-    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32) {
-        return keccak256(abi.encodePacked(chainId, adapter));
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 laneId) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            laneId := keccak256(0x00, 0x40)
+        }
     }
 
     /**

@@ -100,6 +100,535 @@ abstract contract ShareBridgeCoordinatorTest is Test {
     }
 }
 
+contract ShareBridgeCoordinator_LaneConfiguration_Test is ShareBridgeCoordinatorTest {
+    function _getLimiter(bytes32 laneId)
+        internal
+        view
+        returns (uint128 capacity, uint128 refill, uint128 available, ShareBridgeCoordinator.LaneMode mode)
+    {
+        (capacity, refill, available, , mode) = hub.laneLimiters(laneId);
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 lane) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            lane := keccak256(0x00, 0x40)
+        }
+    }
+
+    function test_configureLane_shouldIsolatePerLane() public {
+        uint128 capacityA = 500e6;
+        uint128 refillA = 5e6;
+        uint128 capacityB = 800e6;
+        uint128 refillB = 8e6;
+
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            capacityA,
+            refillA,
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+
+        bytes32 laneA = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+        bytes32 laneB = _laneId(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
+
+        (uint128 capacityRead, uint128 refillRead, uint128 availableRead, ShareBridgeCoordinator.LaneMode modeRead) =
+            _getLimiter(laneA);
+        assertEq(capacityRead, capacityA);
+        assertEq(refillRead, refillA);
+        assertEq(availableRead, capacityA);
+        assertEq(uint8(modeRead), uint8(ShareBridgeCoordinator.LaneMode.Active));
+
+        (capacityRead, refillRead, availableRead, modeRead) = _getLimiter(laneB);
+        assertEq(capacityRead, 0);
+        assertEq(refillRead, 0);
+        assertEq(availableRead, 0);
+        assertEq(uint8(modeRead), uint8(ShareBridgeCoordinator.LaneMode.Active));
+
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(secondaryAdapter),
+            capacityB,
+            refillB,
+            ShareBridgeCoordinator.LaneMode.QueueOnly
+        );
+
+        (capacityRead, refillRead, availableRead, modeRead) = _getLimiter(laneA);
+        assertEq(capacityRead, capacityA);
+        assertEq(refillRead, refillA);
+        assertEq(availableRead, capacityA);
+        assertEq(uint8(modeRead), uint8(ShareBridgeCoordinator.LaneMode.Active));
+
+        (capacityRead, refillRead, availableRead, modeRead) = _getLimiter(laneB);
+        assertEq(capacityRead, capacityB);
+        assertEq(refillRead, refillB);
+        assertEq(availableRead, capacityB);
+        assertEq(uint8(modeRead), uint8(ShareBridgeCoordinator.LaneMode.QueueOnly));
+    }
+
+    function test_configureLane_shouldClampAvailabilityOnReconfigure() public {
+        uint128 initialCapacity = 1_000e6;
+        uint128 refill = 10e6;
+        bytes32 lane = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+
+        vm.prank(hubAdmin);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        vm.prank(hubAdmin);
+        hub.configureLane(ARBITRUM_CHAIN_ID, address(defaultAdapter), initialCapacity, refill, ShareBridgeCoordinator.LaneMode.Active);
+
+        deal(address(share), address(hub), 600e6);
+
+        // consume part of the lane capacity
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 400e6, bytes32("consume"));
+
+        (, , uint128 availableBefore, ) = _getLimiter(lane);
+        assertLt(availableBefore, initialCapacity);
+
+        uint128 newCapacity = 300e6;
+        vm.prank(hubAdmin);
+        hub.configureLane(ARBITRUM_CHAIN_ID, address(defaultAdapter), newCapacity, refill, ShareBridgeCoordinator.LaneMode.Active);
+
+        (uint128 capacityRead, uint128 refillRead, uint128 availableRead, ShareBridgeCoordinator.LaneMode modeRead) =
+            _getLimiter(lane);
+        assertEq(capacityRead, newCapacity);
+        assertEq(refillRead, refill);
+        assertEq(availableRead, newCapacity);
+        assertEq(uint8(modeRead), uint8(ShareBridgeCoordinator.LaneMode.Active));
+    }
+
+    function test_configureLane_shouldRevertWhenCallerMissingRole() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector, user, hub.QUEUE_MANAGER_ROLE()
+            )
+        );
+        vm.prank(user);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            500e6,
+            5e6,
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+    }
+
+    function test_configureLane_shouldRevertOnZeroInputs() public {
+        vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
+        vm.prank(hubAdmin);
+        hub.configureLane(0, address(defaultAdapter), 1, 1, ShareBridgeCoordinator.LaneMode.Active);
+
+        vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
+        vm.prank(hubAdmin);
+        hub.configureLane(ARBITRUM_CHAIN_ID, address(0), 1, 1, ShareBridgeCoordinator.LaneMode.Active);
+    }
+}
+
+contract ShareBridgeCoordinator_SettleInbound_LimiterActive_Test is ShareBridgeCoordinatorTest {
+    uint256 constant FIRST_BRIDGE_AMOUNT = 300e6;
+    uint256 constant SECOND_BRIDGE_AMOUNT = 80e6;
+    uint128 constant LANE_CAPACITY = 300e6;
+    uint128 constant LANE_REFILL_RATE = 20e6;
+    bytes32 internal laneId;
+
+    function setUp() public override {
+        super.setUp();
+        vm.prank(hubAdmin);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+        laneId = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+        deal(address(share), address(hub), FIRST_BRIDGE_AMOUNT + SECOND_BRIDGE_AMOUNT);
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 lane) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            lane := keccak256(0x00, 0x40)
+        }
+    }
+
+    function test_settleInbound_shouldReleaseWhenHeadroomSufficient() public {
+        (uint128 capacityBefore, uint128 refillBefore, uint128 availableBefore, , ShareBridgeCoordinator.LaneMode modeBefore) =
+            hub.laneLimiters(laneId);
+        assertEq(capacityBefore, LANE_CAPACITY);
+        assertEq(refillBefore, LANE_REFILL_RATE);
+        assertEq(uint8(modeBefore), uint8(ShareBridgeCoordinator.LaneMode.Active));
+
+        bytes32 messageIdOne =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, FIRST_BRIDGE_AMOUNT, uint256(123)));
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, FIRST_BRIDGE_AMOUNT, messageIdOne);
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, FIRST_BRIDGE_AMOUNT, messageIdOne);
+
+        assertEq(share.balanceOf(recipient), FIRST_BRIDGE_AMOUNT);
+        assertEq(share.balanceOf(address(hub)), SECOND_BRIDGE_AMOUNT);
+
+        (uint128 capacityAfterFirst, uint128 refillAfterFirst, uint128 availableAfterFirst, uint64 lastRefillAfterFirst, ShareBridgeCoordinator.LaneMode modeAfterFirst) =
+            hub.laneLimiters(laneId);
+        assertEq(capacityAfterFirst, LANE_CAPACITY);
+        assertEq(refillAfterFirst, LANE_REFILL_RATE);
+        assertEq(availableAfterFirst, availableBefore - uint128(FIRST_BRIDGE_AMOUNT));
+        assertEq(availableAfterFirst, 0);
+        assertEq(uint8(modeAfterFirst), uint8(ShareBridgeCoordinator.LaneMode.Active));
+        assertGt(lastRefillAfterFirst, 0);
+
+        // Allow the lane to refill before settling another message.
+        vm.warp(block.timestamp + (SECOND_BRIDGE_AMOUNT / LANE_REFILL_RATE));
+
+        bytes32 messageIdTwo =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, SECOND_BRIDGE_AMOUNT, uint256(321)));
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, SECOND_BRIDGE_AMOUNT, messageIdTwo);
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, SECOND_BRIDGE_AMOUNT, messageIdTwo);
+
+        assertEq(share.balanceOf(recipient), FIRST_BRIDGE_AMOUNT + SECOND_BRIDGE_AMOUNT);
+        assertEq(share.balanceOf(address(hub)), 0);
+
+        (, , uint128 availableAfterSecond, uint64 lastRefillAfterSecond, ) = hub.laneLimiters(laneId);
+        assertEq(availableAfterSecond, 0);
+        assertGt(lastRefillAfterSecond, lastRefillAfterFirst);
+    }
+}
+
+contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinatorTest {
+    uint128 constant LANE_CAPACITY = 100e6;
+    uint128 constant LANE_REFILL_RATE = 10e6;
+    bytes32 internal laneId;
+
+    function setUp() public override {
+        super.setUp();
+        vm.prank(hubAdmin);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+        laneId = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 lane) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            lane := keccak256(0x00, 0x40)
+        }
+    }
+
+    function _assertLanePointers(bytes32 id, uint64 expectedHead, uint64 expectedTail) internal view {
+        (uint64 head, uint64 tail) = hub.lanePointers(id);
+        assertEq(head, expectedHead);
+        assertEq(tail, expectedTail);
+    }
+
+    function _assertQueuedMessage(
+        bytes32 id,
+        uint256 index,
+        bytes32 expectedMessage,
+        address expectedRecipient,
+        address expectedAdapter,
+        uint128 expectedAmount,
+        ShareBridgeCoordinator.QueueStatus expectedStatus
+    ) internal view {
+        (bytes32 messageId, address recipient_, address adapter_, uint128 amount_, , ShareBridgeCoordinator.QueueStatus status_) = hub.laneQueue(id, index);
+        assertEq(messageId, expectedMessage);
+        assertEq(recipient_, expectedRecipient);
+        assertEq(adapter_, expectedAdapter);
+        assertEq(amount_, expectedAmount);
+        assertEq(uint8(status_), uint8(expectedStatus));
+    }
+
+    function test_settleInbound_shouldQueueWhenCapacityInsufficient() public {
+        uint128 firstRelease = 80e6;
+        uint128 queuedAmount = 50e6;
+        deal(address(share), address(hub), firstRelease + queuedAmount);
+
+        bytes32 firstId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstRelease, uint256(1)));
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+
+        (uint128 capacityAfterFirst, uint128 refillAfterFirst, uint128 availableAfterFirst, , ) = hub.laneLimiters(laneId);
+        assertEq(capacityAfterFirst, LANE_CAPACITY);
+        assertEq(refillAfterFirst, LANE_REFILL_RATE);
+        assertEq(availableAfterFirst, LANE_CAPACITY - firstRelease);
+        assertEq(share.balanceOf(recipient), uint256(firstRelease));
+        assertEq(share.balanceOf(address(hub)), uint256(queuedAmount));
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(2)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        _assertLanePointers(laneId, 0, 1);
+        _assertQueuedMessage(
+            laneId,
+            0,
+            queuedId,
+            recipient,
+            address(defaultAdapter),
+            queuedAmount,
+            ShareBridgeCoordinator.QueueStatus.Pending
+        );
+
+        (,, availableAfterFirst, , ) = hub.laneLimiters(laneId);
+        assertEq(availableAfterFirst, LANE_CAPACITY - firstRelease);
+        assertEq(share.balanceOf(recipient), uint256(firstRelease));
+        assertEq(share.balanceOf(address(hub)), queuedAmount);
+
+        uint256 processed;
+        processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 0);
+        assertEq(share.balanceOf(recipient), firstRelease);
+
+        uint256 deficit = uint256(queuedAmount) - (uint256(LANE_CAPACITY) - uint256(firstRelease));
+        uint256 secondsNeeded = (deficit + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
+        vm.warp(block.timestamp + secondsNeeded);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), uint256(firstRelease) + uint256(queuedAmount));
+        assertEq(share.balanceOf(address(hub)), 0);
+
+        (,, uint128 availableAfterDrain, , ) = hub.laneLimiters(laneId);
+        assertEq(availableAfterDrain, 0);
+        _assertLanePointers(laneId, 1, 1);
+    }
+
+    function test_settleInbound_shouldQueueInQueueOnlyMode() public {
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.QueueOnly
+        );
+
+        uint256 queuedAmount = 40e6;
+        deal(address(share), address(hub), queuedAmount);
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(11)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        assertEq(share.balanceOf(recipient), 0);
+        assertEq(share.balanceOf(address(hub)), queuedAmount);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), queuedAmount);
+        assertEq(share.balanceOf(address(hub)), 0);
+    }
+
+    function test_claimQueued_shouldDrainQueueEvenWhenMaxSpecified() public {
+        uint256 firstRelease = 60e6;
+        uint256 firstQueued = 30e6;
+        uint256 secondQueued = 35e6;
+        deal(address(share), address(hub), firstRelease + firstQueued + secondQueued);
+
+        bytes32 firstId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstRelease, uint256(21)));
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+
+        bytes32 queuedIdOne =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstQueued, uint256(22)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstQueued, queuedIdOne);
+
+        bytes32 queuedIdTwo =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, secondQueued, uint256(23)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, secondQueued, queuedIdTwo);
+
+        // Refill fully.
+        vm.warp(block.timestamp + 10);
+
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 1);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), firstRelease + firstQueued + secondQueued);
+        assertEq(share.balanceOf(address(hub)), 0);
+    }
+
+    function test_settleInbound_shouldRevertWhenLanePaused() public {
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.Paused
+        );
+
+        deal(address(share), address(hub), 1);
+        vm.prank(address(defaultAdapter));
+        vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.LaneNotAvailable.selector, laneId));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 1, bytes32("paused"));
+    }
+
+    function test_claimQueued_shouldRevertWhenLanePaused() public {
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.Paused
+        );
+
+        vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.LaneNotAvailable.selector, laneId));
+        hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+    }
+
+    function test_claimQueued_shouldAllowPermissionlessCaller() public {
+        uint256 firstRelease = 80e6;
+        uint256 queuedAmount = 40e6;
+        deal(address(share), address(hub), firstRelease + queuedAmount);
+
+        bytes32 firstId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstRelease, uint256(31)));
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(32)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        vm.warp(block.timestamp + 10);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        vm.prank(user);
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), firstRelease + queuedAmount);
+        assertEq(share.balanceOf(address(hub)), 0);
+    }
+
+    function test_claimQueued_shouldProcessPartiallyAsCapacityRefills() public {
+        uint256 firstRelease = LANE_CAPACITY;
+        uint256 queuedOne = 40e6;
+        uint256 queuedTwo = 35e6;
+        uint256 queuedThree = 25e6;
+        uint256 totalAmount = firstRelease + queuedOne + queuedTwo + queuedThree;
+
+        deal(address(share), address(hub), totalAmount);
+
+        bytes32 idRelease =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstRelease, uint256(41)));
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, firstRelease, idRelease);
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstRelease, idRelease);
+
+        bytes32 idQueuedOne =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedOne, uint256(42)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedOne, idQueuedOne);
+
+        bytes32 idQueuedTwo =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedTwo, uint256(43)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedTwo, idQueuedTwo);
+
+        bytes32 idQueuedThree =
+            keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedThree, uint256(44)));
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedThree, idQueuedThree);
+
+        assertEq(share.balanceOf(recipient), firstRelease);
+
+        uint256 secondsForFirst = (queuedOne + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
+        vm.warp(block.timestamp + secondsForFirst);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedOne, idQueuedOne);
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), firstRelease + queuedOne);
+        assertEq(share.balanceOf(address(hub)), queuedTwo + queuedThree);
+
+        uint256 secondsForSecond = (queuedTwo + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
+        vm.warp(block.timestamp + secondsForSecond);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedTwo, idQueuedTwo);
+        processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), firstRelease + queuedOne + queuedTwo);
+        assertEq(share.balanceOf(address(hub)), queuedThree);
+
+        uint256 secondsForThird = (queuedThree + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
+        vm.warp(block.timestamp + secondsForThird);
+
+        vm.expectEmit();
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedThree, idQueuedThree);
+        processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1);
+        assertEq(share.balanceOf(recipient), totalAmount);
+        assertEq(share.balanceOf(address(hub)), 0);
+    }
+}
+
+contract ShareBridgeCoordinator_SettleInbound_UnconfiguredLane_Test is ShareBridgeCoordinatorTest {
+    bytes32 internal laneId;
+
+    function setUp() public override {
+        super.setUp();
+        vm.prank(hubAdmin);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        laneId = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 lane) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            lane := keccak256(0x00, 0x40)
+        }
+    }
+
+    function test_settleInbound_shouldRevertWhenLaneNotConfigured() public {
+        deal(address(share), address(hub), 1);
+        vm.prank(address(defaultAdapter));
+        vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.LaneNotAvailable.selector, laneId));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 1, bytes32("unconfigured"));
+    }
+
+    function test_claimQueued_shouldRevertWhenLaneNotConfigured() public {
+        vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.LaneNotAvailable.selector, laneId));
+        hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+    }
+}
+
 contract ShareBridgeCoordinator_Bridge_RevertUnsupportedChain_Test is ShareBridgeCoordinatorTest {
     function test_bridge_shouldRevert_whenChainNotSupported() public {
         vm.startPrank(user);
@@ -279,7 +808,7 @@ contract ShareBridgeCoordinator_SettleInbound_RevertInvalidAdapter_Test is Share
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
 
         vm.expectRevert(ShareBridgeCoordinator.InvalidAdapter.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 100e6, 1, bytes32("invalid"));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 100e6, bytes32("invalid"));
     }
 }
 
@@ -287,7 +816,7 @@ contract ShareBridgeCoordinator_SettleInbound_RevertUnsupportedChain_Test is Sha
     function test_receiveMessage_shouldRevert_whenChainNotSupported() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(abi.encodeWithSelector(ShareBridgeCoordinator.ChainNotSupported.selector, ARBITRUM_CHAIN_ID));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 10, 1, bytes32("unsupported"));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 10, bytes32("unsupported"));
     }
 }
 
@@ -385,13 +914,13 @@ contract ShareBridgeCoordinator_SettleInbound_RevertZeroInputs_Test is ShareBrid
     function test_receiveMessage_shouldRevert_whenRecipientZero() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), address(0), 1, 1, bytes32("zero-recipient"));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(0), 1, bytes32("zero-recipient"));
     }
 
     function test_receiveMessage_shouldRevert_whenAmountZero() public {
         vm.prank(address(defaultAdapter));
         vm.expectRevert(ShareBridgeCoordinator.ZeroNotValidInput.selector);
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, 0, 1, bytes32("zero-amount"));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, 0, bytes32("zero-amount"));
     }
 }
 
@@ -402,6 +931,14 @@ contract ShareBridgeCoordinator_SettleInbound_Success_Test is ShareBridgeCoordin
         super.setUp();
         vm.prank(hubAdmin);
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            uint128(1_000_000e6),
+            uint128(10_000e6),
+            ShareBridgeCoordinator.LaneMode.Active
+        );
         deal(address(share), address(hub), BRIDGE_AMOUNT);
     }
 
@@ -414,7 +951,7 @@ contract ShareBridgeCoordinator_SettleInbound_Success_Test is ShareBridgeCoordin
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 1, messageId);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -429,6 +966,22 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
         vm.prank(hubAdmin);
         hub.setPreferredAdapter(ARBITRUM_CHAIN_ID, address(secondaryAdapter));
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            uint128(1_000_000e6),
+            uint128(10_000e6),
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(secondaryAdapter),
+            uint128(1_000_000e6),
+            uint128(10_000e6),
+            ShareBridgeCoordinator.LaneMode.Active
+        );
         deal(address(share), address(hub), BRIDGE_AMOUNT);
     }
 
@@ -443,7 +996,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(secondaryAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 7, messageId);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }
@@ -459,7 +1012,7 @@ contract ShareBridgeCoordinator_SettleInbound_PreferredAdapter_Test is ShareBrid
         emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
 
         vm.prank(address(defaultAdapter));
-        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, address(this), recipient, BRIDGE_AMOUNT, 8, messageId);
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, BRIDGE_AMOUNT, messageId);
         assertEq(share.balanceOf(recipient), BRIDGE_AMOUNT);
         assertEq(share.balanceOf(address(hub)), 0);
     }

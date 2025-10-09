@@ -50,7 +50,7 @@
   - `QueueReleased(laneId, messageId, amount)`
   - `QueueBypassed(laneId, messageId, amount, reason)`
   - `QueueCancelled(laneId, messageId, reason)`
-- Read-only getter `getLaneState(laneId)` exposes `available`, `capacity`, `mode`, `queueLength`, `queuedAmount`, and projected refill ETA for dashboards.
+- Read-only getter `getLaneState(laneId)` should expose `available`, `capacity`, `mode`, `queueLength`, and projected refill ETA for dashboards.
 
 ## Handling Adapter Sunset / Disputes
 - On compromise, governance switches lane to `QueueOnly` or `Paused`.
