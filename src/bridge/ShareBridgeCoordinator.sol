@@ -156,11 +156,11 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         IBridgeAdapter preferredAdapter;
     }
 
-    /// @notice The different statuses of the redeeming queue (Lane)
+    /// @notice Lane operating modes controlling how inbound settlements are handled.
     enum LaneMode {
-        Active,
-        QueueOnly,
-        Paused
+        Active, // auto-release while capacity available; otherwise enqueue
+        QueueOnly, // enqueue every settlement regardless of remaining capacity
+        Paused // reject inbound settlements entirely
     }
 
     /**
