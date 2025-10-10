@@ -32,7 +32,7 @@
 - `settleInboundBridge`:
   1. Recomputes lane availability.
   2. If enough headroom, unlocks immediately.
-  3. Otherwise pushes entry to queue and emits `QueueEnqueued`.
+  3. Otherwise pushes entry to queue and emits `QueueEnqueued` with the pending recipient and FIFO index.
 - `claimQueued(laneId, maxToProcess)` is permissionless; caller refills lane, then processes head entries while `available` allows, emitting `QueueReleased`.
 - `forceClaim(laneId, messageId)` gated by governance bypasses the limiter for vetted entries (logged for reconciliation).
 - `cancelQueued(laneId, messageId, recipient)` returns funds to a reimbursement vault or flags them dispensed elsewhere; callable by governance when an adapter is sunset.
@@ -46,8 +46,8 @@
 - Events for observability:
   - `LaneParamsUpdated(laneId, capacity, refillRate, mode)`
   - `RateLimitConsumed(laneId, amount, availableAfter)`
-  - `QueueEnqueued(laneId, messageId, amount, deadline)`
-  - `QueueReleased(laneId, messageId, amount)`
+  - `QueueEnqueued(laneId, messageId, recipient, amount, queueIndex)`
+  - `QueueReleased(laneId, messageId, recipient, amount, caller)`
   - `QueueBypassed(laneId, messageId, amount, reason)`
   - `QueueCancelled(laneId, messageId, reason)`
 - Read-only getter `getLaneState(laneId)` should expose `available`, `capacity`, `mode`, `queueLength`, and projected refill ETA for dashboards.

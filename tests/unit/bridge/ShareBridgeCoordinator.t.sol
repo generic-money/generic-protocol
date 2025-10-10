@@ -378,6 +378,8 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         assertEq(share.balanceOf(address(hub)), uint256(queuedAmount));
 
         bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(2)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, queuedId, recipient, uint128(queuedAmount), 0);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
 
@@ -406,8 +408,8 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         uint256 secondsNeeded = (deficit + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
         vm.warp(block.timestamp + secondsNeeded);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, queuedId, recipient, uint128(queuedAmount), address(this));
         processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), uint256(firstRelease) + uint256(queuedAmount));
@@ -432,14 +434,16 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         deal(address(share), address(hub), queuedAmount);
 
         bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(11)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, queuedId, recipient, uint128(queuedAmount), 0);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
 
         assertEq(share.balanceOf(recipient), 0);
         assertEq(share.balanceOf(address(hub)), queuedAmount);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, queuedId, recipient, uint128(queuedAmount), address(this));
         uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), queuedAmount);
@@ -460,17 +464,23 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
 
         bytes32 queuedIdOne =
             keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstQueued, uint256(22)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, firstQueued, queuedIdOne);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstQueued, queuedIdOne);
 
         bytes32 queuedIdTwo =
             keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, secondQueued, uint256(23)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, queuedIdTwo, recipient, uint128(secondQueued), 0);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, secondQueued, queuedIdTwo);
 
         // Refill fully.
         vm.warp(block.timestamp + 10);
 
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, queuedIdTwo, recipient, uint128(secondQueued), address(this));
         uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 1);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), firstRelease + firstQueued + secondQueued);
@@ -519,13 +529,15 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstRelease, firstId);
 
         bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(32)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, queuedId, recipient, uint128(queuedAmount), 0);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
 
         vm.warp(block.timestamp + 10);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, queuedId, recipient, uint128(queuedAmount), user);
         vm.prank(user);
         uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
@@ -551,16 +563,22 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
 
         bytes32 idQueuedOne =
             keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedOne, uint256(42)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, idQueuedOne, recipient, uint128(queuedOne), 0);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedOne, idQueuedOne);
 
         bytes32 idQueuedTwo =
             keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedTwo, uint256(43)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, idQueuedTwo, recipient, uint128(queuedTwo), 1);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedTwo, idQueuedTwo);
 
         bytes32 idQueuedThree =
             keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedThree, uint256(44)));
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueEnqueued(laneId, idQueuedThree, recipient, uint128(queuedThree), 2);
         vm.prank(address(defaultAdapter));
         hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedThree, idQueuedThree);
 
@@ -569,8 +587,8 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         uint256 secondsForFirst = (queuedOne + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
         vm.warp(block.timestamp + secondsForFirst);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedOne, idQueuedOne);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, idQueuedOne, recipient, uint128(queuedOne), address(this));
         uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), firstRelease + queuedOne);
@@ -579,8 +597,8 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         uint256 secondsForSecond = (queuedTwo + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
         vm.warp(block.timestamp + secondsForSecond);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedTwo, idQueuedTwo);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, idQueuedTwo, recipient, uint128(queuedTwo), address(this));
         processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), firstRelease + queuedOne + queuedTwo);
@@ -589,8 +607,8 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         uint256 secondsForThird = (queuedThree + LANE_REFILL_RATE - 1) / LANE_REFILL_RATE;
         vm.warp(block.timestamp + secondsForThird);
 
-        vm.expectEmit();
-        emit ShareBridgeCoordinator.BridgeReceived(ARBITRUM_CHAIN_ID, recipient, queuedThree, idQueuedThree);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, idQueuedThree, recipient, uint128(queuedThree), address(this));
         processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), totalAmount);

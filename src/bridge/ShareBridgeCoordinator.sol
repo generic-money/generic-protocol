@@ -97,6 +97,38 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         LaneMode mode
     );
 
+    /**
+     * @notice Emitted when a bridge message is queued because a lane lacks immediate capacity.
+     * @param laneId Hash identifier derived from the source chain and adapter.
+     * @param messageId Adapter-supplied identifier for the queued bridge message.
+     * @param recipient Address that will receive tokens once the message is released.
+     * @param amount Amount of share tokens locked for the queued message.
+     * @param queueIndex FIFO position the message occupies within the lane queue.
+     */
+    event QueueEnqueued(
+        bytes32 indexed laneId,
+        bytes32 indexed messageId,
+        address indexed recipient,
+        uint128 amount,
+        uint64 queueIndex
+    );
+
+    /**
+     * @notice Emitted when a previously queued bridge message is released.
+     * @param laneId Hash identifier derived from the source chain and adapter.
+     * @param messageId Adapter-supplied identifier for the bridge message.
+     * @param recipient Address receiving the unlocked share tokens.
+     * @param amount Amount of share tokens released from escrow.
+     * @param caller Address that triggered the queue drain.
+     */
+    event QueueReleased(
+        bytes32 indexed laneId,
+        bytes32 indexed messageId,
+        address indexed recipient,
+        uint128 amount,
+        address caller
+    );
+
     /// @notice Role identifier for managing bridge configuration
     bytes32 public constant BRIDGE_CONFIG_ROLE = keccak256("BRIDGE_CONFIG_ROLE");
 
@@ -380,6 +412,8 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
             enqueueTimestamp: uint64(block.timestamp),
             status: QueueStatus.Pending
         });
+
+        emit QueueEnqueued(laneId, messageId, recipient, amount, index);
     }
 
     /**
@@ -425,7 +459,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
             queued.status = QueueStatus.Released;
 
             shareToken.safeTransfer(queued.recipient, queued.amount);
-            emit BridgeReceived(srcChainId, queued.recipient, queued.amount, queued.messageId);
+            emit QueueReleased(laneId, queued.messageId, queued.recipient, queued.amount, msg.sender);
 
             processed += 1;
             head += 1;

@@ -18,9 +18,11 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 
 ### Events
 - `BridgeInitiated(destChainId, recipient, amount, adapter, messageId)`
-- `BridgeReceived(srcChainId, recipient, amount, messageId)`
+- `BridgeReceived(srcChainId, recipient, amount, messageId)` (emitted only when a settlement is released immediately)
 - `ChainSupportUpdated(chainId, supported)`
 - `PreferredAdapterSet(chainId, adapter)`
+- `QueueEnqueued(laneId, messageId, recipient, amount, queueIndex)` (emitted when a settlement overflows lane headroom)
+- `QueueReleased(laneId, messageId, recipient, amount, caller)` (emitted when a queued settlement is drained)
 
 ## 3. Function Specifications
 - `constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _admin)`
@@ -42,7 +44,11 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 - `settleInboundBridge(uint256 srcChainId, address recipient, uint256 amount, bytes32 messageId) external`
   - Callable only when `chainConfigs[srcChainId].supported` is true, and by either the `defaultAdapter` or a configured `preferredAdapter(srcChainId)` (both are accepted when an override exists).
   - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
-  - Transfers `amount` of share tokens from the coordinator to `recipient`, uses `messageId` supplied by the adapter, and emits `BridgeReceived`. Messages that exceed lane capacity are pushed into the on-chain queue for later release.
+  - Transfers `amount` of share tokens from the coordinator to `recipient`. When the lane has sufficient capacity the transfer happens immediately and emits `BridgeReceived`; otherwise the message is enqueued, the queue tail advances, and `QueueEnqueued` is emitted.
+- `claimQueued(uint256 srcChainId, address adapter, uint256 maxToProcess) external returns (uint256 processed)`
+  - Permissionless queue drain that refills rate-limit headroom, walks the lane FIFO, and releases up to `maxToProcess` pending entries (or all if `maxToProcess == 0`).
+  - Each successful dequeue reduces the available bucket, transfers funds to the queued recipient, and emits `QueueReleased` including the caller that initiated the drain.
+  - Reverts with `LaneNotAvailable` when the lane is paused or unconfigured and with `ZeroNotValidInput` when `adapter` is zero.
 - `setSupportedChain(uint256 chainId, bool supported) external`
   - `onlyRole(BRIDGE_CONFIG_ROLE)` mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
   - Removing support should not affect in-flight messages but blocks new outbound requests.
@@ -54,11 +60,11 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 
 ## 4. Behavioural Notes
 - All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.
-- Share token balances held by the coordinator must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation.
+- Share token balances held by the coordinator must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation. Observability should watch `BridgeReceived`, `QueueEnqueued`, and `QueueReleased` to track lock/unlock flows.
 - Governance actions (chain support, adapter overrides) should be executed through the project’s timelock to retain on-chain auditability.
 - Bridge fee accounting uses `msg.value`; any excess should be refunded to the caller at settlement time.
 
 ## 5. Integration Checklist
 - Adapters MUST implement `bridge()` and `estimateBridgeFee()` to accept params forwarded by the hub.
 - Downstream rollups must burn/mint share representations consistent with the canonical supply; `receiveMessage` should be wired into adapter callbacks that already validate proofs (LayerZero, etc.).
-- Monitoring should track `BridgeInitiated` and `BridgeReceived` to ensure 1:1 lock/unlock behaviour and detect stuck messages.
+- Monitoring should track `BridgeInitiated`, `BridgeReceived`, `QueueEnqueued`, and `QueueReleased` to ensure 1:1 lock/unlock behaviour and detect stuck or throttled messages.
