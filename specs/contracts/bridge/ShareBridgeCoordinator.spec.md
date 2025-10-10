@@ -49,6 +49,10 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
   - Permissionless queue drain that refills rate-limit headroom, walks the lane FIFO, and releases up to `maxToProcess` pending entries (or all if `maxToProcess == 0`).
   - Each successful dequeue reduces the available bucket, transfers funds to the queued recipient, and emits `QueueReleased` including the caller that initiated the drain.
   - Reverts with `LaneNotAvailable` when the lane is paused or unconfigured and with `ZeroNotValidInput` when `adapter` is zero.
+- `lanePointers(bytes32 laneId) external view returns (uint64 head, uint64 tail)`
+  - Auto-generated accessor exposing the active ring-buffer window for a `(srcChainId, adapter)` lane so monitoring can enumerate unresolved entries.
+- `laneQueue(bytes32 laneId, uint256 index) external view returns (QueuedMessage)`
+  - Public getter for per-index queue metadata, including `messageId`, `recipient`, `amount`, `enqueueTimestamp`, and current status; downstream services can iterate `[head, tail)` using the values from `lanePointers`.
 - `setSupportedChain(uint256 chainId, bool supported) external`
   - `onlyRole(BRIDGE_CONFIG_ROLE)` mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
   - When `supported` is set to `false`, the coordinator rejects both new outbound bridges and inbound settlements from that chain; governance must rely on lane modes for throttling without freezing existing queues.
