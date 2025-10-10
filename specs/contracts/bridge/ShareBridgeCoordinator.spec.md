@@ -51,10 +51,11 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
   - Reverts with `LaneNotAvailable` when the lane is paused or unconfigured and with `ZeroNotValidInput` when `adapter` is zero.
 - `setSupportedChain(uint256 chainId, bool supported) external`
   - `onlyRole(BRIDGE_CONFIG_ROLE)` mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
-  - Removing support should not affect in-flight messages but blocks new outbound requests.
+  - When `supported` is set to `false`, the coordinator rejects both new outbound bridges and inbound settlements from that chain; governance must rely on lane modes for throttling without freezing existing queues.
 - `setPreferredAdapter(uint256 chainId, address adapter) external`
-  - `onlyRole(BRIDGE_CONFIG_ROLE)`. Reverts with `ZeroNotValidInput` for zero address, calls `IBridgeAdapter(adapter).bridgeCoordinator()` to ensure the adapter is wired to this coordinator, and reverts with `InvalidAdapter` on mismatch or failure.
-  - Stores the adapter override inside `chainConfigs` and emits `PreferredAdapterSet`.
+  - `onlyRole(BRIDGE_CONFIG_ROLE)`. Passing `address(0)` clears any override and reverts subsequent traffic to the immutable `defaultAdapter`.
+  - Non-zero adapters must report this coordinator via `bridgeCoordinator()`; otherwise the call reverts with `InvalidAdapter`.
+  - Emits `PreferredAdapterSet` with the newly configured adapter address (which may be zero).
 - `getAdapter(uint256 chainId) public view returns (address)`
   - Returns `preferredAdapter(chainId)` when non-zero; otherwise falls back to `address(defaultAdapter)`. Reverts with `ChainNotSupported` when `chainConfigs[chainId].supported` is false.
 
@@ -62,7 +63,7 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 - All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.
 - Share token balances held by the coordinator must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation. Observability should watch `BridgeReceived`, `QueueEnqueued`, and `QueueReleased` to track lock/unlock flows.
 - Governance actions (chain support, adapter overrides) should be executed through the project’s timelock to retain on-chain auditability.
-- Bridge fee accounting uses `msg.value`; any excess should be refunded to the caller at settlement time.
+- Bridge fee accounting uses `msg.value`; the coordinator forwards the full amount to the adapter and does not rebate excess ETH. Callers are expected to supply the adapter’s quoted fee exactly.
 
 ## 5. Integration Checklist
 - Adapters MUST implement `bridge()` and `estimateBridgeFee()` to accept params forwarded by the hub.
