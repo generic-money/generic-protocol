@@ -71,6 +71,10 @@ contract MockBridgeAdapter is IBridgeAdapter {
     }
 }
 
+interface IForceClaimCoordinator {
+    function forceClaimQueued(uint256 srcChainId, address adapter, uint64 index) external;
+}
+
 abstract contract ShareBridgeCoordinatorTest is Test {
     ShareBridgeCoordinator hub;
     MockERC20 share;
@@ -613,6 +617,173 @@ contract ShareBridgeCoordinator_SettleInbound_Queue_Test is ShareBridgeCoordinat
         assertEq(processed, 1);
         assertEq(share.balanceOf(recipient), totalAmount);
         assertEq(share.balanceOf(address(hub)), 0);
+    }
+}
+
+contract ShareBridgeCoordinator_ForceClaimQueued_Test is ShareBridgeCoordinatorTest {
+    bytes32 internal constant QUEUE_BYPASS_ROLE = keccak256("QUEUE_BYPASS_ROLE");
+    bytes4 internal constant QUEUE_ENTRY_NOT_PENDING_SELECTOR = bytes4(keccak256("QueueEntryNotPending(bytes32,uint64)"));
+
+    uint128 constant LANE_CAPACITY = 100e6;
+    uint128 constant LANE_REFILL_RATE = 10e6;
+    bytes32 internal laneId;
+
+    function setUp() public override {
+        super.setUp();
+        vm.prank(hubAdmin);
+        hub.setSupportedChain(ARBITRUM_CHAIN_ID, true);
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.QueueOnly
+        );
+        laneId = _laneId(ARBITRUM_CHAIN_ID, address(defaultAdapter));
+    }
+
+    function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 lane) {
+        assembly {
+            mstore(0x00, chainId)
+            mstore(0x20, shl(96, adapter))
+            lane := keccak256(0x00, 0x40)
+        }
+    }
+
+    function _forceClaim(uint64 index) internal {
+        IForceClaimCoordinator(address(hub)).forceClaimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), index);
+    }
+
+    function _assertQueueEntry(
+        uint64 index,
+        bytes32 expectedMessageId,
+        address expectedRecipient,
+        ShareBridgeCoordinator.QueueStatus expectedStatus,
+        uint128 expectedAmount
+    ) internal view {
+        (bytes32 messageId, address recipient_, address adapter_, uint128 amount_, , ShareBridgeCoordinator.QueueStatus status_) =
+            hub.laneQueue(laneId, index);
+
+        assertEq(messageId, expectedMessageId, "messageId mismatch");
+        assertEq(recipient_, expectedRecipient, "recipient mismatch");
+        assertEq(adapter_, address(defaultAdapter), "adapter mismatch");
+        assertEq(amount_, expectedAmount, "amount mismatch");
+        assertEq(uint8(status_), uint8(expectedStatus), "status mismatch");
+    }
+
+    function test_forceClaimQueued_shouldReleaseHeadAndAdvance() public {
+        uint128 queuedAmount = 40e6;
+        deal(address(share), address(hub), queuedAmount);
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(1001)));
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        (uint64 headBefore, uint64 tailBefore) = hub.lanePointers(laneId);
+        assertEq(headBefore, 0);
+        assertEq(tailBefore, 1);
+
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, queuedId, recipient, queuedAmount, hubAdmin);
+
+        vm.prank(hubAdmin);
+        _forceClaim(0);
+
+        (uint64 headAfter, uint64 tailAfter) = hub.lanePointers(laneId);
+        assertEq(headAfter, 1, "head not advanced");
+        assertEq(tailAfter, 1, "tail mutated unexpectedly");
+
+        _assertQueueEntry(0, queuedId, recipient, ShareBridgeCoordinator.QueueStatus.Released, queuedAmount);
+
+        assertEq(share.balanceOf(recipient), queuedAmount, "recipient did not receive shares");
+        assertEq(share.balanceOf(address(hub)), 0, "hub balance not drained");
+
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 0, "claimQueued should not process released entry");
+    }
+
+    function test_forceClaimQueued_shouldReleaseNonHeadWithoutAdvancingHead() public {
+        uint128 firstAmount = 30e6;
+        uint128 secondAmount = 45e6;
+        deal(address(share), address(hub), firstAmount + secondAmount);
+
+        bytes32 firstId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, firstAmount, uint256(2001)));
+        bytes32 secondId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, secondAmount, uint256(2002)));
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, firstAmount, firstId);
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, secondAmount, secondId);
+
+        (uint64 headBefore, uint64 tailBefore) = hub.lanePointers(laneId);
+        assertEq(headBefore, 0);
+        assertEq(tailBefore, 2);
+
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, secondId, recipient, secondAmount, hubAdmin);
+
+        vm.prank(hubAdmin);
+        _forceClaim(1);
+
+        (uint64 headMid, uint64 tailMid) = hub.lanePointers(laneId);
+        assertEq(headMid, 0, "head should remain when releasing non-head entry");
+        assertEq(tailMid, 2, "tail should remain unchanged");
+
+        _assertQueueEntry(0, firstId, recipient, ShareBridgeCoordinator.QueueStatus.Pending, firstAmount);
+        _assertQueueEntry(1, secondId, recipient, ShareBridgeCoordinator.QueueStatus.Released, secondAmount);
+
+        assertEq(share.balanceOf(recipient), secondAmount, "recipient balance unexpected after force claim");
+        assertEq(share.balanceOf(address(hub)), firstAmount, "hub balance unexpected after force claim");
+
+        vm.prank(hubAdmin);
+        hub.configureLane(
+            ARBITRUM_CHAIN_ID,
+            address(defaultAdapter),
+            LANE_CAPACITY,
+            LANE_REFILL_RATE,
+            ShareBridgeCoordinator.LaneMode.Active
+        );
+
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit ShareBridgeCoordinator.QueueReleased(laneId, firstId, recipient, firstAmount, address(this));
+
+        uint256 processed = hub.claimQueued(ARBITRUM_CHAIN_ID, address(defaultAdapter), 0);
+        assertEq(processed, 1, "claimQueued should process remaining pending entry");
+        assertEq(share.balanceOf(recipient), firstAmount + secondAmount, "recipient total mismatch after draining queue");
+        assertEq(share.balanceOf(address(hub)), 0, "hub should be empty after draining queue");
+    }
+
+    function test_forceClaimQueued_shouldRevertWhenCallerMissingRole() public {
+        uint128 queuedAmount = 25e6;
+        deal(address(share), address(hub), queuedAmount);
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(3001)));
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, user, QUEUE_BYPASS_ROLE));
+        vm.prank(user);
+        _forceClaim(0);
+    }
+
+    function test_forceClaimQueued_shouldRevertWhenEntryNotPending() public {
+        uint128 queuedAmount = 55e6;
+        deal(address(share), address(hub), queuedAmount);
+
+        bytes32 queuedId = keccak256(abi.encode(address(defaultAdapter), ARBITRUM_CHAIN_ID, recipient, queuedAmount, uint256(4001)));
+
+        vm.prank(address(defaultAdapter));
+        hub.settleInboundBridge(ARBITRUM_CHAIN_ID, recipient, queuedAmount, queuedId);
+
+        vm.prank(hubAdmin);
+        _forceClaim(0);
+
+        vm.expectRevert(abi.encodeWithSelector(QUEUE_ENTRY_NOT_PENDING_SELECTOR, laneId, uint64(0)));
+        vm.prank(hubAdmin);
+        _forceClaim(0);
     }
 }
 
