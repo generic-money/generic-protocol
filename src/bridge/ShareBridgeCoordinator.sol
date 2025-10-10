@@ -42,6 +42,13 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
      */
     error LaneNotAvailable(bytes32 laneId);
 
+    /**
+     * @notice Queue entry is not pending when a force release is attempted.
+     * @param laneId Hash identifier derived from the source chain and adapter.
+     * @param index FIFO position that was targeted.
+     */
+    error QueueEntryNotPending(bytes32 laneId, uint64 index);
+
     // Events
 
     /**
@@ -134,6 +141,9 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
 
     /// @notice Role identifier allowed to configure inbound lane limiters.
     bytes32 public constant QUEUE_MANAGER_ROLE = keccak256("QUEUE_MANAGER_ROLE");
+
+    /// @notice Role identifier allowed to bypass the rate limiter and force release queued entries.
+    bytes32 public constant QUEUE_BYPASS_ROLE = keccak256("QUEUE_BYPASS_ROLE");
 
     /// @notice Canonical share token held in escrow and locked during outbound bridge requests
     IERC20 public immutable shareToken;
@@ -237,6 +247,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
         _grantRole(BRIDGE_CONFIG_ROLE, _admin);
         _grantRole(QUEUE_MANAGER_ROLE, _admin);
+        _grantRole(QUEUE_BYPASS_ROLE, _admin);
     }
 
     /**
@@ -466,6 +477,48 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         }
 
         pointers.head = head;
+    }
+
+    /**
+     * @notice Force release a queued message, bypassing the lane's current availability.
+     * @dev Governance-only escape hatch for vetted settlements while the lane remains throttled.
+     * @param srcChainId Source chain whose lane contains the queued entry.
+     * @param adapter Adapter address that identified the lane.
+     * @param index FIFO position to release.
+     */
+    function forceClaimQueued(uint256 srcChainId, address adapter, uint64 index)
+        external
+        onlyRole(QUEUE_BYPASS_ROLE)
+    {
+        if (adapter == address(0)) revert ZeroNotValidInput();
+
+        bytes32 laneId = _laneId(srcChainId, adapter);
+        LaneQueuePointers storage pointers = lanePointers[laneId];
+        if (index < pointers.head || index >= pointers.tail) revert QueueEntryNotPending(laneId, index);
+
+        QueuedMessage storage queued = laneQueue[laneId][index];
+
+        if (queued.status != QueueStatus.Pending) revert QueueEntryNotPending(laneId, index);
+
+        uint128 amount = queued.amount;
+        address recipient = queued.recipient;
+        bytes32 messageId = queued.messageId;
+
+        queued.status = QueueStatus.Released;
+
+        shareToken.safeTransfer(recipient, amount);
+        emit QueueReleased(laneId, messageId, recipient, amount, msg.sender);
+
+        if (index == pointers.head) {
+            uint64 newHead = index + 1;
+            while (newHead < pointers.tail) {
+                if (laneQueue[laneId][newHead].status == QueueStatus.Pending) {
+                    break;
+                }
+                newHead++;
+            }
+            pointers.head = newHead;
+        }
     }
 
     /**

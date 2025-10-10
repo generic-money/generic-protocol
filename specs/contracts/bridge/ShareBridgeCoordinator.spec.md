@@ -9,12 +9,15 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
 - `chainConfigs (mapping(uint256 chainId => ChainConfig))`: Consolidated per-chain storage that packs whitelist state and optional adapter overrides into a single slot.
 - `struct ChainConfig { bool supported; IBridgeAdapter preferredAdapter; }`: `supported` toggles bridging to the chain, `preferredAdapter` overrides the default adapter when non-zero.
 - `BRIDGE_CONFIG_ROLE (bytes32)`: AccessControl role gating configuration changes (`setSupportedChain`, `setPreferredAdapter`).
+- `QUEUE_MANAGER_ROLE (bytes32)`: AccessControl role allowed to tune per-lane rate limiter parameters (`configureLane`).
+- `QUEUE_BYPASS_ROLE (bytes32)`: Governance role authorised to bypass the limiter and manually release vetted queued entries.
 
 ### Custom Errors
 - `ZeroNotValidInput()`: Thrown when mandatory parameters (e.g., amount, recipient, adapter) are zero.
 - `ChainNotSupported(uint256 chainId)`: Thrown when attempting to bridge or estimate fees for an unsupported chain.
 - `InvalidAdapter()`: Thrown when configured adapter address is zero or does not conform to `IBridgeAdapter` expectations.
 - `InsufficientFee()`: Thrown when `msg.value` is below the adapter-provided fee quote.
+- `QueueEntryNotPending(bytes32 laneId, uint64 index)`: Thrown when a queue slot targeted for force release is not pending.
 
 ### Events
 - `BridgeInitiated(destChainId, recipient, amount, adapter, messageId)`
@@ -53,6 +56,10 @@ ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum ma
   - Auto-generated accessor exposing the active ring-buffer window for a `(srcChainId, adapter)` lane so monitoring can enumerate unresolved entries.
 - `laneQueue(bytes32 laneId, uint256 index) external view returns (QueuedMessage)`
   - Public getter for per-index queue metadata, including `messageId`, `recipient`, `amount`, `enqueueTimestamp`, and current status; downstream services can iterate `[head, tail)` using the values from `lanePointers`.
+- `forceClaimQueued(uint256 srcChainId, address adapter, uint64 index) external`
+  - `onlyRole(QUEUE_BYPASS_ROLE)`. Bypasses the rate limiter for a vetted queue entry, transferring escrowed shares immediately while leaving the lane otherwise throttled.
+  - Reverts with `ZeroNotValidInput` when `adapter` is zero and `QueueEntryNotPending` when the targeted slot is not pending or sits outside the active `[head, tail)` window (including the case where the lane has never queued messages).
+  - Emits `QueueReleased` with the governance caller recorded as `caller` and marks the queue slot as `Released`; when releasing the head entry the FIFO head pointer advances past any contiguous non-pending slots.
 - `setSupportedChain(uint256 chainId, bool supported) external`
   - `onlyRole(BRIDGE_CONFIG_ROLE)` mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
   - When `supported` is set to `false`, the coordinator rejects both new outbound bridges and inbound settlements from that chain; governance must rely on lane modes for throttling without freezing existing queues.
