@@ -579,11 +579,7 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
     }
 
     function _laneId(uint256 chainId, address adapter) internal pure returns (bytes32 laneId) {
-        assembly {
-            mstore(0x00, chainId)
-            mstore(0x20, shl(96, adapter))
-            laneId := keccak256(0x00, 0x40)
-        }
+        return keccak256(abi.encode(chainId, adapter));
     }
 
     /**
