@@ -7,7 +7,7 @@ import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/trans
 
 import { Controller, RebalancingManager } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
-import { GenericMoneyUSD } from "../../src/generic-money/usd/GenericMoneyUSD.sol";
+import { GenericMoneyUSD } from "../../src/GenericMoneyUSD.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
