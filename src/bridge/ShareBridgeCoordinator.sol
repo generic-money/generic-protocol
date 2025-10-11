@@ -245,9 +245,6 @@ contract ShareBridgeCoordinator is AccessControl, ReentrancyGuardTransient {
         shareToken = IERC20(_shareToken);
         defaultAdapter = _defaultAdapter;
         _grantRole(DEFAULT_ADMIN_ROLE, _admin);
-        _grantRole(BRIDGE_CONFIG_ROLE, _admin);
-        _grantRole(QUEUE_MANAGER_ROLE, _admin);
-        _grantRole(QUEUE_BYPASS_ROLE, _admin);
     }
 
     /**
