@@ -269,9 +269,7 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         vm.assume(notCoordinator != address(coordinator));
 
         vm.mockCall(
-            newAdapter,
-            abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector),
-            abi.encode(notCoordinator)
+            newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector), abi.encode(notCoordinator)
         );
 
         vm.expectRevert(BridgeCoordinator.CoordinatorMismatch.selector);
@@ -324,7 +322,13 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
     }
 
-    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, uint256 _chainId, address _newAdapter) public {
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(
+        uint16 _bridgeType,
+        uint256 _chainId,
+        address _newAdapter
+    )
+        public
+    {
         vm.assume(_newAdapter != address(0));
         newAdapter = bytes32(uint256(uint160(_newAdapter)));
 
