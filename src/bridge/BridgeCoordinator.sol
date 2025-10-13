@@ -102,8 +102,8 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     // Getters
 
     function supportsBridgeTypeFor(uint16 bridgeType, uint256 chainId) external view returns (bool) {
-        bool localAdapter = address(bridgeConfigs[bridgeType].localAdapter) != address(0);
-        bool remoteAdapter = chainConfigs[chainId].remoteAdapters[bridgeType] != bytes32(0);
+        bool localAdapter = address(localAdapters[bridgeType]) != address(0);
+        bool remoteAdapter = remoteAdapters[bridgeType][chainId] != bytes32(0);
         return localAdapter && remoteAdapter;
     }
 
