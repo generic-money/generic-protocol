@@ -2,7 +2,7 @@
 pragma solidity >=0.8.0;
 
 interface IBridgeCoordinator {
-    event BridgedOutbound(
+    event BridgedOut(
         uint16 bridgeType,
         uint256 indexed destChainId,
         address indexed sender,
@@ -11,7 +11,7 @@ interface IBridgeCoordinator {
         bytes32 messageId
     );
 
-    event BridgedInbound(
+    event BridgedIn(
         uint16 bridgeType,
         uint256 indexed srcChainId,
         bytes32 indexed remoteSender,
