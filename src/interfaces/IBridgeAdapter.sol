@@ -3,61 +3,35 @@ pragma solidity >=0.8.0;
 
 /**
  * @title IBridgeAdapter
- * @notice Standard interface that all bridge adapters must implement to integrate with the ShareBridgeCoordinator
- * @dev Adapters handle message passing, not token management. The hub controls routing and permissions.
+ * @notice Standard interface that all bridge adapters must implement to integrate with the BridgeCoordinator
+ * @dev Adapters handle message passing, not token management. The coordinator controls routing and permissions.
  */
 interface IBridgeAdapter {
-    /**
-     * @notice Emitted when a bridge transaction is initiated
-     * @param messageId Unique identifier for the bridge message
-     * @param destChainId Destination chain identifier
-     * @param recipient Address receiving tokens on destination chain
-     * @param amount Amount of tokens being bridged
-     */
-    event BridgeInitiated(
-        bytes32 indexed messageId, uint256 indexed destChainId, address indexed recipient, uint256 amount
-    );
-
-    /**
-     * @notice Initiates a bridge transaction to the destination chain
-     * @dev Each adapter implements this differently based on its underlying protocol
-     * @param destChainId The destination chain ID
-     * @param recipient Address to receive tokens on destination chain
-     * @param amount Amount of tokens to bridge
-     * @param adapterParams Bridge-specific parameters
-     * @return messageId Unique identifier for tracking the bridge transaction
-     */
     function bridge(
-        uint256 destChainId,
-        address recipient,
-        uint256 amount,
-        bytes calldata adapterParams
+        uint256 chainId,
+        bytes32 receiver,
+        bytes calldata message,
+        bytes calldata bridgeParams
     )
         external
         payable
         returns (bytes32 messageId);
 
-    /**
-     * @notice Returns the native token fee required for bridging
-     * @param destChainId The destination chain ID
-     * @param amount Amount of tokens to bridge
-     * @param adapterParams Bridge-specific parameters
-     * @return nativeFee The fee amount in native tokens
-     */
     function estimateBridgeFee(
-        uint256 destChainId,
-        uint256 amount,
-        bytes calldata adapterParams
+        uint256 chainId,
+        bytes calldata message,
+        bytes calldata bridgeParams
     )
         external
         view
         returns (uint256 nativeFee);
 
     /**
-     * @notice Returns a string identifier for the adapter type
-     * @return The adapter type identifier (e.g., "LayerZero", "CCTP")
+     * @notice Returns the unique identifier for the bridge protocol this adapter implements
+     * @dev This ensures the coordinator can route messages correctly based on bridge type
+     * @return The bridge type as a uint16
      */
-    function adapterType() external pure returns (string memory);
+    function bridgeType() external view returns (uint16);
 
     /**
      * @notice Returns the address of the bridge coordinator this adapter is connected to
