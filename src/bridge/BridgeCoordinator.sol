@@ -28,9 +28,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         _disableInitializers();
     }
 
-    function initialize(address _shareToken) external initializer {
+    function initialize(address _shareToken, address _owner) external initializer {
         require(_shareToken != address(0), "Invalid token");
         shareToken = _shareToken;
+        transferOwnership(_owner);
     }
 
     function bridge(
