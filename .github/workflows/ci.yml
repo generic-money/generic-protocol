@@ -21,6 +21,9 @@ jobs:
       - name: "Install Foundry"
         uses: "foundry-rs/foundry-toolchain@v1"
 
+      - name: "Print Forge version"
+        run: "forge -V"
+
       - name: "Lint the code"
         run: "forge fmt --check && forge lint"
 
@@ -35,6 +38,9 @@ jobs:
 
       - name: "Show the Foundry config"
         run: "forge config"
+
+      - name: "Print Forge version"
+        run: "forge -V"
 
       - name: "Generate a fuzz seed that changes weekly to avoid burning through RPC allowance"
         run: >
