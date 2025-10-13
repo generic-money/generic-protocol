@@ -24,14 +24,27 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         uint256 amount;
     }
 
+    error ZeroShareToken();
+    error ZeroOwner();
+    error NoLocalBridgeAdapter();
+    error NoRemoteBridgeAdapter();
+    error InvalidRecipient();
+    error InvalidRemoteRecipient();
+    error InvalidAmount();
+    error OnlyLocalAdapter();
+    error OnlyRemoteAdapter();
+    error CoordinatorMismatch();
+    error BridgeTypeMismatch();
+
     constructor() {
         _disableInitializers();
     }
 
     function initialize(address _shareToken, address _owner) external initializer {
-        require(_shareToken != address(0), "Invalid token");
+        require(_shareToken != address(0), ZeroShareToken());
+        require(_owner != address(0), ZeroOwner());
         shareToken = _shareToken;
-        transferOwnership(_owner);
+        _transferOwnership(_owner);
     }
 
     function bridge(
@@ -47,11 +60,11 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         returns (bytes32 messageId)
     {
         IBridgeAdapter adapter = localAdapters[bridgeType];
-        require(address(adapter) != address(0), "Invalid bridge type");
+        require(address(adapter) != address(0), NoLocalBridgeAdapter());
         bytes32 remoteAdapter = remoteAdapters[bridgeType][chainId];
-        require(remoteAdapter != bytes32(0), "No bridge type adapter for chain");
-        require(remoteRecipient != bytes32(0), "Invalid recipient");
-        require(amount > 0, "Amount must be >0");
+        require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
+        require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
+        require(amount > 0, InvalidAmount());
 
         // Do we need this check?
         // require(msg.value >= adapter.estimateBridgeFee(chainId, amount, bridgeParams), "Insufficient fee");
@@ -74,13 +87,13 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         external
         nonReentrant
     {
-        require(msg.sender == address(localAdapters[bridgeType]), "Only adapter");
-        require(remoteSender == remoteAdapters[bridgeType][chainId], "Invalid sender");
+        require(msg.sender == address(localAdapters[bridgeType]), OnlyLocalAdapter());
+        require(remoteSender == remoteAdapters[bridgeType][chainId], OnlyRemoteAdapter());
 
         Message memory message = abi.decode(messageData, (Message));
         address recipient = decodeOmnichainAddress(message.omnichainRecipient);
-        require(recipient != address(0), "Invalid recipient");
-        require(message.amount > 0, "Invalid amount");
+        require(recipient != address(0), InvalidRecipient());
+        require(message.amount > 0, InvalidAmount());
 
         _releaseTokens(recipient, message.amount);
 
@@ -91,8 +104,8 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
 
     function setLocalBridgeAdapter(uint16 bridgeType, IBridgeAdapter adapter) external onlyOwner {
         if (address(adapter) != address(0)) {
-            require(adapter.bridgeCoordinator() == address(this), "Mismatched coordinator");
-            require(adapter.bridgeType() == bridgeType, "Invalid adapter");
+            require(adapter.bridgeCoordinator() == address(this), CoordinatorMismatch());
+            require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
         }
         localAdapters[bridgeType] = adapter;
     }
