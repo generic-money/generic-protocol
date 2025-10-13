@@ -289,6 +289,7 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
 
     function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, address _newAdapter) public {
         vm.assume(_newAdapter != address(0));
+        vm.assume(_newAdapter != VM_ADDRESS);
 
         vm.mockCall(
             _newAdapter,
