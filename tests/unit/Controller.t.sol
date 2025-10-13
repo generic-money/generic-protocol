@@ -16,6 +16,7 @@ import {
 } from "../../src/controller/Controller.sol";
 import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
+import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
 
@@ -641,7 +642,7 @@ contract Controller_Deposit_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         controller.workaround_setMainVaultFor(asset, vault);
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector), "");
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
@@ -717,7 +718,7 @@ contract Controller_Deposit_Test is ControllerTest {
     function test_shouldMintSharesToReceiver() public {
         _mockVault(vault, asset, 1, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector, receiver, 1000e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector, receiver, 1000e18));
 
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
@@ -733,7 +734,7 @@ contract Controller_Mint_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         controller.workaround_setMainVaultFor(asset, vault);
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector), "");
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
@@ -808,7 +809,7 @@ contract Controller_Mint_Test is ControllerTest {
     function test_shouldMintSharesToReceiver() public {
         _mockVault(vault, asset, 1, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector, receiver, 1000e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector, receiver, 1000e18));
 
         vm.prank(vault);
         controller.mint(1000e18, receiver);
@@ -824,7 +825,7 @@ contract Controller_Withdraw_Test is ControllerTest {
 
     function setUp() public override {
         super.setUp();
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector), "");
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
@@ -952,7 +953,7 @@ contract Controller_Withdraw_Test is ControllerTest {
     function test_shouldBurnSharesFromOwner() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector, owner, spender, 100e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
@@ -968,7 +969,7 @@ contract Controller_Redeem_Test is ControllerTest {
 
     function setUp() public override {
         super.setUp();
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector), "");
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
@@ -1103,7 +1104,7 @@ contract Controller_Redeem_Test is ControllerTest {
     function test_shouldBurnSharesFromOwner() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector, owner, spender, 100e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);
