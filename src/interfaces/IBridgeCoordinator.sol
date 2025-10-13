@@ -6,7 +6,7 @@ interface IBridgeCoordinator {
         uint16 bridgeType,
         uint256 indexed destChainId,
         address indexed sender,
-        bytes32 indexed omnichainRecipient,
+        bytes32 indexed remoteRecipient,
         uint256 amount,
         bytes32 messageId
     );
@@ -14,7 +14,7 @@ interface IBridgeCoordinator {
     event BridgedInbound(
         uint16 bridgeType,
         uint256 indexed srcChainId,
-        bytes32 indexed omnichainSender,
+        bytes32 indexed remoteSender,
         address indexed recipient,
         uint256 amount,
         bytes32 messageId
@@ -23,7 +23,7 @@ interface IBridgeCoordinator {
     function bridge(
         uint16 bridgeType,
         uint256 chainId,
-        bytes32 omnichainRecipient,
+        bytes32 remoteRecipient,
         uint256 amount,
         bytes calldata bridgeParams
     )
@@ -34,7 +34,7 @@ interface IBridgeCoordinator {
     function settleInboundBridge(
         uint16 bridgeType,
         uint256 chainId,
-        bytes32 omnichainSender,
+        bytes32 remoteSender,
         bytes calldata message,
         bytes32 messageId
     )

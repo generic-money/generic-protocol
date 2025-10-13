@@ -19,6 +19,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteAdapters;
 
     struct Message {
+        bytes32 omnichainSender;
         bytes32 omnichainRecipient;
         uint256 amount;
     }
@@ -35,7 +36,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     function bridge(
         uint16 bridgeType,
         uint256 chainId,
-        bytes32 omnichainRecipient,
+        bytes32 remoteRecipient,
         uint256 amount,
         bytes calldata bridgeParams
     )
@@ -48,41 +49,41 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         require(address(adapter) != address(0), "Invalid bridge type");
         bytes32 remoteAdapter = remoteAdapters[bridgeType][chainId];
         require(remoteAdapter != bytes32(0), "No bridge type adapter for chain");
-        require(omnichainRecipient != bytes32(0), "Invalid recipient");
+        require(remoteRecipient != bytes32(0), "Invalid recipient");
         require(amount > 0, "Amount must be >0");
 
         // Do we need this check?
         // require(msg.value >= adapter.estimateBridgeFee(chainId, amount, bridgeParams), "Insufficient fee");
 
-        Message memory message = Message(omnichainRecipient, amount);
+        Message memory message = Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount);
         messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, abi.encode(message), bridgeParams);
 
         _restrictTokens(msg.sender, amount);
 
-        emit BridgedOutbound(bridgeType, chainId, msg.sender, omnichainRecipient, amount, messageId);
+        emit BridgedOutbound(bridgeType, chainId, msg.sender, remoteRecipient, amount, messageId);
     }
 
     function settleInboundBridge(
         uint16 bridgeType,
         uint256 chainId,
-        bytes32 omnichainSender,
-        bytes calldata message,
+        bytes32 remoteSender,
+        bytes calldata messageData,
         bytes32 messageId
     )
         external
         nonReentrant
     {
         require(msg.sender == address(localAdapters[bridgeType]), "Only adapter");
-        require(omnichainSender == remoteAdapters[bridgeType][chainId], "Invalid sender");
+        require(remoteSender == remoteAdapters[bridgeType][chainId], "Invalid sender");
 
-        Message memory decoded = abi.decode(message, (Message));
-        address recipient = decodeOmnichainAddress(decoded.omnichainRecipient);
+        Message memory message = abi.decode(messageData, (Message));
+        address recipient = decodeOmnichainAddress(message.omnichainRecipient);
         require(recipient != address(0), "Invalid recipient");
-        require(decoded.amount > 0, "Invalid amount");
+        require(message.amount > 0, "Invalid amount");
 
-        _releaseTokens(recipient, decoded.amount);
+        _releaseTokens(recipient, message.amount);
 
-        emit BridgedInbound(bridgeType, chainId, omnichainSender, recipient, decoded.amount, messageId);
+        emit BridgedInbound(bridgeType, chainId, message.omnichainSender, recipient, message.amount, messageId);
     }
 
     // Setters
