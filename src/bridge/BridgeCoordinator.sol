@@ -31,6 +31,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     error InvalidRecipient();
     error InvalidRemoteRecipient();
     error InvalidAmount();
+    error InsufficientFee();
     error OnlyLocalAdapter();
     error OnlyRemoteAdapter();
     error CoordinatorMismatch();
@@ -66,11 +67,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
 
-        // Do we need this check?
-        // require(msg.value >= adapter.estimateBridgeFee(chainId, amount, bridgeParams), "Insufficient fee");
+        bytes memory messageData = abi.encode(Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount));
+        require(msg.value >= adapter.estimateBridgeFee(chainId, messageData, bridgeParams), InsufficientFee());
 
-        Message memory message = Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount);
-        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, abi.encode(message), bridgeParams);
+        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
 
         _restrictTokens(msg.sender, amount);
 
