@@ -15,8 +15,8 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
 
     address public shareToken;
 
-    mapping(uint16 bridgeType => IBridgeAdapter) public localAdapters;
-    mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteAdapters;
+    mapping(uint16 bridgeType => IBridgeAdapter) public localBridgeAdapters;
+    mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteBridgeAdapters;
 
     struct Message {
         bytes32 omnichainSender;
@@ -60,9 +60,9 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         nonReentrant
         returns (bytes32 messageId)
     {
-        IBridgeAdapter adapter = localAdapters[bridgeType];
+        IBridgeAdapter adapter = localBridgeAdapters[bridgeType];
         require(address(adapter) != address(0), NoLocalBridgeAdapter());
-        bytes32 remoteAdapter = remoteAdapters[bridgeType][chainId];
+        bytes32 remoteAdapter = remoteBridgeAdapters[bridgeType][chainId];
         require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
@@ -74,7 +74,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
 
         _restrictTokens(msg.sender, amount);
 
-        emit BridgedOutbound(bridgeType, chainId, msg.sender, remoteRecipient, amount, messageId);
+        emit BridgedOut(bridgeType, chainId, msg.sender, remoteRecipient, amount, messageId);
     }
 
     function settleInboundBridge(
@@ -87,8 +87,8 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         external
         nonReentrant
     {
-        require(msg.sender == address(localAdapters[bridgeType]), OnlyLocalAdapter());
-        require(remoteSender == remoteAdapters[bridgeType][chainId], OnlyRemoteAdapter());
+        require(msg.sender == address(localBridgeAdapters[bridgeType]), OnlyLocalAdapter());
+        require(remoteSender == remoteBridgeAdapters[bridgeType][chainId], OnlyRemoteAdapter());
 
         Message memory message = abi.decode(messageData, (Message));
         address recipient = decodeOmnichainAddress(message.omnichainRecipient);
@@ -97,7 +97,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
 
         _releaseTokens(recipient, message.amount);
 
-        emit BridgedInbound(bridgeType, chainId, message.omnichainSender, recipient, message.amount, messageId);
+        emit BridgedIn(bridgeType, chainId, message.omnichainSender, recipient, message.amount, messageId);
     }
 
     // Setters
@@ -107,18 +107,18 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
             require(adapter.bridgeCoordinator() == address(this), CoordinatorMismatch());
             require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
         }
-        localAdapters[bridgeType] = adapter;
+        localBridgeAdapters[bridgeType] = adapter;
     }
 
-    function setRemoteAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner {
-        remoteAdapters[bridgeType][chainId] = adapter;
+    function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner {
+        remoteBridgeAdapters[bridgeType][chainId] = adapter;
     }
 
     // Getters
 
     function supportsBridgeTypeFor(uint16 bridgeType, uint256 chainId) external view returns (bool) {
-        bool localAdapter = address(localAdapters[bridgeType]) != address(0);
-        bool remoteAdapter = remoteAdapters[bridgeType][chainId] != bytes32(0);
+        bool localAdapter = address(localBridgeAdapters[bridgeType]) != address(0);
+        bool remoteAdapter = remoteBridgeAdapters[bridgeType][chainId] != bytes32(0);
         return localAdapter && remoteAdapter;
     }
 
