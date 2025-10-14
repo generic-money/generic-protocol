@@ -137,7 +137,7 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         internal
         returns (uint256 toAmount)
     {
-        // Calculate minimum overall protocol backing value after rebalance to limit slippage
+        // Store original backing value for slippage calculations
         uint256 originalBackingValue = backingAssetsValue();
 
         IControlledVault(fromVault).controllerWithdraw(fromAsset, fromAmount, address(_swapper));
@@ -148,9 +148,11 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         require(toAmount >= minToAmount, Rebalance_SlippageTooHigh());
         // Check overall protocol backing value to ensure slippage is within acceptable range
         uint256 newBackingValue = backingAssetsValue();
-        uint256 minBackingValue = originalBackingValue.mulDiv(MAX_BPS - maxProtocolRebalanceSlippage, MAX_BPS);
-        require(newBackingValue >= minBackingValue, Rebalance_SlippageTooHigh());
-        // Loss in backing value must not exceed safety buffer
-        require(newBackingValue + safetyBuffer >= originalBackingValue, Rebalance_SlippageTooHigh());
+        require(
+            newBackingValue >= originalBackingValue.mulDiv(MAX_BPS - maxProtocolRebalanceSlippage, MAX_BPS),
+            Rebalance_SlippageTooHigh()
+        );
+        // Slippage loss must not exceed safety buffer
+        require(_safetyBuffer(newBackingValue) > 0, Rebalance_SlippageTooHigh());
     }
 }
