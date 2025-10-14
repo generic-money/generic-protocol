@@ -221,7 +221,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
-    function testFuzz_shouldTransferTokens(address _recipient, uint256 amount) public {
+    function testFuzz_shouldUnlockTokens(address _recipient, uint256 amount) public {
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
