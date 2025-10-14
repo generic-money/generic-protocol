@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity >=0.8.0;
 
-// TODO: Add the function params in the natspec
 /**
  * @title IBridgeAdapter
  * @notice Standard interface that all bridge adapters must implement to integrate with the BridgeCoordinator
