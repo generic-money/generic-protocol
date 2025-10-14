@@ -132,7 +132,7 @@ contract LineaBridgeAdapter is BaseAdapter, AccessControl {
     function estimateBridgeFee(uint256, bytes calldata, bytes calldata) public pure returns (uint256 nativeFee) {
         // IMPORTANT: This is hardcoded to 0 because both Linea and Status sponsor transaction on their end.
         // The transactions sponsored on Linea can spend up to 250k gas, more than a million on Status end, which is
-        // lower than the expected execution from our L2 proxy.
+        // higher than the expected execution from our L2 proxy.
         return 0;
     }
 }
