@@ -163,6 +163,20 @@ contract LineaBridgeAdapterTest is Test {
         assertEq(adapter.messageServiceToChainId(IMessageService(address(replacement))), L2_CHAIN_ID);
     }
 
+    function test_setMessageService_revokesPreviousService() public {
+        _registerMessageService(L2_CHAIN_ID, messageService);
+
+        MockMessageService replacement = new MockMessageService();
+        vm.prank(admin);
+        adapter.setMessageService(IMessageService(address(replacement)), L2_CHAIN_ID);
+
+        bytes memory messageData = abi.encodePacked(uint256(1));
+
+        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        vm.prank(address(messageService));
+        adapter.settleInboundBridge(messageData);
+    }
+
     function test_bridge_revertsWhenCallerNotCoordinator() public {
         bytes memory payload = abi.encodePacked(uint256(123));
         vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);

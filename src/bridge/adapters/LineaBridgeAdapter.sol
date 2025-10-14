@@ -77,6 +77,12 @@ contract LineaBridgeAdapter is BaseAdapter, AccessControl {
         }
 
         emit MessageServiceConfigured(_chainId, address(chainIdToMessageService[_chainId]), address(_messageService));
+
+        // We need to clean up the previous messageService if it exists
+        IMessageService previousService = chainIdToMessageService[_chainId];
+        if (address(previousService) != address(0)) {
+            messageServiceToChainId[previousService] = 0;
+        }
         messageServiceToChainId[_messageService] = _chainId;
         chainIdToMessageService[_chainId] = _messageService;
     }
@@ -100,6 +106,8 @@ contract LineaBridgeAdapter is BaseAdapter, AccessControl {
         uint256 fee = estimateBridgeFee(chainId, message, bridgeParams);
 
         IMessageService messageService = chainIdToMessageService[chainId];
+        if (address(messageService) == address(0)) revert InvalidZeroAddress();
+
         messageId = bytes32(messageService.nextMessageNumber());
 
         messageService.sendMessage{ value: fee }(address(uint160(uint256(remoteAdapter))), fee, calldata_);
