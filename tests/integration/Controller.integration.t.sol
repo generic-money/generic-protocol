@@ -356,7 +356,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         controller.setProtocolFee(2000); // 20%
 
         // Distribute yield
-        uint256 yield = controller.distributeYield({ safetyBufferIncrease: 5e18 });
+        controller.setSafetyBufferYieldDeduction(5e18);
+        uint256 yield = controller.distributeYield();
 
         assertApproxEqRel(yield, 12e18, errDelta);
 
@@ -377,7 +378,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         vm.stopPrank();
 
         // Distribute yield
-        yield = controller.distributeYield({ safetyBufferIncrease: 1e18 }); // new safety buffer is 6e18
+        controller.setSafetyBufferYieldDeduction(6e18);
+        yield = controller.distributeYield(); // new safety buffer is 6e18
 
         assertApproxEqRel(yield, 15.2e18, errDelta);
 
