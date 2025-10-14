@@ -24,6 +24,34 @@ contract Controller_AccountingLogic_BackingAssetsValue_Test is Controller_Accoun
     }
 }
 
+contract Controller_AccountingLogic_SafetyBuffer_Test is Controller_AccountingLogic_Test {
+    function test_shouldReturnZero_whenNoVaults() public {
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(0));
+
+        assertEq(controller.safetyBuffer(), 0);
+    }
+
+    function test_shouldReturnZero_whenBackingValueLessOrEqualToTotalSupply() public {
+        _mockVault(makeAddr("vault1"), makeAddr("asset1"), 100e18, makeAddr("feed1"), 1e8, 8);
+        _mockVault(makeAddr("vault2"), makeAddr("asset2"), 200e18, makeAddr("feed2"), 1e8, 8);
+        _mockVault(makeAddr("vault3"), makeAddr("asset3"), 300e18, makeAddr("feed3"), 1e8, 8);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(601e18));
+
+        assertEq(controller.safetyBuffer(), 0);
+    }
+
+    function test_shouldReturnSafetyBuffer_whenBackingValueGreaterThanTotalSupply() public {
+        _mockVault(makeAddr("vault1"), makeAddr("asset1"), 100e18, makeAddr("feed1"), 1e8, 8);
+        _mockVault(makeAddr("vault2"), makeAddr("asset2"), 200e18, makeAddr("feed2"), 1e8, 8);
+        _mockVault(makeAddr("vault3"), makeAddr("asset3"), 300e18, makeAddr("feed3"), 1e8, 8);
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(550e18));
+
+        assertEq(controller.safetyBuffer(), 50e18);
+    }
+}
+
 contract Controller_AccountingLogic_AssetDepositPrice_Test is Controller_AccountingLogic_Test {
     address asset = makeAddr("asset1");
     address feed = makeAddr("feed1");
