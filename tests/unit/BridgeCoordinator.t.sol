@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.29;
+
+import { Test } from "forge-std/Test.sol";
+
+import { Initializable } from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import { OwnableUpgradeable as Ownable } from "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+
+import { BridgeCoordinator, IBridgeCoordinator, IBridgeAdapter, IERC20 } from "../../src/bridge/BridgeCoordinator.sol";
+
+import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
+
+abstract contract BridgeCoordinatorTest is Test {
+    BridgeCoordinatorHarness coordinator;
+
+    address share = makeAddr("share");
+    address owner = makeAddr("owner");
+    address sender = makeAddr("sender");
+    bytes32 remoteSender = bytes32(uint256(uint160(makeAddr("remoteSender"))));
+    address recipient = makeAddr("recipient");
+    bytes32 remoteRecipient = bytes32(uint256(uint160(makeAddr("remoteRecipient"))));
+    bytes32 messageId = keccak256("messageId");
+
+    uint16 bridgeType = 7;
+    uint256 remoteChainId = 42;
+    address localAdapter = makeAddr("localAdapter");
+    bytes32 remoteAdapter = bytes32(uint256(uint160(makeAddr("remoteAdapter"))));
+
+    function _resetInitializableStorageSlot() internal {
+        // reset the Initializable storage slot to allow usage of deployed instance in tests
+        vm.store(address(coordinator), coordinator.exposed_initializableStorageSlot(), bytes32(0));
+    }
+
+    function setUp() public virtual {
+        coordinator = new BridgeCoordinatorHarness();
+        _resetInitializableStorageSlot();
+        coordinator.initialize(share, owner);
+
+        vm.mockCall(
+            localAdapter,
+            abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector),
+            abi.encode(address(coordinator))
+        );
+        vm.mockCall(localAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(bridgeType));
+        vm.mockCall(localAdapter, abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector), abi.encode(0));
+        vm.mockCall(localAdapter, abi.encodeWithSelector(IBridgeAdapter.bridge.selector), abi.encode(messageId));
+
+        vm.mockCall(share, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
+        vm.mockCall(share, abi.encodeWithSelector(IERC20.transferFrom.selector), abi.encode(true));
+
+        vm.startPrank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(localAdapter));
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
+        vm.stopPrank();
+    }
+}
+
+contract BridgeCoordinator_Constructor_Test is BridgeCoordinatorTest {
+    function test_shouldDisableInitializers() public {
+        coordinator = new BridgeCoordinatorHarness();
+        bytes32 initializableSlotValue = vm.load(address(coordinator), coordinator.exposed_initializableStorageSlot());
+        assertEq(uint64(uint256(initializableSlotValue)), type(uint64).max);
+    }
+}
+
+contract BridgeCoordinator_Initialize_Test is BridgeCoordinatorTest {
+    function setUp() public override {
+        coordinator = new BridgeCoordinatorHarness();
+        _resetInitializableStorageSlot();
+    }
+
+    function testFuzz_shouldSetShareTokenAndOwner(address _share, address _owner) public {
+        vm.assume(_share != address(0));
+        vm.assume(_owner != address(0));
+
+        coordinator.initialize(_share, _owner);
+
+        assertEq(coordinator.shareToken(), _share);
+        assertEq(coordinator.owner(), _owner);
+    }
+
+    function test_shouldRevertIfZeroShareToken() public {
+        vm.expectRevert(BridgeCoordinator.ZeroShareToken.selector);
+        coordinator.initialize(address(0), owner);
+    }
+
+    function test_shouldRevertIfZeroOwner() public {
+        vm.expectRevert(BridgeCoordinator.ZeroOwner.selector);
+        coordinator.initialize(share, address(0));
+    }
+
+    function test_shouldRevertIfAlreadyInitialized() public {
+        coordinator.initialize(share, owner);
+
+        vm.expectRevert(Initializable.InvalidInitialization.selector);
+        coordinator.initialize(share, owner);
+    }
+}
+
+contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
+    function test_shouldRevert_whenNoLocalAdapter() public {
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0))); // remove local adapter
+
+        vm.expectRevert(BridgeCoordinator.NoLocalBridgeAdapter.selector);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
+    }
+
+    function test_shouldRevert_whenNoRemoteAdapter() public {
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0)); // remove remote adapter
+
+        vm.expectRevert(BridgeCoordinator.NoRemoteBridgeAdapter.selector);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
+    }
+
+    function test_shouldRevert_whenRemoteRecipientIsZero() public {
+        vm.expectRevert(BridgeCoordinator.InvalidRemoteRecipient.selector);
+        coordinator.bridge(bridgeType, remoteChainId, bytes32(0), 1, "");
+    }
+
+    function test_shouldRevert_whenAmountIsZero() public {
+        vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 0, "");
+    }
+
+    function testFuzz_shouldRevert_whenBridgeFeeIsInsufficient(uint256 fee) public {
+        vm.mockCall(
+            localAdapter, abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector), abi.encode(1 ether)
+        );
+        fee = bound(fee, 0, 1 ether - 1);
+
+        deal(address(this), fee);
+
+        vm.expectRevert(BridgeCoordinator.InsufficientFee.selector);
+        coordinator.bridge{ value: fee }(bridgeType, remoteChainId, remoteRecipient, 1, "");
+    }
+
+    function testFuzz_shouldCallBridgeOnLocalAdapter(uint256 fee, uint256 amount, bytes calldata bridgeParams) public {
+        vm.assume(amount > 0);
+
+        vm.mockCall(
+            localAdapter, abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector), abi.encode(1 ether)
+        );
+        fee = bound(fee, 1 ether, 10 ether);
+
+        deal(sender, fee);
+
+        vm.expectCall(
+            localAdapter,
+            fee,
+            abi.encodeWithSelector(
+                IBridgeAdapter.bridge.selector,
+                remoteChainId,
+                remoteAdapter,
+                abi.encode(
+                    BridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
+                ),
+                bridgeParams
+            )
+        );
+
+        vm.prank(sender);
+        coordinator.bridge{ value: fee }(bridgeType, remoteChainId, remoteRecipient, amount, bridgeParams);
+    }
+
+    function testFuzz_shouldLockTokens(uint256 amount) public {
+        vm.assume(amount > 0);
+
+        vm.expectCall(share, abi.encodeWithSelector(IERC20.transferFrom.selector, sender, address(coordinator), amount));
+
+        vm.prank(sender);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, amount, "");
+    }
+
+    function test_shouldReturnMessageId() public {
+        bytes32 returnedMessageId = coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
+
+        assertEq(returnedMessageId, messageId);
+    }
+
+    function testFuzz_shouldEmit_BridgedOut(uint256 amount) public {
+        vm.assume(amount > 0);
+
+        vm.expectEmit();
+        emit IBridgeCoordinator.BridgedOut(bridgeType, remoteChainId, sender, remoteRecipient, amount, messageId);
+
+        vm.prank(sender);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, amount, "");
+    }
+}
+
+contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
+    bytes messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
+
+    function test_shouldRevert_whenCallerNotLocalAdapter() public {
+        vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
+        vm.prank(makeAddr("notLocalAdapter"));
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldRevert_whenRemoteSenderNotRemoteAdapter() public {
+        vm.expectRevert(BridgeCoordinator.OnlyRemoteAdapter.selector);
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, bytes32(uint256(123_321)), messageData, messageId);
+    }
+
+    function test_shouldRevert_whenRecipientIsZero() public {
+        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(0), 500));
+
+        vm.expectRevert(BridgeCoordinator.InvalidRecipient.selector);
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldRevert_whenAmountIsZero() public {
+        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
+
+        vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function testFuzz_shouldTransferTokens(address _recipient, uint256 amount) public {
+        vm.assume(_recipient != address(0));
+        vm.assume(amount > 0);
+
+        messageData =
+            abi.encode(BridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
+
+        vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldEmit_BridgedIn() public {
+        vm.expectEmit();
+        emit IBridgeCoordinator.BridgedIn(bridgeType, remoteChainId, remoteSender, recipient, 500, messageId);
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+}
+
+contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
+    address newAdapter = makeAddr("newAdapter");
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.mockCall(
+            newAdapter,
+            abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector),
+            abi.encode(address(coordinator))
+        );
+        vm.mockCall(newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(bridgeType));
+    }
+
+    function test_shouldRevert_whenCallerNotOwner() public {
+        address notOwner = makeAddr("notOwner");
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
+        vm.prank(notOwner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
+    }
+
+    function testFuzz_shouldRevert_whenCoordinatorMismatch_whenAdapterNotZero(address notCoordinator) public {
+        vm.assume(notCoordinator != address(coordinator));
+
+        vm.mockCall(
+            newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector), abi.encode(notCoordinator)
+        );
+
+        vm.expectRevert(BridgeCoordinator.CoordinatorMismatch.selector);
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
+    }
+
+    function testFuzz_shouldRevert_whenBridgeTypeMismatch_whenAdapterNotZero(uint16 badBridgeType) public {
+        vm.assume(badBridgeType != bridgeType);
+
+        vm.mockCall(newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(badBridgeType));
+
+        vm.expectRevert(BridgeCoordinator.BridgeTypeMismatch.selector);
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
+    }
+
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, address _newAdapter) public {
+        vm.assume(_newAdapter != address(0));
+        vm.assume(_newAdapter != VM_ADDRESS);
+
+        vm.mockCall(
+            _newAdapter,
+            abi.encodeWithSelector(IBridgeAdapter.bridgeCoordinator.selector),
+            abi.encode(address(coordinator))
+        );
+        vm.mockCall(_newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(_bridgeType));
+
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter));
+
+        assertEq(address(coordinator.localBridgeAdapters(_bridgeType)), _newAdapter);
+    }
+
+    function test_shouldRemoveAdapter_whenAdapterZero() public {
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
+
+        assertEq(address(coordinator.localBridgeAdapters(bridgeType)), address(0));
+    }
+}
+
+contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
+    bytes32 newAdapter = bytes32(uint256(uint160(makeAddr("newAdapter"))));
+
+    function test_shouldRevert_whenCallerNotOwner() public {
+        address notOwner = makeAddr("notOwner");
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
+        vm.prank(notOwner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
+    }
+
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(
+        uint16 _bridgeType,
+        uint256 _chainId,
+        address _newAdapter
+    )
+        public
+    {
+        vm.assume(_newAdapter != address(0));
+        newAdapter = bytes32(uint256(uint160(_newAdapter)));
+
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter);
+
+        assertEq(coordinator.remoteBridgeAdapters(_bridgeType, _chainId), newAdapter);
+    }
+
+    function test_shouldRemoveAdapter_whenAdapterZero() public {
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
+
+        assertEq(coordinator.remoteBridgeAdapters(bridgeType, remoteChainId), bytes32(0));
+    }
+}
+
+contract BridgeCoordinator_SupportsBridgeTypeFor_Test is BridgeCoordinatorTest {
+    function test_shouldReturnTrue_whenLocalAndRemoteAdaptersSet() public view {
+        assertTrue(coordinator.supportsBridgeTypeFor(bridgeType, remoteChainId));
+    }
+
+    function test_shouldReturnFalse_whenLocalAdapterNotSet() public view {
+        assertFalse(coordinator.supportsBridgeTypeFor(bridgeType + 1, remoteChainId));
+    }
+
+    function test_shouldReturnFalse_whenRemoteAdapterNotSet() public view {
+        assertFalse(coordinator.supportsBridgeTypeFor(bridgeType, remoteChainId + 1));
+    }
+}
+
+contract BridgeCoordinator_EncodeDecodeOmnichainAddress_Test is BridgeCoordinatorTest {
+    function testFuzz_shouldReturnEncodedAddress(address addr) public view {
+        bytes32 oAddr = coordinator.encodeOmnichainAddress(addr);
+
+        assertEq(oAddr, bytes32(uint256(uint160(addr))));
+    }
+
+    function testFuzz_shouldReturnDecodedAddress(bytes32 oAddr) public view {
+        address addr = coordinator.decodeOmnichainAddress(oAddr);
+
+        assertEq(addr, address(uint160(uint256(oAddr))));
+    }
+
+    function testFuzz_shouldReturnSameAddress_whenEncodeThenDecode(address addr) public view {
+        bytes32 oAddr = coordinator.encodeOmnichainAddress(addr);
+        address decodedAddr = coordinator.decodeOmnichainAddress(oAddr);
+
+        assertEq(decodedAddr, addr);
+    }
+}
