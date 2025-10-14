@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.29;
+
+import { Test } from "forge-std/Test.sol";
+
+import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
+
+import { LineaBridgeAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
+import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { IBridgeAdapter } from "../../src/interfaces/IBridgeAdapter.sol";
+import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
+
+contract MockBridgeCoordinator is IBridgeCoordinator {
+    uint16 public lastBridgeType;
+    uint256 public lastChainId;
+    bytes32 public lastRemoteSender;
+    bytes public lastMessage;
+    bytes32 public lastMessageId;
+    uint256 public settleInboundCount;
+
+    function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable override returns (bytes32) {
+        revert("bridge: not implemented");
+    }
+
+    function settleInboundBridge(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 remoteSender,
+        bytes calldata message,
+        bytes32 messageId
+    )
+        external
+        override
+    {
+        lastBridgeType = bridgeType;
+        lastChainId = chainId;
+        lastRemoteSender = remoteSender;
+        lastMessage = message;
+        lastMessageId = messageId;
+        settleInboundCount++;
+    }
+}
+
+contract MockMessageService is IMessageService {
+    address public senderValue;
+    uint256 public nextMessageNumberValue = 1;
+
+    address public lastTo;
+    uint256 public lastFee;
+    bytes public lastCalldata;
+    uint256 public lastValue;
+    uint256 public sendCount;
+
+    function setSender(address newSender) external {
+        senderValue = newSender;
+    }
+
+    function setNextMessageNumber(uint256 newValue) external {
+        nextMessageNumberValue = newValue;
+    }
+
+    function claimMessage(
+        address,
+        address,
+        uint256,
+        uint256,
+        address payable,
+        bytes calldata,
+        uint256
+    )
+        external
+        pure
+        override
+    {
+        revert("claimMessage: not implemented");
+    }
+
+    function sendMessage(address _to, uint256 _fee, bytes calldata _calldata) external payable override {
+        lastValue = msg.value;
+        lastTo = _to;
+        lastFee = _fee;
+        lastCalldata = _calldata;
+        sendCount++;
+        nextMessageNumberValue++;
+    }
+
+    function sender() external view override returns (address) {
+        return senderValue;
+    }
+
+    function nextMessageNumber() external view override returns (uint256) {
+        return nextMessageNumberValue;
+    }
+}
+
+contract LineaBridgeAdapterTest is Test {
+    MockBridgeCoordinator internal coordinator;
+    LineaBridgeAdapter internal adapter;
+    MockMessageService internal messageService;
+
+    address internal admin = makeAddr("admin");
+    uint16 internal constant BRIDGE_TYPE = 7;
+    uint256 internal constant L2_CHAIN_ID = 110;
+    address internal constant REMOTE_ADDRESS = address(0xBEEF);
+    bytes32 internal constant REMOTE_ADAPTER = bytes32(uint256(uint160(REMOTE_ADDRESS)));
+
+    function setUp() public {
+        coordinator = new MockBridgeCoordinator();
+        adapter = new LineaBridgeAdapter(BRIDGE_TYPE, IBridgeCoordinator(address(coordinator)), admin);
+        messageService = new MockMessageService();
+    }
+
+    function _registerMessageService(uint256 chainId, MockMessageService svc) internal {
+        vm.prank(admin);
+        adapter.setMessageService(IMessageService(address(svc)), chainId);
+    }
+
+    function test_constructor_revertsWhenAdminZero() public {
+        vm.expectRevert(LineaBridgeAdapter.InvalidZeroAddress.selector);
+        new LineaBridgeAdapter(BRIDGE_TYPE, IBridgeCoordinator(address(coordinator)), address(0));
+    }
+
+    function test_constructor_grantsRolesToAdmin() public view {
+        assertTrue(adapter.hasRole(adapter.DEFAULT_ADMIN_ROLE(), admin));
+        assertTrue(adapter.hasRole(adapter.LINEA_BRIDGE_ADMIN_ROLE(), admin));
+    }
+
+    function test_setMessageService_revertsWhenCallerMissingRole() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector,
+                address(this),
+                adapter.LINEA_BRIDGE_ADMIN_ROLE()
+            )
+        );
+        adapter.setMessageService(IMessageService(address(messageService)), L2_CHAIN_ID);
+    }
+
+    function test_setMessageService_revertsOnZeroAddress() public {
+        vm.prank(admin);
+        vm.expectRevert(LineaBridgeAdapter.InvalidZeroAddress.selector);
+        adapter.setMessageService(IMessageService(address(0)), L2_CHAIN_ID);
+    }
+
+    function test_setMessageService_updatesMappingsAndEmitsEvent() public {
+        vm.expectEmit(true, true, true, true);
+        emit LineaBridgeAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(0), address(messageService));
+
+        vm.prank(admin);
+        adapter.setMessageService(IMessageService(address(messageService)), L2_CHAIN_ID);
+
+        assertEq(address(adapter.chainIdToMessageService(L2_CHAIN_ID)), address(messageService));
+        assertEq(adapter.messageServiceToChainId(IMessageService(address(messageService))), L2_CHAIN_ID);
+
+        MockMessageService replacement = new MockMessageService();
+        vm.expectEmit(true, true, true, true);
+        emit LineaBridgeAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(messageService), address(replacement));
+
+        vm.prank(admin);
+        adapter.setMessageService(IMessageService(address(replacement)), L2_CHAIN_ID);
+
+        assertEq(address(adapter.chainIdToMessageService(L2_CHAIN_ID)), address(replacement));
+        assertEq(adapter.messageServiceToChainId(IMessageService(address(replacement))), L2_CHAIN_ID);
+    }
+
+    function test_bridge_revertsWhenCallerNotCoordinator() public {
+        bytes memory payload = abi.encodePacked(uint256(123));
+        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
+    }
+
+    function test_bridge_forwardsMessageAndReturnsId() public {
+        _registerMessageService(L2_CHAIN_ID, messageService);
+        messageService.setNextMessageNumber(555);
+
+        bytes memory payload = abi.encode(
+            IBridgeCoordinator.Message({
+                omnichainSender: bytes32(uint256(uint160(makeAddr("sender")))),
+                omnichainRecipient: bytes32(uint256(uint160(makeAddr("recipient")))),
+                amount: 42
+            })
+        );
+
+        vm.prank(address(coordinator));
+        bytes32 messageId = adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
+
+        assertEq(messageId, bytes32(uint256(555)));
+        assertEq(messageService.lastTo(), address(uint160(uint256(REMOTE_ADAPTER))));
+        assertEq(messageService.lastFee(), 0);
+        assertEq(messageService.lastValue(), 0);
+        assertEq(messageService.lastCalldata(), abi.encodeCall(IBridgeAdapter.settleInboundBridge, (payload)));
+        assertEq(messageService.sendCount(), 1);
+    }
+
+    function test_settleInboundBridge_revertsWhenUnregisteredService() public {
+        bytes memory messageData = abi.encodePacked(uint256(1));
+
+        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        vm.prank(makeAddr("randomService"));
+        adapter.settleInboundBridge(messageData);
+    }
+
+    function test_settleInboundBridge_notifiesCoordinator() public {
+        _registerMessageService(L2_CHAIN_ID, messageService);
+
+        address remoteSender = makeAddr("remote");
+        messageService.setSender(remoteSender);
+
+        bytes memory messageData = abi.encode(
+            IBridgeCoordinator.Message({
+                omnichainSender: bytes32(uint256(uint160(makeAddr("origin")))),
+                omnichainRecipient: bytes32(uint256(uint160(makeAddr("l2Recipient")))),
+                amount: 100
+            })
+        );
+
+        vm.prank(address(messageService));
+        adapter.settleInboundBridge(messageData);
+
+        assertEq(coordinator.settleInboundCount(), 1);
+        assertEq(coordinator.lastBridgeType(), BRIDGE_TYPE);
+        assertEq(coordinator.lastChainId(), L2_CHAIN_ID);
+        assertEq(coordinator.lastMessage(), messageData);
+        assertEq(coordinator.lastRemoteSender(), bytes32(uint256(uint160(remoteSender))));
+        assertEq(
+            coordinator.lastMessageId(), keccak256(abi.encodePacked(L2_CHAIN_ID, address(messageService), messageData))
+        );
+    }
+
+    function test_estimateBridgeFee_returnsZero() public view {
+        assertEq(adapter.estimateBridgeFee(1, bytes("payload"), ""), 0);
+    }
+}
