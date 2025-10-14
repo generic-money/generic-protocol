@@ -154,7 +154,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
                 remoteChainId,
                 remoteAdapter,
                 abi.encode(
-                    BridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
+                    IBridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
                 ),
                 bridgeParams
             )
@@ -191,7 +191,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
 }
 
 contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
-    bytes messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
+    bytes messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
 
     function test_shouldRevert_whenCallerNotLocalAdapter() public {
         vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
@@ -206,7 +206,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenRecipientIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(0), 500));
+        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(0), 500));
 
         vm.expectRevert(BridgeCoordinator.InvalidRecipient.selector);
         vm.prank(localAdapter);
@@ -214,7 +214,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenAmountIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
+        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
 
         vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
         vm.prank(localAdapter);
@@ -226,7 +226,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         vm.assume(amount > 0);
 
         messageData =
-            abi.encode(BridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
+            abi.encode(IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 

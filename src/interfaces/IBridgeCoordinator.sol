@@ -20,6 +20,12 @@ interface IBridgeCoordinator {
         bytes32 messageId
     );
 
+    struct Message {
+        bytes32 omnichainSender;
+        bytes32 omnichainRecipient;
+        uint256 amount;
+    }
+
     function bridge(
         uint16 bridgeType,
         uint256 chainId,

@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity >=0.8.0;
 
+// TODO: Add the function params in the natspec
 /**
  * @title IBridgeAdapter
  * @notice Standard interface that all bridge adapters must implement to integrate with the BridgeCoordinator
  * @dev Adapters handle message passing, not token management. The coordinator controls routing and permissions.
  */
 interface IBridgeAdapter {
+    /**
+     * @notice Dispatches an outbound message through the underlying bridge implementation.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param remoteAdapter Encoded address or identifier of the remote adapter endpoint.
+     * @param message Payload forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
+     * @return messageId Identifier returned by the bridge transport for reconciliation.
+     */
     function bridge(
         uint256 chainId,
-        bytes32 receiver,
+        bytes32 remoteAdapter,
         bytes calldata message,
         bytes calldata bridgeParams
     )
@@ -17,6 +26,13 @@ interface IBridgeAdapter {
         payable
         returns (bytes32 messageId);
 
+    /**
+     * @notice Quotes the native fee required to execute a bridge call.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param message Payload that will be forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to configure the bridge call.
+     * @return nativeFee Amount of native currency that must be supplied alongside the call.
+     */
     function estimateBridgeFee(
         uint256 chainId,
         bytes calldata message,
@@ -39,4 +55,11 @@ interface IBridgeAdapter {
      * @return The address of the ShareBridgeCoordinator contract
      */
     function bridgeCoordinator() external view returns (address);
+
+    /**
+     * @notice Receives a call from the message bridge to mint/redeem the shares
+     * @dev This function is the one to call for intrabridge messaging
+     * @param message Encoded payload delivered by the transport, to be forwarded to the coordinator.
+     */
+    function settleInboundBridge(bytes calldata message) external;
 }

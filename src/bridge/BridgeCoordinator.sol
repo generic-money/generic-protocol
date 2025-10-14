@@ -18,12 +18,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     mapping(uint16 bridgeType => IBridgeAdapter) public localBridgeAdapters;
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteBridgeAdapters;
 
-    struct Message {
-        bytes32 omnichainSender;
-        bytes32 omnichainRecipient;
-        uint256 amount;
-    }
-
     error ZeroShareToken();
     error ZeroOwner();
     error NoLocalBridgeAdapter();
