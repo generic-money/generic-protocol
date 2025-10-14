@@ -147,6 +147,7 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @return The calculated safety buffer amount
      */
     function _safetyBuffer(uint256 backingValue) internal view returns (uint256) {
-        return backingValue > _share.totalSupply() ? backingValue - _share.totalSupply() : 0;
+        uint256 totalSupply = _share.totalSupply();
+        return backingValue > totalSupply ? backingValue - totalSupply : 0;
     }
 }
