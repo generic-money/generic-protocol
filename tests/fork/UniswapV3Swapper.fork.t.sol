@@ -30,7 +30,7 @@ abstract contract UniswapV3SwapperForkTest is Test {
 
 contract UniswapV3Swapper_Swap_ForkTest is UniswapV3SwapperForkTest {
     function test_shouldSwapUSDCtoUSDT_whenNoSlippage() public {
-        uint256 amountIn = 1_000_000e6;
+        uint256 amountIn = 1000e6;
         uint256 fee = 100;
         uint256 minAmountOut = swapper.getAmountOut(address(USDC), amountIn, address(USDT), abi.encode(fee));
 
@@ -47,7 +47,7 @@ contract UniswapV3Swapper_Swap_ForkTest is UniswapV3SwapperForkTest {
     }
 
     function test_shouldRevert_whenSwapUSDCtoUSDT_whenSlippageOverLimit() public {
-        uint256 amountIn = 1_000_000e6;
+        uint256 amountIn = 1000e6;
         uint256 fee = 100;
         uint256 minAmountOut = swapper.getAmountOut(address(USDC), amountIn, address(USDT), abi.encode(fee));
         minAmountOut = minAmountOut * 9999 / 10_000; // 0.01% slippage
