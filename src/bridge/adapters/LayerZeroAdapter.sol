@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.29;
+
+import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
+
+/**
+ * @title LayerZeroAdapter
+ * @notice Bridge adapter using LayerZero's OApp for cross-chain messaging
+ * @dev Handles message passing only - does NOT hold or manage tokens
+ */
+abstract contract LayerZeroAdapter is BaseAdapter {
+    constructor(IBridgeCoordinator _coordinator) BaseAdapter(0, _coordinator) { }
+
+    function bridge(
+        uint256 chainId,
+        bytes32 receiver,
+        bytes calldata message,
+        bytes calldata bridgeParams
+    )
+        external
+        payable
+        returns (bytes32 messageId)
+    {
+        return bytes32(0);
+    }
+
+    function estimateBridgeFee(
+        uint256 chainId,
+        bytes calldata message,
+        bytes calldata bridgeParams
+    )
+        external
+        view
+        returns (uint256 nativeFee)
+    {
+        return 0;
+    }
+}
