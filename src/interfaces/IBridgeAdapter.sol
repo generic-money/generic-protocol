@@ -7,6 +7,15 @@ pragma solidity >=0.8.0;
  * @dev Adapters handle message passing, not token management. The coordinator controls routing and permissions.
  */
 interface IBridgeAdapter {
+    /**
+     * @notice Sends a message to a specified chain through the bridge protocol
+     * @dev The adapter handles protocol-specific message encoding and transmission
+     * @param chainId The destination chain ID where the message should be sent
+     * @param receiver The address (as bytes32) that will receive the message on the destination chain
+     * @param message The encoded message data to be transmitted
+     * @param bridgeParams Protocol-specific parameters required for the bridge operation
+     * @return messageId A unique identifier for tracking the bridged message
+     */
     function bridge(
         uint256 chainId,
         bytes32 receiver,
@@ -17,6 +26,14 @@ interface IBridgeAdapter {
         payable
         returns (bytes32 messageId);
 
+    /**
+     * @notice Estimates the native token fee required to bridge a message to the specified chain
+     * @dev Used by the coordinator to calculate costs before executing bridge operations
+     * @param chainId The destination chain ID for fee estimation
+     * @param message The message data that would be bridged (affects fee calculation)
+     * @param bridgeParams Protocol-specific parameters that may affect fee calculation
+     * @return nativeFee The estimated fee in native tokens (wei) required for the bridge operation
+     */
     function estimateBridgeFee(
         uint256 chainId,
         bytes calldata message,
