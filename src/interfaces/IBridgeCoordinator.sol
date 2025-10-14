@@ -45,7 +45,8 @@ interface IBridgeCoordinator {
 
     /**
      * @notice Bridges shares to another chain using the specified bridge protocol
-     * @dev Restricts (lock or burn) shares on this chain and sends a message to mint equivalent shares on destination chain
+     * @dev Restricts (lock or burn) shares on this chain and sends a message to release equivalent shares
+     * on destination chain
      * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
      * @param chainId The destination chain ID
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
