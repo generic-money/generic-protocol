@@ -1,82 +1,84 @@
-# Contract Specification: ShareBridgeCoordinator
+# Contract Specification: BridgeCoordinator
 
 ## 1. Purpose & Context
-ShareBridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum mainnet and orchestrates message dispatch to rollup-specific adapters (e.g., LayerZero). It never burns; it only locks and unlocks the share token, keeping total supply consistent with the mainnet vault system described in `specs/whitepaper-0.4.md`.
+BridgeCoordinator escrows the canonical ERC-7575 share token on Ethereum mainnet and orchestrates message dispatch to rollup-specific adapters (e.g., LayerZero). It never burns; it only locks and unlocks the share token, keeping total supply consistent with the mainnet vault system described in `specs/whitepaper-v1.0.md`.
 
 ## 2. Contract Surface
-- `shareToken (IERC20)`: Immutable pointer to the canonical share token held in escrow.
-- `defaultAdapter (IBridgeAdapter)`: Immutable adapter used when no per-chain override exists.
-- `chainConfigs (mapping(uint256 chainId => ChainConfig))`: Consolidated per-chain storage that packs whitelist state and optional adapter overrides into a single slot.
-- `struct ChainConfig { bool supported; IBridgeAdapter preferredAdapter; }`: `supported` toggles bridging to the chain, `preferredAdapter` overrides the default adapter when non-zero.
-- `BRIDGE_CONFIG_ROLE (bytes32)`: AccessControl role gating configuration changes (`setSupportedChain`, `setPreferredAdapter`).
-- `QUEUE_MANAGER_ROLE (bytes32)`: AccessControl role allowed to tune per-lane rate limiter parameters (`configureLane`).
-- `QUEUE_BYPASS_ROLE (bytes32)`: Governance role authorised to bypass the limiter and manually release vetted queued entries.
+- `shareToken (address)`: The address of the share token that this coordinator manages.
+- `localBridgeAdapters (mapping(uint16 bridgeType => IBridgeAdapter))`: Mapping from bridge type to local bridge adapter implementation.
+- `remoteBridgeAdapters (mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)))`: Mapping from bridge type and chain ID to remote bridge adapter address.
+- `struct Message`: Cross-chain bridge message containing `omnichainSender`, `omnichainRecipient`, and `amount`.
+- Inherits from `Ownable2StepUpgradeable` and `ReentrancyGuardTransientUpgradeable` for access control and reentrancy protection.
 
 ### Custom Errors
-- `ZeroNotValidInput()`: Thrown when mandatory parameters (e.g., amount, recipient, adapter) are zero.
-- `ChainNotSupported(uint256 chainId)`: Thrown when attempting to bridge or estimate fees for an unsupported chain.
-- `InvalidAdapter()`: Thrown when configured adapter address is zero or does not conform to `IBridgeAdapter` expectations.
-- `InsufficientFee()`: Thrown when `msg.value` is below the adapter-provided fee quote.
-- `QueueEntryNotPending(bytes32 laneId, uint64 index)`: Thrown when a queue slot targeted for force release is not pending.
+- `ZeroShareToken()`: Thrown when share token address is zero during initialization.
+- `ZeroOwner()`: Thrown when owner address is zero during initialization.
+- `NoLocalBridgeAdapter()`: Thrown when no local bridge adapter is configured for the specified bridge type.
+- `NoRemoteBridgeAdapter()`: Thrown when no remote bridge adapter is configured for the bridge type and chain ID.
+- `InvalidRecipient()`: Thrown when the decoded recipient address is zero.
+- `InvalidRemoteRecipient()`: Thrown when the remote recipient parameter is zero.
+- `InvalidAmount()`: Thrown when the bridge amount is zero.
+- `InsufficientFee()`: Thrown when the provided fee is insufficient for the bridge operation.
+- `OnlyLocalAdapter()`: Thrown when caller is not the expected local bridge adapter.
+- `OnlyRemoteAdapter()`: Thrown when remote sender is not the expected remote bridge adapter.
+- `CoordinatorMismatch()`: Thrown when bridge adapter's coordinator doesn't match this contract.
+- `BridgeTypeMismatch()`: Thrown when bridge adapter's type doesn't match the expected type.
 
 ### Events
-- `BridgeInitiated(destChainId, recipient, amount, adapter, messageId)`
-- `BridgeReceived(srcChainId, recipient, amount, messageId)` (emitted only when a settlement is released immediately)
-- `ChainSupportUpdated(chainId, supported)`
-- `PreferredAdapterSet(chainId, adapter)`
-- `QueueEnqueued(laneId, messageId, recipient, amount, queueIndex)` (emitted when a settlement overflows lane headroom)
-- `QueueReleased(laneId, messageId, recipient, amount, caller)` (emitted when a queued settlement is drained)
+- `BridgedOut(uint16 bridgeType, uint256 destChainId, address sender, bytes32 remoteRecipient, uint256 amount, bytes32 messageId)`: Emitted when shares are bridged out to another chain.
+- `BridgedIn(uint16 bridgeType, uint256 srcChainId, bytes32 remoteSender, address recipient, uint256 amount, bytes32 messageId)`: Emitted when shares are bridged in from another chain.
 
 ## 3. Function Specifications
-- `constructor(address _shareToken, IBridgeAdapter _defaultAdapter, address _admin)`
-  - Sets immutable references for the share token and the bridge adapter. Both arguments must be non-zero contracts.
-  - Grants `_admin` both `DEFAULT_ADMIN_ROLE` and `BRIDGE_CONFIG_ROLE`, establishing the timelock (or other governance actor) as the sole permissioned party for configuration.
-- `bridge(uint256 chainId, address recipient, uint256 amount, bytes params) external payable returns (bytes32 messageId)`
-  - Preconditions: `amount > 0`, recipient not zero, `chainConfigs[chainId].supported == true`.
-  - Quotes `adapter.estimateBridgeFee(chainId, amount, params)` and requires `msg.value >= quote`.
-  - Locks `amount` of share tokens in the coordinator via `safeTransferFrom` and forwards `msg.value` when calling `adapter.bridge{value: msg.value}` with the provided params.
-  - Emits `BridgeInitiated`. Reverts with `ZeroNotValidInput`, `ChainNotSupported`, `InvalidAdapter`, or `InsufficientFee`.
-- `estimateBridgeFee(uint256 chainId, uint256 amount, bytes params) external view returns (uint256 fee)`
-  - Forwards `params` to the adapter, enabling callers to quote with the same payload they will pass to `bridge`. Reverts with `ChainNotSupported` if route is unavailable.
-- `supportedChains(uint256 chainId) public view returns (bool supported)`
-  - Read accessor for UIs and monitoring; returns the `supported` flag from `chainConfigs` without exposing the struct.
-- `preferredAdapter(uint256 chainId) public view returns (IBridgeAdapter adapter)`
-  - Read accessor that surfaces the per-chain adapter override; returns `address(0)` when no override is stored.
-- `isChainSupported(uint256 chainId) external view returns (bool)`
-  - Pure whitelist check that front-ends can poll.
-- `settleInboundBridge(uint256 srcChainId, address recipient, uint256 amount, bytes32 messageId) external`
-  - Callable only when `chainConfigs[srcChainId].supported` is true, and by either the `defaultAdapter` or a configured `preferredAdapter(srcChainId)` (both are accepted when an override exists).
-  - Reverts with `ChainNotSupported` if the chain is disabled, with `ZeroNotValidInput` when `recipient` or `amount` is zero, and with `InvalidAdapter` when `msg.sender` is neither the default nor the preferred adapter for the chain.
-  - Transfers `amount` of share tokens from the coordinator to `recipient`. When the lane has sufficient capacity the transfer happens immediately and emits `BridgeReceived`; otherwise the message is enqueued, the queue tail advances, and `QueueEnqueued` is emitted.
-- `claimQueued(uint256 srcChainId, address adapter, uint256 maxToProcess) external returns (uint256 processed)`
-  - Permissionless queue drain that refills rate-limit headroom, walks the lane FIFO, and releases up to `maxToProcess` pending entries (or all if `maxToProcess == 0`).
-  - Each successful dequeue reduces the available bucket, transfers funds to the queued recipient, and emits `QueueReleased` including the caller that initiated the drain.
-  - Reverts with `LaneNotAvailable` when the lane is paused or unconfigured and with `ZeroNotValidInput` when `adapter` is zero.
-- `lanePointers(bytes32 laneId) external view returns (uint64 head, uint64 tail)`
-  - Auto-generated accessor exposing the active ring-buffer window for a `(srcChainId, adapter)` lane so monitoring can enumerate unresolved entries.
-- `laneQueue(bytes32 laneId, uint256 index) external view returns (QueuedMessage)`
-  - Public getter for per-index queue metadata, including `messageId`, `recipient`, `amount`, `enqueueTimestamp`, and current status; downstream services can iterate `[head, tail)` using the values from `lanePointers`.
-- `forceClaimQueued(uint256 srcChainId, address adapter, uint64 index) external`
-  - `onlyRole(QUEUE_BYPASS_ROLE)`. Bypasses the rate limiter for a vetted queue entry, transferring escrowed shares immediately while leaving the lane otherwise throttled.
-  - Reverts with `ZeroNotValidInput` when `adapter` is zero and `QueueEntryNotPending` when the targeted slot is not pending or sits outside the active `[head, tail)` window (including the case where the lane has never queued messages).
-  - Emits `QueueReleased` with the governance caller recorded as `caller` and marks the queue slot as `Released`; when releasing the head entry the FIFO head pointer advances past any contiguous non-pending slots.
-- `setSupportedChain(uint256 chainId, bool supported) external`
-  - `onlyRole(BRIDGE_CONFIG_ROLE)` mutation toggling whitelist; reverts with `ZeroNotValidInput` when `chainId == 0`, updates `chainConfigs[chainId].supported`, and emits `ChainSupportUpdated`.
-  - When `supported` is set to `false`, the coordinator rejects both new outbound bridges and inbound settlements from that chain; governance must rely on lane modes for throttling without freezing existing queues.
-- `setPreferredAdapter(uint256 chainId, address adapter) external`
-  - `onlyRole(BRIDGE_CONFIG_ROLE)`. Passing `address(0)` clears any override and reverts subsequent traffic to the immutable `defaultAdapter`.
-  - Non-zero adapters must report this coordinator via `bridgeCoordinator()`; otherwise the call reverts with `InvalidAdapter`.
-  - Emits `PreferredAdapterSet` with the newly configured adapter address (which may be zero).
-- `getAdapter(uint256 chainId) public view returns (address)`
-  - Returns `preferredAdapter(chainId)` when non-zero; otherwise falls back to `address(defaultAdapter)`. Reverts with `ChainNotSupported` when `chainConfigs[chainId].supported` is false.
+- `constructor()`
+  - Disables initializers for the implementation contract to prevent direct initialization.
+- `initialize(address _shareToken, address _owner) external initializer`
+  - Initializes the coordinator with share token and owner addresses. Both must be non-zero.
+  - Sets the share token address and transfers ownership to the specified owner.
+- `bridge(uint16 bridgeType, uint256 chainId, bytes32 remoteRecipient, uint256 amount, bytes calldata bridgeParams) external payable returns (bytes32 messageId)`
+  - Preconditions: Local and remote adapters must be configured for the bridge type and chain, `amount > 0`, `remoteRecipient != bytes32(0)`.
+  - Estimates bridge fee and requires `msg.value >= estimatedFee`.
+  - Restricts tokens via `_restrictTokens` (transfers to coordinator in base implementation, burns in L2).
+  - Calls the bridge adapter to send the cross-chain message.
+  - Emits `BridgedOut`. Reverts with various errors for invalid inputs or insufficient fees.
+- `settleInboundBridge(uint16 bridgeType, uint256 chainId, bytes32 remoteSender, bytes calldata messageData, bytes32 messageId) external`
+  - Callable only by the configured local bridge adapter for the specified bridge type.
+  - Validates that the remote sender matches the expected remote bridge adapter.
+  - Decodes the message data to extract recipient and amount information.
+  - Releases tokens via `_releaseTokens` (transfers from coordinator in base implementation, mints in L2).
+  - Emits `BridgedIn`. Reverts with various errors for unauthorized callers or invalid data.
+- `setLocalBridgeAdapter(uint16 bridgeType, IBridgeAdapter adapter) external onlyOwner`
+  - Sets or updates the local bridge adapter for a specific bridge type.
+  - Validates that the adapter's coordinator and bridge type match if non-zero address is provided.
+  - Can be set to zero address to remove an adapter.
+- `setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner`
+  - Sets the remote bridge adapter address for a specific bridge type and chain combination.
+  - Used to configure cross-chain routing information.
+- `supportsBridgeTypeFor(uint16 bridgeType, uint256 chainId) external view returns (bool)`
+  - Returns true if both local and remote adapters are configured for the bridge type and chain.
+- `encodeOmnichainAddress(address addr) public pure returns (bytes32)`
+  - Utility function to encode an EVM address to bytes32 for cross-chain compatibility.
+- `decodeOmnichainAddress(bytes32 oAddr) public pure returns (address)`
+  - Utility function to decode a bytes32 value back to an EVM address.
+- `_restrictTokens(address owner, uint256 amount) internal virtual`
+  - Virtual function for token restriction during outbound bridging.
+  - Base implementation: transfers tokens from owner to coordinator.
+  - L2 implementation: burns tokens from owner.
+- `_releaseTokens(address receiver, uint256 amount) internal virtual`
+  - Virtual function for token release during inbound bridging.
+  - Base implementation: transfers tokens from coordinator to receiver.
+  - L2 implementation: mints tokens to receiver.
 
 ## 4. Behavioural Notes
 - All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.
-- Share token balances held by the coordinator must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation. Observability should watch `BridgeReceived`, `QueueEnqueued`, and `QueueReleased` to track lock/unlock flows.
+- Share token balances held by the coordinator must always match the sum of outstanding cross-chain liabilities; adapters must emit/propagate `messageId` for reconciliation.
 - Governance actions (chain support, adapter overrides) should be executed through the project’s timelock to retain on-chain auditability.
 - Bridge fee accounting uses `msg.value`; the coordinator forwards the full amount to the adapter and does not rebate excess ETH. Callers are expected to supply the adapter’s quoted fee exactly.
 
 ## 5. Integration Checklist
-- Adapters MUST implement `bridge()` and `estimateBridgeFee()` to accept params forwarded by the hub.
-- Downstream rollups must burn/mint share representations consistent with the canonical supply; `receiveMessage` should be wired into adapter callbacks that already validate proofs (LayerZero, etc.).
-- Monitoring should track `BridgeInitiated`, `BridgeReceived`, `QueueEnqueued`, and `QueueReleased` to ensure 1:1 lock/unlock behaviour and detect stuck or throttled messages.
+- Bridge adapters MUST implement the `IBridgeAdapter` interface with `bridge()`, `estimateBridgeFee()`, `bridgeType()`, and `bridgeCoordinator()` functions.
+- Adapters MUST accept calls only from their designated coordinator and forward cross-chain messages only to/from other coordinators to maintain the trust boundary.
+- Adapters must be configured on both local and remote chains with matching bridge types.
+- For L2 deployments, use `BridgeCoordinatorL2` which overrides token handling to burn/mint instead of transfer.
+- Share tokens must implement `IERC20Mintable` interface for L2 coordinator burn/mint operations.
+- Monitoring should track `BridgedOut` and `BridgedIn` events to ensure proper cross-chain token accounting.
+- Governance should manage adapter configurations through the owner role, preferably via timelock for security.
