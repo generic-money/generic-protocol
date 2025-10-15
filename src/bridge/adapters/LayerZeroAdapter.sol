@@ -12,7 +12,7 @@ abstract contract LayerZeroAdapter is BaseAdapter {
     /**
      * @notice The unique identifier for the bridge protocol this adapter implements
      */
-    uint16 public constant BRIDGE_TYPE = 0;
+    uint16 public constant BRIDGE_TYPE = 1;
 
     constructor(IBridgeCoordinator _coordinator) BaseAdapter(_coordinator) { }
 

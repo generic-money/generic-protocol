@@ -91,7 +91,7 @@ contract LineaBridgeAdapterTest is Test {
     MockMessageService internal messageService;
 
     address internal admin = makeAddr("admin");
-    uint16 internal constant BRIDGE_TYPE = 1;
+    uint16 internal constant BRIDGE_TYPE = 2;
     uint256 internal constant L2_CHAIN_ID = 110;
     address internal constant REMOTE_ADDRESS = address(0xBEEF);
     bytes32 internal constant REMOTE_ADAPTER = bytes32(uint256(uint160(REMOTE_ADDRESS)));

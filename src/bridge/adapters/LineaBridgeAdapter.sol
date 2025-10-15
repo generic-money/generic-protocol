@@ -41,7 +41,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     /**
      * @notice The unique identifier for the bridge protocol this adapter implements
      */
-    uint16 private constant BRIDGE_TYPE = 1;
+    uint16 private constant BRIDGE_TYPE = 2;
 
     /**
      * @notice Reverse lookup for authorised Linea message services back to their origin chain id.
