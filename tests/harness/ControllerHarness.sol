@@ -208,6 +208,10 @@ contract ControllerHarness is Controller {
         paused = _paused;
     }
 
+    function workaround_setSkipNextRebalanceSafetyBufferCheck(bool skip) public {
+        skipNextRebalanceSafetyBufferCheck = skip;
+    }
+
     function workaround_setSafetyBufferYieldDeduction(uint256 buffer) public {
         safetyBufferYieldDeduction = buffer;
     }

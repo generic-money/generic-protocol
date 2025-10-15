@@ -148,6 +148,8 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
             Rebalance_SlippageTooHigh()
         );
         // Slippage loss must not exceed safety buffer
-        require(_safetyBuffer(newBackingValue) > 0, Rebalance_SlippageTooHigh());
+        if (!skipNextRebalanceSafetyBufferCheck) {
+            require(_safetyBuffer(newBackingValue) > 0, Rebalance_SlippageTooHigh());
+        }
     }
 }
