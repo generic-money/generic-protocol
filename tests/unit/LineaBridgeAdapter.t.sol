@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 import { LineaBridgeAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
@@ -116,23 +116,16 @@ contract LineaBridgeAdapterTest is Test {
     }
 
     function test_constructor_revertsWhenAdminZero() public {
-        vm.expectRevert(LineaBridgeAdapter.InvalidZeroAddress.selector);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
         new LineaBridgeAdapter(BRIDGE_TYPE, IBridgeCoordinator(address(coordinator)), address(0));
     }
 
-    function test_constructor_grantsRolesToAdmin() public view {
-        assertTrue(adapter.hasRole(adapter.DEFAULT_ADMIN_ROLE(), admin));
-        assertTrue(adapter.hasRole(adapter.LINEA_BRIDGE_ADMIN_ROLE(), admin));
+    function test_constructor_setsOwner() public view {
+        assertEq(adapter.owner(), admin);
     }
 
-    function test_setMessageService_revertsWhenCallerMissingRole() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IAccessControl.AccessControlUnauthorizedAccount.selector,
-                address(this),
-                adapter.LINEA_BRIDGE_ADMIN_ROLE()
-            )
-        );
+    function test_setMessageService_revertsWhenCallerNotOwner() public {
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
         adapter.setMessageService(IMessageService(address(messageService)), L2_CHAIN_ID);
     }
 

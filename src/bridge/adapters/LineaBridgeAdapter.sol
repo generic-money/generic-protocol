@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
+import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
 import { BaseAdapter } from "../BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
-
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
 
-contract LineaBridgeAdapter is BaseAdapter, AccessControl {
-    /**
-     * @notice Role identifier allowed to administer Linea adapter configuration.
-     */
-    bytes32 public constant LINEA_BRIDGE_ADMIN_ROLE = keccak256("LINEA_BRIDGE_ADMIN_ROLE");
-
+contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
     /**
      * @notice Thrown when an operation receives the zero address where a contract is required.
      */
@@ -50,28 +44,18 @@ contract LineaBridgeAdapter is BaseAdapter, AccessControl {
     constructor(
         uint16 _bridgeType,
         IBridgeCoordinator _coordinator,
-        address admin
+        address owner
     )
+        Ownable(owner)
         BaseAdapter(_bridgeType, _coordinator)
-    {
-        if (admin == address(0)) revert InvalidZeroAddress();
-
-        _grantRole(DEFAULT_ADMIN_ROLE, admin);
-        _grantRole(LINEA_BRIDGE_ADMIN_ROLE, admin);
-    }
+    { }
 
     /**
      * @notice Updates the Linea message service endpoint used for cross-chain messaging.
-     * @dev Callable only by addresses with LINEA_BRIDGE_ADMIN_ROLE.
+     * @dev Callable only by owner.
      * @param _messageService The new message service contract.
      */
-    function setMessageService(
-        IMessageService _messageService,
-        uint256 _chainId
-    )
-        external
-        onlyRole(LINEA_BRIDGE_ADMIN_ROLE)
-    {
+    function setMessageService(IMessageService _messageService, uint256 _chainId) external onlyOwner {
         if (address(_messageService) == address(0)) {
             revert InvalidZeroAddress();
         }
