@@ -38,11 +38,7 @@ interface IOneInchAggregationRouterLike {
      * @return returnAmount The actual amount of destination tokens received
      * @return spentAmount The actual amount of source tokens consumed in the swap
      */
-    function swap(
-        address executor,
-        SwapDescription calldata desc,
-        bytes calldata data
-    )
+    function swap(address executor, SwapDescription calldata desc, bytes calldata data)
         external
         payable
         returns (uint256 returnAmount, uint256 spentAmount);

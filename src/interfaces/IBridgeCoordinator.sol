@@ -44,6 +44,18 @@ interface IBridgeCoordinator {
     );
 
     /**
+     * @notice Structure representing a cross-chain bridge message
+     * @param omnichainSender The sender address encoded as bytes32 for cross-chain compatibility
+     * @param omnichainRecipient The recipient address encoded as bytes32 for cross-chain compatibility
+     * @param amount The amount of tokens being bridged
+     */
+    struct Message {
+        bytes32 omnichainSender;
+        bytes32 omnichainRecipient;
+        uint256 amount;
+    }
+
+    /**
      * @notice Bridges shares to another chain using the specified bridge protocol
      * @dev Restricts (lock or burn) shares on this chain and sends a message to release equivalent shares
      * on destination chain

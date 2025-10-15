@@ -124,18 +124,6 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 0, "");
     }
 
-    function testFuzz_shouldRevert_whenBridgeFeeIsInsufficient(uint256 fee) public {
-        vm.mockCall(
-            localAdapter, abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector), abi.encode(1 ether)
-        );
-        fee = bound(fee, 0, 1 ether - 1);
-
-        deal(address(this), fee);
-
-        vm.expectRevert(BridgeCoordinator.InsufficientFee.selector);
-        coordinator.bridge{ value: fee }(bridgeType, remoteChainId, remoteRecipient, 1, "");
-    }
-
     function testFuzz_shouldCallBridgeOnLocalAdapter(uint256 fee, uint256 amount, bytes calldata bridgeParams) public {
         vm.assume(amount > 0);
 
@@ -154,7 +142,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
                 remoteChainId,
                 remoteAdapter,
                 abi.encode(
-                    BridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
+                    IBridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
                 ),
                 bridgeParams
             )
@@ -191,7 +179,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
 }
 
 contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
-    bytes messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
+    bytes messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
 
     function test_shouldRevert_whenCallerNotLocalAdapter() public {
         vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
@@ -206,7 +194,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenRecipientIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, bytes32(0), 500));
+        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(0), 500));
 
         vm.expectRevert(BridgeCoordinator.InvalidRecipient.selector);
         vm.prank(localAdapter);
@@ -214,7 +202,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenAmountIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
+        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
 
         vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
         vm.prank(localAdapter);
@@ -225,8 +213,9 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        messageData =
-            abi.encode(BridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
+        messageData = abi.encode(
+            IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
+        );
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 
@@ -323,11 +312,7 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
     }
 
-    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(
-        uint16 _bridgeType,
-        uint256 _chainId,
-        address _newAdapter
-    )
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, uint256 _chainId, address _newAdapter)
         public
     {
         vm.assume(_newAdapter != address(0));

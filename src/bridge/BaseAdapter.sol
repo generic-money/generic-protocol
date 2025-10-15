@@ -12,21 +12,19 @@ import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
  */
 abstract contract BaseAdapter is IBridgeAdapter {
     /**
-     * @notice The unique identifier for the bridge protocol this adapter implements
-     */
-    uint16 public immutable bridgeType;
-    /**
      * @notice The bridge coordinator contract that this adapter is connected to
      */
     IBridgeCoordinator public immutable coordinator;
+    /**
+     * @notice Counter for the amount of bridging transactions done by the adapter
+     */
+    uint32 public nonce;
 
     /**
      * @notice Initializes the base adapter with bridge type and coordinator
-     * @param _bridgeType The unique identifier for the bridge protocol
      * @param _coordinator The bridge coordinator contract address
      */
-    constructor(uint16 _bridgeType, IBridgeCoordinator _coordinator) {
-        bridgeType = _bridgeType;
+    constructor(IBridgeCoordinator _coordinator) {
         coordinator = _coordinator;
     }
 
@@ -36,5 +34,16 @@ abstract contract BaseAdapter is IBridgeAdapter {
      */
     function bridgeCoordinator() external view override returns (address) {
         return address(coordinator);
+    }
+
+    function bridgeType() public view virtual returns (uint16);
+
+    /**
+     * @notice Returns the messageId for the bridging and receiving of the shares
+     * @param chainId The destination chain ID for the bridge operation
+     * @return The bytes32 encoded messageId of the bridge transaction
+     */
+    function getMessageId(uint256 chainId) public view returns (bytes32) {
+        return keccak256(abi.encodePacked(chainId, bridgeType(), block.timestamp, nonce));
     }
 }

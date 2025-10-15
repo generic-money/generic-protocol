@@ -2,10 +2,12 @@
 pragma solidity 0.8.29;
 
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { Bytes32AddressLib } from "../utils/Bytes32AddressLib.sol";
 
 import { Ownable2StepUpgradeable } from "@openzeppelin/contracts-upgradeable/access/Ownable2StepUpgradeable.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
 import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
@@ -31,18 +33,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @notice Mapping from bridge type and chain ID to remote bridge adapter address
      */
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteBridgeAdapters;
-
-    /**
-     * @notice Structure representing a cross-chain bridge message
-     * @param omnichainSender The sender address encoded as bytes32 for cross-chain compatibility
-     * @param omnichainRecipient The recipient address encoded as bytes32 for cross-chain compatibility
-     * @param amount The amount of tokens being bridged
-     */
-    struct Message {
-        bytes32 omnichainSender;
-        bytes32 omnichainRecipient;
-        uint256 amount;
-    }
 
     /**
      * @notice Thrown when share token address is zero during initialization
@@ -72,10 +62,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @notice Thrown when the bridge amount is zero
      */
     error InvalidAmount();
-    /**
-     * @notice Thrown when the provided fee is insufficient for the bridge operation
-     */
-    error InsufficientFee();
     /**
      * @notice Thrown when caller is not the expected local bridge adapter
      */
@@ -144,7 +130,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         require(amount > 0, InvalidAmount());
 
         bytes memory messageData = abi.encode(Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount));
-        require(msg.value >= adapter.estimateBridgeFee(chainId, messageData, bridgeParams), InsufficientFee());
 
         messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
 
@@ -238,7 +223,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @return The decoded EVM address
      */
     function decodeOmnichainAddress(bytes32 oAddr) public pure returns (address) {
-        return address(uint160(uint256(oAddr)));
+        return Bytes32AddressLib.toAddressFromLowBytes(oAddr);
     }
 
     /**

@@ -99,11 +99,7 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
      * @param settings The configuration settings for the vault
      * @param isMainVaultForAsset If true, sets this vault as the main vault for its asset
      */
-    function addVault(
-        address vault,
-        VaultSettings calldata settings,
-        bool isMainVaultForAsset
-    )
+    function addVault(address vault, VaultSettings calldata settings, bool isMainVaultForAsset)
         external
         onlyRole(VAULT_MANAGER_ROLE)
     {
@@ -162,13 +158,7 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
      * @param vault The address of the vault to update
      * @param settings The new configuration settings for the vault
      */
-    function updateVaultSettings(
-        address vault,
-        VaultSettings calldata settings
-    )
-        external
-        onlyRole(VAULT_MANAGER_ROLE)
-    {
+    function updateVaultSettings(address vault, VaultSettings calldata settings) external onlyRole(VAULT_MANAGER_ROLE) {
         require(isVault(vault), Vault_InvalidVault());
         _checkVaultSettings(settings);
         vaultSettings[vault] = settings;

@@ -8,37 +8,26 @@ pragma solidity >=0.8.0;
  */
 interface IBridgeAdapter {
     /**
-     * @notice Sends a message to a specified chain through the bridge protocol
-     * @dev The adapter handles protocol-specific message encoding and transmission
-     * @param chainId The destination chain ID where the message should be sent
-     * @param receiver The address (as bytes32) that will receive the message on the destination chain
-     * @param message The encoded message data to be transmitted
-     * @param bridgeParams Protocol-specific parameters required for the bridge operation
-     * @return messageId A unique identifier for tracking the bridged message
+     * @notice Dispatches an outbound message through the underlying bridge implementation.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param remoteAdapter Encoded address or identifier of the remote adapter endpoint.
+     * @param message Payload forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
+     * @return messageId Identifier returned by the bridge transport for reconciliation.
      */
-    function bridge(
-        uint256 chainId,
-        bytes32 receiver,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function bridge(uint256 chainId, bytes32 remoteAdapter, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId);
 
     /**
-     * @notice Estimates the native token fee required to bridge a message to the specified chain
-     * @dev Used by the coordinator to calculate costs before executing bridge operations
-     * @param chainId The destination chain ID for fee estimation
-     * @param message The message data that would be bridged (affects fee calculation)
-     * @param bridgeParams Protocol-specific parameters that may affect fee calculation
-     * @return nativeFee The estimated fee in native tokens (wei) required for the bridge operation
+     * @notice Quotes the native fee required to execute a bridge call.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param message Payload that will be forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to configure the bridge call.
+     * @return nativeFee Amount of native currency that must be supplied alongside the call.
      */
-    function estimateBridgeFee(
-        uint256 chainId,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
         view
         returns (uint256 nativeFee);
