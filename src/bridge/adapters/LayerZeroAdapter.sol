@@ -32,8 +32,8 @@ abstract contract LayerZeroAdapter is BaseAdapter {
         return 0;
     }
 
-    /// @inheritdoc IBridgeAdapter
-    function bridgeType() external view returns (uint16) {
+    /// @inheritdoc BaseAdapter
+    function bridgeType() public pure override returns (uint16) {
         return BRIDGE_TYPE;
     }
 }

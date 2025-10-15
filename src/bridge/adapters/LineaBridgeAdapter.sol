@@ -82,16 +82,17 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     {
         require(msg.sender == address(coordinator), UnauthorizedCaller());
 
-        IMessageService messageService = chainIdToMessageService[chainId];
-        uint256 messageNumber = messageService.nextMessageNumber();
+        messageId = getMessageId(chainId);
+        unchecked {
+            ++nonce;
+        }
 
-        messageId = keccak256(abi.encodePacked(chainId, remoteAdapter, messageNumber));
+        IMessageService messageService = chainIdToMessageService[chainId];
+        require(address(messageService) != address(0), InvalidZeroAddress());
 
         bytes memory calldata_ = abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (message, messageId));
         uint256 fee = estimateBridgeFee(chainId, message, bridgeParams);
         require(msg.value >= fee, InsufficientFee());
-
-        require(address(messageService) != address(0), InvalidZeroAddress());
 
         messageService.sendMessage{ value: fee }(Bytes32AddressLib.toAddressFromLowBytes(remoteAdapter), fee, calldata_);
     }
@@ -116,8 +117,8 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
         return 0;
     }
 
-    /// @inheritdoc IBridgeAdapter
-    function bridgeType() external pure returns (uint16) {
+    /// @inheritdoc BaseAdapter
+    function bridgeType() public pure override returns (uint16) {
         return BRIDGE_TYPE;
     }
 }
