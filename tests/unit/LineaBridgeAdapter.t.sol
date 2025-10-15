@@ -8,6 +8,7 @@ import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { LineaBridgeAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../src/interfaces/IBridgeAdapter.sol";
+import { ILineaBridgeAdapter } from "../../src/interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 
 contract MockBridgeCoordinator is IBridgeCoordinator {
@@ -156,10 +157,11 @@ contract LineaBridgeAdapterTest is Test {
         adapter.setMessageService(IMessageService(address(replacement)), L2_CHAIN_ID);
 
         bytes memory messageData = abi.encodePacked(uint256(1));
+        bytes32 messageId = keccak256(abi.encodePacked(uint256(1)));
 
         vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
         vm.prank(address(messageService));
-        adapter.settleInboundBridge(messageData);
+        adapter.settleInboundBridge(messageData, messageId);
     }
 
     function test_bridge_revertsWhenCallerNotCoordinator() public {
@@ -183,20 +185,26 @@ contract LineaBridgeAdapterTest is Test {
         vm.prank(address(coordinator));
         bytes32 messageId = adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
 
-        assertEq(messageId, bytes32(uint256(555)));
+        bytes32 expectedMessageId = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER, uint256(555)));
+
+        assertEq(messageId, expectedMessageId);
         assertEq(messageService.lastTo(), address(uint160(uint256(REMOTE_ADAPTER))));
         assertEq(messageService.lastFee(), 0);
         assertEq(messageService.lastValue(), 0);
-        assertEq(messageService.lastCalldata(), abi.encodeCall(IBridgeAdapter.settleInboundBridge, (payload)));
+        assertEq(
+            messageService.lastCalldata(),
+            abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (payload, expectedMessageId))
+        );
         assertEq(messageService.sendCount(), 1);
     }
 
     function test_settleInboundBridge_revertsWhenUnregisteredService() public {
         bytes memory messageData = abi.encodePacked(uint256(1));
+        bytes32 messageId = bytes32(uint256(1));
 
         vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
         vm.prank(makeAddr("randomService"));
-        adapter.settleInboundBridge(messageData);
+        adapter.settleInboundBridge(messageData, messageId);
     }
 
     function test_settleInboundBridge_notifiesCoordinator() public {
@@ -213,17 +221,17 @@ contract LineaBridgeAdapterTest is Test {
             })
         );
 
+        bytes32 messageId = bytes32(uint256(1));
+
         vm.prank(address(messageService));
-        adapter.settleInboundBridge(messageData);
+        adapter.settleInboundBridge(messageData, messageId);
 
         assertEq(coordinator.settleInboundCount(), 1);
         assertEq(coordinator.lastBridgeType(), BRIDGE_TYPE);
         assertEq(coordinator.lastChainId(), L2_CHAIN_ID);
         assertEq(coordinator.lastMessage(), messageData);
         assertEq(coordinator.lastRemoteSender(), bytes32(uint256(uint160(remoteSender))));
-        assertEq(
-            coordinator.lastMessageId(), keccak256(abi.encodePacked(L2_CHAIN_ID, address(messageService), messageData))
-        );
+        assertEq(coordinator.lastMessageId(), messageId);
     }
 
     function test_estimateBridgeFee_returnsZero() public view {

@@ -45,11 +45,4 @@ interface IBridgeAdapter {
      * @return The address of the ShareBridgeCoordinator contract
      */
     function bridgeCoordinator() external view returns (address);
-
-    /**
-     * @notice Receives a call from the message bridge to mint/redeem the shares
-     * @dev This function is the one to call for intrabridge messaging
-     * @param message Encoded payload delivered by the transport, to be forwarded to the coordinator.
-     */
-    function settleInboundBridge(bytes calldata message) external;
 }

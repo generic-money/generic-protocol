@@ -7,8 +7,9 @@ import { BaseAdapter } from "../BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
+import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 
-contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
+contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     /**
      * @notice Thrown when an operation receives the zero address where a contract is required.
      */
@@ -74,27 +75,26 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
     {
         require(msg.sender == address(coordinator), UnauthorizedCaller());
 
-        bytes memory calldata_ = abi.encodeCall(IBridgeAdapter.settleInboundBridge, (message));
+        IMessageService messageService = chainIdToMessageService[chainId];
+        uint256 messageNumber = messageService.nextMessageNumber();
+
+        messageId = keccak256(abi.encodePacked(chainId, remoteAdapter, messageNumber));
+
+        bytes memory calldata_ = abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (message, messageId));
         uint256 fee = estimateBridgeFee(chainId, message, bridgeParams);
 
-        IMessageService messageService = chainIdToMessageService[chainId];
         require(address(messageService) != address(0), InvalidZeroAddress());
-
-        messageId = bytes32(messageService.nextMessageNumber());
 
         messageService.sendMessage{ value: fee }(address(uint160(uint256(remoteAdapter))), fee, calldata_);
     }
 
-    /// @inheritdoc IBridgeAdapter
-    function settleInboundBridge(bytes calldata messageData) external {
+    /// @inheritdoc ILineaBridgeAdapter
+    function settleInboundBridge(bytes calldata messageData, bytes32 messageId) external {
         IMessageService messageService = IMessageService(msg.sender);
         uint256 chainId = messageServiceToChainId[messageService];
 
         // If the chain detected is 0, it means the message service isn't whitelisted
         require(chainId != 0, UnauthorizedCaller());
-
-        // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 messageId = keccak256(abi.encodePacked(chainId, msg.sender, messageData));
 
         bytes32 remoteSender = bytes32(uint256(uint160(messageService.sender())));
         coordinator.settleInboundBridge(bridgeType, chainId, remoteSender, messageData, messageId);
