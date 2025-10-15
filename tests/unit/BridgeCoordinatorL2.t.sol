@@ -69,8 +69,9 @@ contract BridgeCoordinatorL2_SettleInboundBridge_Test is BridgeCoordinatorL2Test
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        bytes memory messageData =
-            abi.encode(IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
+        bytes memory messageData = abi.encode(
+            IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
+        );
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20Mintable.mint.selector, _recipient, amount));
 

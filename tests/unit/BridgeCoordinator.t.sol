@@ -225,8 +225,9 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        messageData =
-            abi.encode(IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount));
+        messageData = abi.encode(
+            IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
+        );
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 
@@ -323,11 +324,7 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
     }
 
-    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(
-        uint16 _bridgeType,
-        uint256 _chainId,
-        address _newAdapter
-    )
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, uint256 _chainId, address _newAdapter)
         public
     {
         vm.assume(_newAdapter != address(0));

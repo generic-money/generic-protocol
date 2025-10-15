@@ -2,8 +2,9 @@
 pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { YieldManager } from "../../src/controller/YieldManager.sol";
@@ -163,9 +164,8 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
 
         vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(address(share), address(spy), abi.encodeWithSelector(IERC20Mintable.mint.selector));
-        ReentrancySpy(address(share)).reenter(
-            address(controller), abi.encodeWithSelector(YieldManager.distributeYield.selector, 0)
-        );
+        ReentrancySpy(address(share))
+            .reenter(address(controller), abi.encodeWithSelector(YieldManager.distributeYield.selector, 0));
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);

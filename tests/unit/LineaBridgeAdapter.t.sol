@@ -59,15 +59,7 @@ contract MockMessageService is IMessageService {
         nextMessageNumberValue = newValue;
     }
 
-    function claimMessage(
-        address,
-        address,
-        uint256,
-        uint256,
-        address payable,
-        bytes calldata,
-        uint256
-    )
+    function claimMessage(address, address, uint256, uint256, address payable, bytes calldata, uint256)
         external
         pure
         override

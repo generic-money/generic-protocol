@@ -11,12 +11,7 @@ import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
 abstract contract LayerZeroAdapter is BaseAdapter {
     constructor(IBridgeCoordinator _coordinator) BaseAdapter(0, _coordinator) { }
 
-    function bridge(
-        uint256 chainId,
-        bytes32 receiver,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function bridge(uint256 chainId, bytes32 receiver, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId)
@@ -24,11 +19,7 @@ abstract contract LayerZeroAdapter is BaseAdapter {
         return bytes32(0);
     }
 
-    function estimateBridgeFee(
-        uint256 chainId,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
         view
         returns (uint256 nativeFee)

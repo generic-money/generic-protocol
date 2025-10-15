@@ -15,12 +15,7 @@ interface IBridgeAdapter {
      * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
      * @return messageId Identifier returned by the bridge transport for reconciliation.
      */
-    function bridge(
-        uint256 chainId,
-        bytes32 remoteAdapter,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function bridge(uint256 chainId, bytes32 remoteAdapter, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId);
@@ -32,11 +27,7 @@ interface IBridgeAdapter {
      * @param bridgeParams Adapter-specific parameters used to configure the bridge call.
      * @return nativeFee Amount of native currency that must be supplied alongside the call.
      */
-    function estimateBridgeFee(
-        uint256 chainId,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
         view
         returns (uint256 nativeFee);

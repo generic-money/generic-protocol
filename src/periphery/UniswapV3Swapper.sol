@@ -119,12 +119,7 @@ contract UniswapV3Swapper is ISwapper {
      * @param swapperParams ABI-encoded SwapperParams struct containing the fee tier
      * @return amountOut The estimated amount of output tokens
      */
-    function getAmountOut(
-        address assetIn,
-        uint256 amountIn,
-        address assetOut,
-        bytes calldata swapperParams
-    )
+    function getAmountOut(address assetIn, uint256 amountIn, address assetOut, bytes calldata swapperParams)
         public
         virtual
         returns (uint256 amountOut)

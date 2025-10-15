@@ -149,10 +149,7 @@ contract Controller_VaultLimitsLogic_MaxDeposit_Test is Controller_VaultLimitsLo
         assertEq(controller.exposed_maxDepositLimit(thisVault), type(uint256).max);
     }
 
-    function testFuzz_shouldNotRevertWithAnyValidInputs(
-        uint16 thisMaxProportionality,
-        uint16 otherMinProportionality
-    )
+    function testFuzz_shouldNotRevertWithAnyValidInputs(uint16 thisMaxProportionality, uint16 otherMinProportionality)
         public
     {
         thisMaxProportionality = uint16(bound(thisMaxProportionality, 0, MAX_BPS));
@@ -244,10 +241,7 @@ contract Controller_VaultLimitsLogic_MaxWithdraw_Test is Controller_VaultLimitsL
         assertEq(controller.exposed_maxWithdrawLimit(thisVault), 200e18);
     }
 
-    function testFuzz_shouldNotReturnMoreThanVaultAssets(
-        uint16 thisMinProportionality,
-        uint16 otherMaxProportionality
-    )
+    function testFuzz_shouldNotReturnMoreThanVaultAssets(uint16 thisMinProportionality, uint16 otherMaxProportionality)
         public
     {
         thisMinProportionality = uint16(bound(thisMinProportionality, 0, MAX_BPS));
@@ -278,9 +272,7 @@ contract Controller_VaultLimitsLogic_MaxDepositByThisVaultMaxCapacity_Test is Co
     }
 }
 
-contract Controller_VaultLimitsLogic_MaxDepositByThisVaultMaxProportionality_Test is
-    Controller_VaultLimitsLogic_Test
-{
+contract Controller_VaultLimitsLogic_MaxDepositByThisVaultMaxProportionality_Test is Controller_VaultLimitsLogic_Test {
     uint256 vaultAssets = 10_000e18;
     uint256 totalAssets = 20_000e18;
 
@@ -308,9 +300,7 @@ contract Controller_VaultLimitsLogic_MaxDepositByThisVaultMaxProportionality_Tes
     }
 }
 
-contract Controller_VaultLimitsLogic_MaxDepositByOtherVaultMinProportionality_Test is
-    Controller_VaultLimitsLogic_Test
-{
+contract Controller_VaultLimitsLogic_MaxDepositByOtherVaultMinProportionality_Test is Controller_VaultLimitsLogic_Test {
     uint256 vaultAssets = 10_000e18;
     uint256 totalAssets = 20_000e18;
 
@@ -337,9 +327,7 @@ contract Controller_VaultLimitsLogic_MaxDepositByOtherVaultMinProportionality_Te
     }
 }
 
-contract Controller_VaultLimitsLogic_MaxWithdrawByThisVaultMinProportionality_Test is
-    Controller_VaultLimitsLogic_Test
-{
+contract Controller_VaultLimitsLogic_MaxWithdrawByThisVaultMinProportionality_Test is Controller_VaultLimitsLogic_Test {
     uint256 vaultAssets = 10_000e18;
     uint256 totalAssets = 20_000e18;
 

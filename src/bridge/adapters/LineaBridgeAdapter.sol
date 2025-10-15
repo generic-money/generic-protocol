@@ -41,11 +41,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
      */
     mapping(uint256 chainId => IMessageService messageService) public chainIdToMessageService;
 
-    constructor(
-        uint16 _bridgeType,
-        IBridgeCoordinator _coordinator,
-        address owner
-    )
+    constructor(uint16 _bridgeType, IBridgeCoordinator _coordinator, address owner)
         Ownable(owner)
         BaseAdapter(_bridgeType, _coordinator)
     { }
@@ -72,12 +68,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
     }
 
     /// @inheritdoc IBridgeAdapter
-    function bridge(
-        uint256 chainId,
-        bytes32 remoteAdapter,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function bridge(uint256 chainId, bytes32 remoteAdapter, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId)

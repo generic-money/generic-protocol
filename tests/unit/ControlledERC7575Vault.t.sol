@@ -86,10 +86,7 @@ contract ControlledERC7575Vault_TotalAssets_Test is ControlledERC7575VaultTest {
         assertEq(vault.totalAssets(), balance);
     }
 
-    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(
-        uint256 balance,
-        uint256 additional
-    )
+    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(uint256 balance, uint256 additional)
         public
     {
         vm.assume(type(uint256).max - balance >= additional); // prevent overflow
@@ -219,9 +216,8 @@ contract ControlledERC7575Vault_Deposit_Test is ControlledERC7575VaultTest {
 
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.deposit.selector));
-        ReentrancySpy(controller).reenter(
-            address(vault), abi.encodeWithSelector(Vault.deposit.selector, assets, receiver)
-        );
+        ReentrancySpy(controller)
+            .reenter(address(vault), abi.encodeWithSelector(Vault.deposit.selector, assets, receiver));
 
         vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         vm.prank(caller);
@@ -392,9 +388,8 @@ contract ControlledERC7575Vault_Withdraw_Test is ControlledERC7575VaultTest {
 
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.withdraw.selector));
-        ReentrancySpy(controller).reenter(
-            address(vault), abi.encodeWithSelector(Vault.withdraw.selector, assets, receiver, owner)
-        );
+        ReentrancySpy(controller)
+            .reenter(address(vault), abi.encodeWithSelector(Vault.withdraw.selector, assets, receiver, owner));
 
         vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         vm.prank(caller);
@@ -483,9 +478,8 @@ contract ControlledERC7575Vault_Redeem_Test is ControlledERC7575VaultTest {
 
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(controller, address(spy), abi.encodeWithSelector(IController.redeem.selector));
-        ReentrancySpy(controller).reenter(
-            address(vault), abi.encodeWithSelector(Vault.redeem.selector, shares, receiver, owner)
-        );
+        ReentrancySpy(controller)
+            .reenter(address(vault), abi.encodeWithSelector(Vault.redeem.selector, shares, receiver, owner));
 
         vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         vm.prank(caller);

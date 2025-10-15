@@ -91,11 +91,7 @@ contract Controller_AccountingLogic_ShareRedemptionPrice_Test is Controller_Acco
 }
 
 contract Controller_AccountingLogic_ConvertToShares_Test is Controller_AccountingLogic_Test {
-    function testFuzz_shouldMulByAssetPriceAndDivBySharePrice(
-        uint256 assets,
-        uint256 assetPrice,
-        uint256 sharePrice
-    )
+    function testFuzz_shouldMulByAssetPriceAndDivBySharePrice(uint256 assets, uint256 assetPrice, uint256 sharePrice)
         external
         view
     {
@@ -115,11 +111,7 @@ contract Controller_AccountingLogic_ConvertToShares_Test is Controller_Accountin
 }
 
 contract Controller_AccountingLogic_ConvertToAssets_Test is Controller_AccountingLogic_Test {
-    function testFuzz_shouldMulBySharePriceAndDivByAssetPrice(
-        uint256 assets,
-        uint256 assetPrice,
-        uint256 sharePrice
-    )
+    function testFuzz_shouldMulBySharePriceAndDivByAssetPrice(uint256 assets, uint256 assetPrice, uint256 sharePrice)
         external
         view
     {

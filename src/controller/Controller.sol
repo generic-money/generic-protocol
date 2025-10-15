@@ -157,7 +157,14 @@ contract Controller is
      * @dev Only callable by main vaults, uses current vault limits and overview
      * @return The maximum deposit amount in normalized asset units
      */
-    function maxDeposit(address /* receiver */ ) public view onlyMainVault returns (uint256) {
+    function maxDeposit(
+        address /* receiver */
+    )
+        public
+        view
+        onlyMainVault
+        returns (uint256)
+    {
         address vault = msg.sender;
         return _maxDepositLimit(_vaultsOverview(false), vault);
     }
@@ -167,7 +174,14 @@ contract Controller is
      * @dev Only callable by main vaults, converts max deposit limit to shares
      * @return The maximum mint amount in shares
      */
-    function maxMint(address /* receiver */ ) public view onlyMainVault returns (uint256) {
+    function maxMint(
+        address /* receiver */
+    )
+        public
+        view
+        onlyMainVault
+        returns (uint256)
+    {
         address vault = msg.sender;
         uint256 maxAssets = _maxDepositLimit(_vaultsOverview(false), vault);
         if (maxAssets == type(uint256).max) return maxAssets;
@@ -293,10 +307,7 @@ contract Controller is
      * @param receiver The address that will receive the minted shares
      * @return shares The amount of shares minted to the receiver
      */
-    function deposit(
-        uint256 normalizedAssets,
-        address receiver
-    )
+    function deposit(uint256 normalizedAssets, address receiver)
         public
         onlyMainVault
         notPaused
@@ -346,11 +357,7 @@ contract Controller is
      * @param owner The address that owns the shares to be burned
      * @return shares The amount of shares burned from the owner
      */
-    function withdraw(
-        uint256 normalizedAssets,
-        address spender,
-        address owner
-    )
+    function withdraw(uint256 normalizedAssets, address spender, address owner)
         public
         onlyVault
         notPaused
@@ -380,11 +387,7 @@ contract Controller is
      * @param owner The address that owns the shares to be burned
      * @return normalizedAssets The amount of normalized assets withdrawn
      */
-    function redeem(
-        uint256 shares,
-        address spender,
-        address owner
-    )
+    function redeem(uint256 shares, address spender, address owner)
         public
         onlyVault
         notPaused
