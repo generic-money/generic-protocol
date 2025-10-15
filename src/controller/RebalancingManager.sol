@@ -96,12 +96,7 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
      * @param amount The amount of assets to rebalance between vaults
      * @return toAmount The actual amount of assets that were successfully rebalanced
      */
-    function _rebalanceSameAssets(
-        address fromVault,
-        address toVault,
-        address asset,
-        uint256 amount
-    )
+    function _rebalanceSameAssets(address fromVault, address toVault, address asset, uint256 amount)
         internal
         returns (uint256 toAmount)
     {

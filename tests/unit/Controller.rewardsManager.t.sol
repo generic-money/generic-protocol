@@ -2,8 +2,9 @@
 pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { RewardsManager, IControlledVault, IERC20 } from "../../src/controller/RewardsManager.sol";
 import { ISwapper } from "../../src/interfaces/ISwapper.sol";
@@ -120,10 +121,13 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.mockFunction(vault, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(vault, address(spy), abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector));
-        ReentrancySpy(vault).reenter(
-            address(controller),
-            abi.encodeWithSelector(RewardsManager.sellRewards.selector, vault, rewardAsset, minAmountOut, swapperData)
-        );
+        ReentrancySpy(vault)
+            .reenter(
+                address(controller),
+                abi.encodeWithSelector(
+                    RewardsManager.sellRewards.selector, vault, rewardAsset, minAmountOut, swapperData
+                )
+            );
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);
@@ -193,10 +197,11 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
         vm.mockFunction(vault, address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(vault, address(spy), abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector));
-        ReentrancySpy(vault).reenter(
-            address(controller),
-            abi.encodeWithSelector(RewardsManager.claimRewards.selector, vault, rewardAsset, receiver)
-        );
+        ReentrancySpy(vault)
+            .reenter(
+                address(controller),
+                abi.encodeWithSelector(RewardsManager.claimRewards.selector, vault, rewardAsset, receiver)
+            );
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);

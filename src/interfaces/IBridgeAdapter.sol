@@ -7,21 +7,27 @@ pragma solidity >=0.8.0;
  * @dev Adapters handle message passing, not token management. The coordinator controls routing and permissions.
  */
 interface IBridgeAdapter {
-    function bridge(
-        uint256 chainId,
-        bytes32 receiver,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    /**
+     * @notice Dispatches an outbound message through the underlying bridge implementation.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param remoteAdapter Encoded address or identifier of the remote adapter endpoint.
+     * @param message Payload forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
+     * @return messageId Identifier returned by the bridge transport for reconciliation.
+     */
+    function bridge(uint256 chainId, bytes32 remoteAdapter, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId);
 
-    function estimateBridgeFee(
-        uint256 chainId,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    /**
+     * @notice Quotes the native fee required to execute a bridge call.
+     * @param chainId Destination chain identifier recognised by the adapter implementation.
+     * @param message Payload that will be forwarded to the remote coordinator for settlement.
+     * @param bridgeParams Adapter-specific parameters used to configure the bridge call.
+     * @return nativeFee Amount of native currency that must be supplied alongside the call.
+     */
+    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
         view
         returns (uint256 nativeFee);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
+import { BaseAdapter, IBridgeCoordinator, IBridgeAdapter } from "../BaseAdapter.sol";
 
 /**
  * @title LayerZeroAdapter
@@ -9,14 +9,14 @@ import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
  * @dev Handles message passing only - does NOT hold or manage tokens
  */
 abstract contract LayerZeroAdapter is BaseAdapter {
-    constructor(IBridgeCoordinator _coordinator) BaseAdapter(0, _coordinator) { }
+    /**
+     * @notice The unique identifier for the bridge protocol this adapter implements
+     */
+    uint16 public constant BRIDGE_TYPE = 1;
 
-    function bridge(
-        uint256 chainId,
-        bytes32 receiver,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    constructor(IBridgeCoordinator _coordinator) BaseAdapter(_coordinator) { }
+
+    function bridge(uint256 chainId, bytes32 receiver, bytes calldata message, bytes calldata bridgeParams)
         external
         payable
         returns (bytes32 messageId)
@@ -24,15 +24,16 @@ abstract contract LayerZeroAdapter is BaseAdapter {
         return bytes32(0);
     }
 
-    function estimateBridgeFee(
-        uint256 chainId,
-        bytes calldata message,
-        bytes calldata bridgeParams
-    )
+    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
         view
         returns (uint256 nativeFee)
     {
         return 0;
+    }
+
+    /// @inheritdoc BaseAdapter
+    function bridgeType() public pure override returns (uint16) {
+        return BRIDGE_TYPE;
     }
 }

@@ -192,7 +192,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         vm.prank(user);
         shares2 = vault2.withdraw(150e8, user, user);
 
-        assertEq(shares2, 180e18); // 150 * max(1.2, 1) / 1 = 180
+        assertEq(shares2, 180e18); // 150 * max(1.2, 1) / 1 = 180
         assertEq(gmusd.balanceOf(user), 0);
 
         assertEq(vault2.totalAssets(), 50e8);
@@ -333,7 +333,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 }
 
 contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTest {
-    uint256 errDelta = 0.000001e18;
+    uint256 errDelta = 0.000_001e18;
 
     function test_distributeYield() public {
         // Deposit

@@ -329,9 +329,10 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * @return assets The maximum amount of assets that can be withdrawn (in asset's native decimals)
      */
     function maxWithdraw(address owner) external view returns (uint256 assets) {
-        return _downscaleDecimals(
-            _controller.maxWithdraw(owner, _upscaleDecimals(_availableAssets())), Math.Rounding.Floor
-        );
+        return
+            _downscaleDecimals(
+                _controller.maxWithdraw(owner, _upscaleDecimals(_availableAssets())), Math.Rounding.Floor
+            );
     }
 
     /**

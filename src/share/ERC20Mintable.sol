@@ -37,11 +37,7 @@ contract ERC20Mintable is IERC20Mintable, Ownable2Step, ERC20Permit {
      * @param name ERC20 token name
      * @param symbol ERC20 token symbol
      */
-    constructor(
-        address owner,
-        string memory name,
-        string memory symbol
-    )
+    constructor(address owner, string memory name, string memory symbol)
         Ownable(owner)
         ERC20(name, symbol)
         ERC20Permit(name)

@@ -3,38 +3,30 @@
 ## 1. Overview
 
 ### Purpose
-Standard interface that all bridge adapters must implement to integrate with the ShareBridgeCoordinator. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.). Adapters don't maintain routing logic or chain whitelists - the coordinator controls all bridging permissions. However, adapters do maintain necessary operational state like remote contract addresses and bridge-specific configuration.
+Standard interface that all bridge adapters must implement to integrate with the BridgeCoordinator. This ensures consistent interaction patterns regardless of the underlying bridge protocol (LayerZero, CCTP, native bridges, etc.). Adapters handle message passing, not token management. The coordinator controls routing and permissions.
 
 ## 2. Interface Definition
 
 ```solidity
 interface IBridgeAdapter {
-    // Events
-    event BridgeInitiated(
-        bytes32 indexed messageId,
-        uint256 indexed destChainId,
-        address indexed recipient,
-        uint256 amount
-    );
-    
     // Core bridging function
     function bridge(
-        uint256 destChainId,
-        address recipient,
-        uint256 amount,
-        bytes calldata adapterParams
+        uint256 chainId,
+        bytes32 receiver,
+        bytes calldata message,
+        bytes calldata bridgeParams
     ) external payable returns (bytes32 messageId);
-    
+
     // Fee estimation
     function estimateBridgeFee(
-        uint256 destChainId,
-        uint256 amount,
-        bytes calldata adapterParams
+        uint256 chainId,
+        bytes calldata message,
+        bytes calldata bridgeParams
     ) external view returns (uint256 nativeFee);
-    
-    // Adapter identification
-    function adapterType() external pure returns (string memory);
-    
+
+    // Bridge type identifier
+    function bridgeType() external view returns (uint16);
+
     // Coordinator reference
     function bridgeCoordinator() external view returns (address);
 }
@@ -43,21 +35,63 @@ interface IBridgeAdapter {
 ## 3. Function Descriptions
 
 ### bridge()
-Initiates a bridge transaction to the destination chain. Each adapter implements this differently based on its underlying protocol (LayerZero message, native bridge call, etc.). The adapter assumes the hub has already validated chain support.
+```solidity
+function bridge(
+    uint256 chainId,
+    bytes32 receiver,
+    bytes calldata message,
+    bytes calldata bridgeParams
+) external payable returns (bytes32 messageId);
+```
+Sends a message to a specified chain through the bridge protocol. The adapter handles protocol-specific message encoding and transmission. Parameters:
+- `chainId`: The destination chain ID where the message should be sent
+- `receiver`: The address (as bytes32) that will receive the message on the destination chain
+- `message`: The encoded message data to be transmitted
+- `bridgeParams`: Protocol-specific parameters required for the bridge operation
+- Returns: A unique identifier for tracking the bridged message
 
 ### estimateBridgeFee()
-Returns the native token fee required for bridging. This allows the hub to collect the correct fee from users.
+```solidity
+function estimateBridgeFee(
+    uint256 chainId,
+    bytes calldata message,
+    bytes calldata bridgeParams
+) external view returns (uint256 nativeFee);
+```
+Estimates the native token fee required to bridge a message to the specified chain. Used by the coordinator to calculate costs before executing bridge operations. Parameters:
+- `chainId`: The destination chain ID for fee estimation
+- `message`: The message data that would be bridged (affects fee calculation)
+- `bridgeParams`: Protocol-specific parameters that may affect fee calculation
+- Returns: The estimated fee in native tokens (wei) required for the bridge operation
 
-### adapterType()
-Returns a string identifier for the adapter type (e.g., "LayerZero", "CCTP", "ArbitrumNative"). Used for logging and monitoring.
+### bridgeType()
+```solidity
+function bridgeType() external view returns (uint16);
+```
+Returns the unique identifier for the bridge protocol this adapter implements. This ensures the coordinator can route messages correctly based on bridge type.
 
 ### bridgeCoordinator()
-Returns the address of the ShareBridgeCoordinator contract this adapter is connected to. This ensures all adapters maintain a reference to their coordinator, enabling proper L2→L1 callbacks when messages are received from other chains.
+```solidity
+function bridgeCoordinator() external view returns (address);
+```
+Returns the address of the bridge coordinator this adapter is connected to. This ensures all adapters maintain a reference to their coordinator for callbacks.
 
 ## 4. Implementation Requirements
 
-- Adapters only handle message passing, not token management
-- Must emit `BridgeInitiated` event for tracking
-- Should validate message parameters and revert with clear error messages
-- No routing state - no chain whitelists or routing decisions
-- Must maintain operational state - remote addresses, bridge configuration
+### Core Requirements
+- Adapters handle message passing, not token management
+- Must implement all four interface functions: `bridge()`, `estimateBridgeFee()`, `bridgeType()`, and `bridgeCoordinator()`
+- Should validate message parameters and revert with clear error messages for invalid inputs
+- Must return a unique `messageId` for tracking cross-chain messages
+- Should handle protocol-specific encoding/decoding of messages and parameters
+
+### Integration Requirements
+- `bridgeType()` must return a consistent uint16 identifier for the protocol
+- `bridgeCoordinator()` must return the address of the coordinator that deployed/configured the adapter
+- Adapters should be stateless regarding routing decisions - the coordinator controls which chains are supported
+- Fee estimation should be accurate to prevent transaction failures due to insufficient fees
+
+### Security Considerations
+- Only the configured coordinator should be able to call `bridge()` function
+- Adapters should validate that `receiver` addresses are properly formatted for the destination chain
+- Protocol-specific validation should be performed on `bridgeParams` to prevent malicious usage

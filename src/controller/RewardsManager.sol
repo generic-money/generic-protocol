@@ -66,12 +66,7 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @param swapperData Additional data required by the swapper for the token swap
      * @return assets The amount of vault assets received from selling the rewards
      */
-    function sellRewards(
-        address vault,
-        address rewardAsset,
-        uint256 minAmountOut,
-        bytes calldata swapperData
-    )
+    function sellRewards(address vault, address rewardAsset, uint256 minAmountOut, bytes calldata swapperData)
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)
@@ -101,11 +96,7 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @param receiver The address that will receive the claimed reward tokens
      * @return rewards The amount of reward tokens claimed and transferred
      */
-    function claimRewards(
-        address vault,
-        address rewardAsset,
-        address receiver
-    )
+    function claimRewards(address vault, address rewardAsset, address receiver)
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)

@@ -2,8 +2,9 @@
 pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { RebalancingManager, IControlledVault, IERC20 } from "../../src/controller/RebalancingManager.sol";
 import { ISwapper } from "../../src/interfaces/ISwapper.sol";
@@ -202,12 +203,13 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
 
         vm.mockFunction(address(swapper), address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(address(swapper), address(spy), abi.encodeWithSelector(ISwapper.swap.selector));
-        ReentrancySpy(address(swapper)).reenter(
-            address(controller),
-            abi.encodeWithSelector(
-                RebalancingManager.rebalance.selector, fromVault, fromAmount, toVault, minToAmount, swapperData
-            )
-        );
+        ReentrancySpy(address(swapper))
+            .reenter(
+                address(controller),
+                abi.encodeWithSelector(
+                    RebalancingManager.rebalance.selector, fromVault, fromAmount, toVault, minToAmount, swapperData
+                )
+            );
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);
