@@ -4,16 +4,16 @@ pragma solidity 0.8.29;
 import { BaseController } from "./BaseController.sol";
 
 /**
- * @title EmergencyPause
- * @notice Abstract contract that provides emergency pause functionality for protocol operations
+ * @title EmergencyManager
+ * @notice Abstract contract that provides emergency functionality for protocol operations
  * @dev Inherits from BaseController and implements pausable functionality with role-based access control
- * The contract allows authorized users with EMERGENCY_PAUSER_ROLE to pause/unpause critical operations
+ * The contract allows authorized users with EMERGENCY_MANAGER_ROLE to pause/unpause critical operations
  */
-abstract contract EmergencyPause is BaseController {
+abstract contract EmergencyManager is BaseController {
     /**
      * @notice Role identifier for addresses authorized to pause/unpause the contract
      */
-    bytes32 public constant EMERGENCY_PAUSER_ROLE = keccak256("EMERGENCY_PAUSER_ROLE");
+    bytes32 public constant EMERGENCY_MANAGER_ROLE = keccak256("EMERGENCY_MANAGER_ROLE");
 
     /**
      * @notice Emitted when the contract is paused
@@ -31,20 +31,20 @@ abstract contract EmergencyPause is BaseController {
     /**
      * @notice Thrown when attempting to execute a function that requires the contract to be unpaused
      */
-    error EmergencyPause_ControllerPaused();
+    error EmergencyManager_ControllerPaused();
     /**
      * @notice Thrown when attempting to unpause a contract that is not currently paused
      */
-    error EmergencyPause_NotPaused();
+    error EmergencyManager_NotPaused();
     /**
      * @notice Thrown when attempting to pause a contract that is already paused
      */
-    error EmergencyPause_AlreadyPaused();
+    error EmergencyManager_AlreadyPaused();
     /**
      * @notice Thrown when attempting to allow skipping the next rebalance safety buffer check
      * when it is already allowed
      */
-    error EmergencyPause_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck();
+    error EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck();
 
     /**
      * @notice Modifier that restricts function execution to when the contract is not paused
@@ -55,33 +55,33 @@ abstract contract EmergencyPause is BaseController {
     }
 
     function _notPaused() internal view {
-        require(!paused, EmergencyPause_ControllerPaused());
+        require(!paused, EmergencyManager_ControllerPaused());
     }
 
     /**
-     * @notice Internal initializer function for the EmergencyPause contract
+     * @notice Internal initializer function for the EmergencyManager contract
      * @dev Can only be called during contract initialization
      * Currently empty but reserved for future initialization logic
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function __EmergencyPause_init() internal onlyInitializing { }
+    function __EmergencyManager_init() internal onlyInitializing { }
 
     /**
      * @notice Pauses the contract, preventing execution of functions with the notPaused modifier
-     * @dev Can only be called by addresses with the EMERGENCY_PAUSER_ROLE
+     * @dev Can only be called by addresses with the EMERGENCY_MANAGER_ROLE
      */
-    function pause() external onlyRole(EMERGENCY_PAUSER_ROLE) {
-        require(!paused, EmergencyPause_AlreadyPaused());
+    function pause() external onlyRole(EMERGENCY_MANAGER_ROLE) {
+        require(!paused, EmergencyManager_AlreadyPaused());
         paused = true;
         emit Paused();
     }
 
     /**
      * @notice Unpauses the contract, allowing execution of functions with the notPaused modifier
-     * @dev Can only be called by addresses with the EMERGENCY_PAUSER_ROLE
+     * @dev Can only be called by addresses with the EMERGENCY_MANAGER_ROLE
      */
-    function unpause() external onlyRole(EMERGENCY_PAUSER_ROLE) {
-        require(paused, EmergencyPause_NotPaused());
+    function unpause() external onlyRole(EMERGENCY_MANAGER_ROLE) {
+        require(paused, EmergencyManager_NotPaused());
         paused = false;
         emit Unpaused();
     }
@@ -90,8 +90,8 @@ abstract contract EmergencyPause is BaseController {
      * @notice Flag to allow skipping the safety buffer check on the next rebalance operation
      * @dev This can be used in emergency situations where the safety buffer check needs to be bypassed
      */
-    function allowSkipNextRebalanceSafetyBufferCheck() external onlyRole(EMERGENCY_PAUSER_ROLE) {
-        require(!skipNextRebalanceSafetyBufferCheck, EmergencyPause_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck());
+    function allowSkipNextRebalanceSafetyBufferCheck() external onlyRole(EMERGENCY_MANAGER_ROLE) {
+        require(!skipNextRebalanceSafetyBufferCheck, EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck());
         skipNextRebalanceSafetyBufferCheck = true;
         emit SkipNextRebalanceSafetyBufferCheckAllowed();
     }

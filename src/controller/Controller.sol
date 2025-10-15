@@ -10,7 +10,7 @@ import { RebalancingManager } from "./RebalancingManager.sol";
 import { VaultLimitsLogic } from "./VaultLimitsLogic.sol";
 import { VaultManager } from "./VaultManager.sol";
 import { YieldManager } from "./YieldManager.sol";
-import { EmergencyPause } from "./EmergencyPause.sol";
+import { EmergencyManager } from "./EmergencyManager.sol";
 import { ConfigManager } from "./ConfigManager.sol";
 import { RewardsManager } from "./RewardsManager.sol";
 import { IController } from "../interfaces/IController.sol";
@@ -33,7 +33,7 @@ contract Controller is
     RebalancingManager,
     VaultLimitsLogic,
     YieldManager,
-    EmergencyPause,
+    EmergencyManager,
     RewardsManager
 {
     using Math for uint256;
@@ -135,7 +135,7 @@ contract Controller is
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
-        __EmergencyPause_init();
+        __EmergencyManager_init();
         __RewardsManager_init();
     }
 
