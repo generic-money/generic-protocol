@@ -5,7 +5,6 @@ import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { AccountingLogic } from "./AccountingLogic.sol";
-import { ConfigManager } from "./ConfigManager.sol";
 
 /**
  * @title YieldManager
@@ -51,27 +50,15 @@ abstract contract YieldManager is BaseController, AccountingLogic {
      * @dev Calculates yield as the difference between backing assets value and share total supply.
      * Deducts safety buffer and protocol fees before distribution.
      * Only callable when share redemption price equals mint price (distribution not paused).
-     * @param safetyBufferIncrease Amount to increase the safety buffer, must be less than available yield
      * @return yield The net amount of yield distributed after fees and safety buffer
      */
-    function distributeYield(uint256 safetyBufferIncrease)
-        external
-        nonReentrant
-        onlyRole(YIELD_MANAGER_ROLE)
-        returns (uint256 yield)
-    {
+    function distributeYield() external nonReentrant onlyRole(YIELD_MANAGER_ROLE) returns (uint256 yield) {
         uint256 value = backingAssetsValue();
         require(_shareRedemptionPrice(value) == SHARE_MINT_PRICE, Yield_DistributionPaused());
 
         yield = value - _share.totalSupply(); // share redemption price is 1 with same decimals
-        uint256 newSafetyBuffer = safetyBuffer + safetyBufferIncrease;
-        require(yield > newSafetyBuffer, Yield_ExcessiveSafetyBuffer());
-        yield -= newSafetyBuffer;
-
-        if (safetyBufferIncrease > 0) {
-            safetyBuffer = newSafetyBuffer;
-            emit ConfigManager.SafetyBufferUpdated(newSafetyBuffer - safetyBufferIncrease, newSafetyBuffer);
-        }
+        require(yield > safetyBufferYieldDeduction, Yield_ExcessiveSafetyBuffer());
+        yield -= safetyBufferYieldDeduction;
 
         uint256 fee = yield.mulDiv(protocolFee, MAX_BPS);
         if (fee > 0) {

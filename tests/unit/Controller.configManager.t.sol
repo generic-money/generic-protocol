@@ -115,7 +115,7 @@ contract Controller_ConfigManager_SetFeeCollector_Test is Controller_ConfigManag
     }
 }
 
-contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManager_Test {
+contract Controller_ConfigManager_SetSafetyBufferYieldDeduction_Test is Controller_ConfigManager_Test {
     function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
         vm.assume(caller != manager);
 
@@ -123,26 +123,26 @@ contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManag
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        controller.setSafetyBuffer(0);
+        controller.setSafetyBufferYieldDeduction(0);
     }
 
-    function testFuzz_shouldUpdateSafetyBuffer(uint256 buffer) external {
+    function testFuzz_shouldUpdateSafetyBufferYieldDeduction(uint256 buffer) external {
         vm.prank(manager);
-        controller.setSafetyBuffer(buffer);
+        controller.setSafetyBufferYieldDeduction(buffer);
 
-        assertEq(controller.safetyBuffer(), buffer);
+        assertEq(controller.safetyBufferYieldDeduction(), buffer);
     }
 
-    function test_shouldEmit_SafetyBufferUpdated() external {
+    function test_shouldEmit_SafetyBufferYieldDeductionUpdated() external {
         uint256 oldBuffer = 10e18;
         uint256 newBuffer = 9e18;
-        controller.workaround_setSafetyBuffer(oldBuffer);
+        controller.workaround_setSafetyBufferYieldDeduction(oldBuffer);
 
         vm.expectEmit();
-        emit ConfigManager.SafetyBufferUpdated(oldBuffer, newBuffer);
+        emit ConfigManager.SafetyBufferYieldDeductionUpdated(oldBuffer, newBuffer);
 
         vm.prank(manager);
-        controller.setSafetyBuffer(newBuffer);
+        controller.setSafetyBufferYieldDeduction(newBuffer);
     }
 }
 
