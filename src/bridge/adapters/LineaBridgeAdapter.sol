@@ -52,9 +52,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
      * @param _messageService The new message service contract.
      */
     function setMessageService(IMessageService _messageService, uint256 _chainId) external onlyOwner {
-        if (address(_messageService) == address(0)) {
-            revert InvalidZeroAddress();
-        }
+        require(address(_messageService) != address(0), InvalidZeroAddress());
 
         emit MessageServiceConfigured(_chainId, address(chainIdToMessageService[_chainId]), address(_messageService));
 
@@ -73,15 +71,13 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
         payable
         returns (bytes32 messageId)
     {
-        if (msg.sender != address(coordinator)) {
-            revert UnauthorizedCaller();
-        }
+        require(msg.sender == address(coordinator), UnauthorizedCaller());
 
         bytes memory calldata_ = abi.encodeCall(IBridgeAdapter.settleInboundBridge, (message));
         uint256 fee = estimateBridgeFee(chainId, message, bridgeParams);
 
         IMessageService messageService = chainIdToMessageService[chainId];
-        if (address(messageService) == address(0)) revert InvalidZeroAddress();
+        require(address(messageService) != address(0), InvalidZeroAddress());
 
         messageId = bytes32(messageService.nextMessageNumber());
 
@@ -94,7 +90,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
         uint256 chainId = messageServiceToChainId[messageService];
 
         // If the chain detected is 0, it means the message service isn't whitelisted
-        if (chainId == 0) revert UnauthorizedCaller();
+        require(chainId != 0, UnauthorizedCaller());
 
         // forge-lint: disable-next-line(asm-keccak256)
         bytes32 messageId = keccak256(abi.encodePacked(chainId, msg.sender, messageData));
