@@ -483,8 +483,8 @@ contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
 
         deal(address(reward), address(vault1), 10e18);
 
-        controller.claimRewards(address(vault1), address(reward), user);
+        controller.claimRewards(address(vault1), address(reward));
 
-        assertEq(reward.balanceOf(user), 10e18);
+        assertEq(reward.balanceOf(rewardsCollector), 10e18);
     }
 }

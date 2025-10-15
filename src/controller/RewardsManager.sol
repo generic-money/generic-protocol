@@ -89,14 +89,13 @@ abstract contract RewardsManager is BaseController, VaultManager {
     }
 
     /**
-     * @notice Claims reward tokens from a vault and sends them to a specified receiver
-     * @dev Withdraws all available reward tokens from the vault and transfers them to the receiver
+     * @notice Claims reward tokens from a vault and sends them to the rewards collector
+     * @dev Withdraws all available reward tokens from the vault and transfers them to the rewards collector
      * @param vault The address of the vault containing the reward tokens
      * @param rewardAsset The address of the reward token to claim
-     * @param receiver The address that will receive the claimed reward tokens
      * @return rewards The amount of reward tokens claimed and transferred
      */
-    function claimRewards(address vault, address rewardAsset, address receiver)
+    function claimRewards(address vault, address rewardAsset)
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)
@@ -109,8 +108,9 @@ abstract contract RewardsManager is BaseController, VaultManager {
         rewards = IERC20(rewardAsset).balanceOf(vault);
         require(rewards > 0, Reward_ZeroRewards());
 
-        IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, receiver);
+        address _rewardsCollector = rewardsCollector;
+        IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, _rewardsCollector);
 
-        emit RewardsClaimed(vault, rewardAsset, receiver, rewards);
+        emit RewardsClaimed(vault, rewardAsset, _rewardsCollector, rewards);
     }
 }
