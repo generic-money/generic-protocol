@@ -41,8 +41,12 @@ abstract contract EmergencyPause is BaseController {
      * @notice Modifier that restricts function execution to when the contract is not paused
      */
     modifier notPaused() {
-        require(!paused, EmergencyPause_ControllerPaused());
+        _notPaused();
         _;
+    }
+
+    function _notPaused() internal view {
+        require(!paused, EmergencyPause_ControllerPaused());
     }
 
     /**

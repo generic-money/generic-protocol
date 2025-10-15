@@ -75,17 +75,25 @@ contract Controller is
      * @notice Ensures only registered vaults can call the function
      */
     modifier onlyVault() {
-        require(isVault(msg.sender), Controller_CallerNotVault());
+        _onlyVault();
         _;
+    }
+
+    function _onlyVault() internal view {
+        require(isVault(msg.sender), Controller_CallerNotVault());
     }
 
     /**
      * @notice Ensures only the main vault for an asset can call the function
      */
     modifier onlyMainVault() {
-        require(isVault(msg.sender), Controller_CallerNotVault());
-        require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
+        _onlyMainVault();
         _;
+    }
+
+    function _onlyMainVault() internal view {
+        _onlyVault();
+        require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
     }
 
     /**

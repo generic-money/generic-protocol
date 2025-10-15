@@ -59,6 +59,7 @@ contract Controller_VaultLimitsLogic_MaxDeposit_Test is Controller_VaultLimitsLo
     {
         vaultAssets = bound(vaultAssets, 0, 100_000e18);
         capacity = bound(capacity, vaultAssets + 1, type(uint224).max);
+        // forge-lint: disable-next-line(unsafe-typecast)
         _mockVault(thisVault, vaultAssets, uint224(capacity), 0, MAX_BPS);
 
         assertEq(controller.exposed_maxDepositLimit(thisVault), capacity - vaultAssets);
@@ -88,6 +89,8 @@ contract Controller_VaultLimitsLogic_MaxDeposit_Test is Controller_VaultLimitsLo
     {
         vaultAssets = bound(vaultAssets, 0, 100_000e18);
         capacity = bound(capacity, vaultAssets + 1, type(uint224).max);
+        // casting to 'uint256' is safe because 'capacity' is guaranteed to be less than or equal to 'type(uint224).max'
+        // forge-lint: disable-next-line(unsafe-typecast)
         _mockVault(thisVault, vaultAssets, uint224(capacity), 0, MAX_BPS);
         _mockVault(otherVault1, 200e18, 0, 0, MAX_BPS);
         _mockVault(otherVault2, 300e18, 0, 0, MAX_BPS);
@@ -471,7 +474,11 @@ contract Controller_VaultLimitsLogic_VaultAssetsDeltaToHitProportionality_Test i
 
         int256 change = controller.exposed_vaultAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         _vaultAssets = change > 0 ? _vaultAssets + uint256(change) : _vaultAssets - uint256(-change);
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
         if (_vaultAssets < 1e4) {
             assertApproxEqAbs(_totalAssets.mulDiv(limit, MAX_BPS), _vaultAssets, 1);
@@ -542,6 +549,8 @@ contract Controller_VaultLimitsLogic_TotalAssetsDeltaToHitProportionality_Test i
 
         int256 change = controller.exposed_totalAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
         if (_vaultAssets < 1e4) {
             assertApproxEqAbs(_totalAssets.mulDiv(limit, MAX_BPS), _vaultAssets, 1);

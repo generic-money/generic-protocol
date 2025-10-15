@@ -144,7 +144,7 @@ contract Controller_PriceFeedManager_GetAssetPrice_Test is Controller_PriceFeedM
         decimals = uint8(bound(decimals, 0, normalizedDecimals));
         price = bound(price, 1, type(int256).max / int256(10) ** normalizedDecimals);
         _mockFeed(decimals, price, block.timestamp);
-
+        // forge-lint: disable-next-line(unsafe-typecast)
         assertEq(controller.getAssetPrice(asset), uint256(price) * 10 ** (normalizedDecimals - decimals));
     }
 }

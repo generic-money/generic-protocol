@@ -22,7 +22,7 @@ abstract contract UniswapV3SwapperTest is Test {
     uint256 minAmountOut = 1e18;
     uint256 amountOut = 1e18;
     address recipient = makeAddr("recipient");
-    uint256 fee = 3000;
+    uint24 fee = 3000;
 
     function setUp() public virtual {
         swapper = new UniswapV3Swapper(IUniswapSwapRouterLike(uniswapRouter), IUniswapQuoterLike(quoter));
@@ -79,7 +79,7 @@ contract UniswapV3Swapper_Swap_Test is UniswapV3SwapperTest {
                 IUniswapSwapRouterLike.ExactInputSingleParams({
                     tokenIn: assetIn,
                     tokenOut: assetOut,
-                    fee: uint24(fee),
+                    fee: fee,
                     recipient: recipient,
                     deadline: block.timestamp,
                     amountIn: amountIn,
@@ -121,7 +121,7 @@ contract UniswapV3Swapper_GetAmountOut_Test is UniswapV3SwapperTest {
         vm.expectCall(
             quoter,
             abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, assetOut, uint24(fee), amountIn, 0
+                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, assetOut, fee, amountIn, 0
             )
         );
 
