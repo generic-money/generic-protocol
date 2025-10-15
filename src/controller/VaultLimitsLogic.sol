@@ -2,6 +2,7 @@
 pragma solidity 0.8.29;
 
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { VaultManager } from "./VaultManager.sol";
@@ -18,6 +19,7 @@ import { VaultManager } from "./VaultManager.sol";
  */
 abstract contract VaultLimitsLogic is BaseController, VaultManager {
     using Math for uint256;
+    using SafeCast for *;
 
     /**
      * @notice Calculates the maximum deposit limit for a specific vault
@@ -227,8 +229,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     {
         assert(0 < proportionalityLimit && proportionalityLimit < MAX_BPS);
         assert(totalAssets > 0 && vaultAssets < totalAssets);
-        return int256(totalAssets.mulDiv(proportionalityLimit, MAX_BPS - proportionalityLimit))
-            - int256(vaultAssets.mulDiv(MAX_BPS, MAX_BPS - proportionalityLimit));
+        return totalAssets.mulDiv(proportionalityLimit, MAX_BPS - proportionalityLimit).toInt256()
+            - vaultAssets.mulDiv(MAX_BPS, MAX_BPS - proportionalityLimit).toInt256();
     }
 
     /**
@@ -251,6 +253,6 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     {
         assert(0 < proportionalityLimit && proportionalityLimit < MAX_BPS);
         assert(vaultAssets > 0 && vaultAssets <= totalAssets);
-        return int256(vaultAssets.mulDiv(MAX_BPS, proportionalityLimit)) - int256(totalAssets);
+        return vaultAssets.mulDiv(MAX_BPS, proportionalityLimit).toInt256() - totalAssets.toInt256();
     }
 }
