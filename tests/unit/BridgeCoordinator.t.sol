@@ -124,18 +124,6 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 0, "");
     }
 
-    function testFuzz_shouldRevert_whenBridgeFeeIsInsufficient(uint256 fee) public {
-        vm.mockCall(
-            localAdapter, abi.encodeWithSelector(IBridgeAdapter.estimateBridgeFee.selector), abi.encode(1 ether)
-        );
-        fee = bound(fee, 0, 1 ether - 1);
-
-        deal(address(this), fee);
-
-        vm.expectRevert(BridgeCoordinator.InsufficientFee.selector);
-        coordinator.bridge{ value: fee }(bridgeType, remoteChainId, remoteRecipient, 1, "");
-    }
-
     function testFuzz_shouldCallBridgeOnLocalAdapter(uint256 fee, uint256 amount, bytes calldata bridgeParams) public {
         vm.assume(amount > 0);
 

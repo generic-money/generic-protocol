@@ -63,10 +63,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      */
     error InvalidAmount();
     /**
-     * @notice Thrown when the provided fee is insufficient for the bridge operation
-     */
-    error InsufficientFee();
-    /**
      * @notice Thrown when caller is not the expected local bridge adapter
      */
     error OnlyLocalAdapter();
@@ -134,7 +130,6 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         require(amount > 0, InvalidAmount());
 
         bytes memory messageData = abi.encode(Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount));
-        require(msg.value >= adapter.estimateBridgeFee(chainId, messageData, bridgeParams), InsufficientFee());
 
         messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
 

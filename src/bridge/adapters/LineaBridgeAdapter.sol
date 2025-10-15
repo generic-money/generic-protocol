@@ -23,6 +23,10 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
      * @notice Thrown when a non-authorised caller attempts to invoke restricted functionality.
      */
     error UnauthorizedCaller();
+    /**
+     * @notice Thrown when the provided fee is insufficient for the bridge operation
+     */
+    error InsufficientFee();
 
     /**
      * @notice Emitted whenever the message service endpoint configured for a chain changes.
@@ -85,6 +89,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
 
         bytes memory calldata_ = abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (message, messageId));
         uint256 fee = estimateBridgeFee(chainId, message, bridgeParams);
+        require(msg.value >= fee, InsufficientFee());
 
         require(address(messageService) != address(0), InvalidZeroAddress());
 
