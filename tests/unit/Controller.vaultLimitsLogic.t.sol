@@ -471,7 +471,10 @@ contract Controller_VaultLimitsLogic_VaultAssetsDeltaToHitProportionality_Test i
 
         int256 change = controller.exposed_vaultAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
+        // Change can never be type(int256).min, therefore the cast should be safe
+        // forge-lint: disable-next-line(unsafe-typecast)
         _vaultAssets = change > 0 ? _vaultAssets + uint256(change) : _vaultAssets - uint256(-change);
+        // forge-lint: disable-next-line(unsafe-typecast)
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
         if (_vaultAssets < 1e4) {
             assertApproxEqAbs(_totalAssets.mulDiv(limit, MAX_BPS), _vaultAssets, 1);
@@ -542,6 +545,8 @@ contract Controller_VaultLimitsLogic_TotalAssetsDeltaToHitProportionality_Test i
 
         int256 change = controller.exposed_totalAssetsDeltaToHitProportionality(limit, _vaultAssets, _totalAssets);
 
+        // Change can never be type(int256).min, therefore the cast should be safe
+        // forge-lint: disable-next-line(unsafe-typecast)
         _totalAssets = change > 0 ? _totalAssets + uint256(change) : _totalAssets - uint256(-change);
         if (_vaultAssets < 1e4) {
             assertApproxEqAbs(_totalAssets.mulDiv(limit, MAX_BPS), _vaultAssets, 1);

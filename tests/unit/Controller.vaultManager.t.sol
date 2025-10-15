@@ -104,6 +104,8 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMaxProportionality(uint256 maxProportionality) public {
         maxProportionality = bound(maxProportionality, controller.MAX_BPS() + 1, type(uint16).max);
 
+        // `bound` clamps to <= type(uint16).max, so narrowing doesn’t truncate
+        // forge-lint: disable-next-line(unsafe-typecast)
         settings.maxProportionality = uint16(maxProportionality);
 
         vm.prank(manager);
@@ -114,6 +116,8 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMinProportionality(uint256 minProportionality) public {
         minProportionality = bound(minProportionality, controller.MAX_BPS() + 1, type(uint16).max);
 
+        // coerced into <= type(uint16).max by bound(), so the uint16 cast can’t truncate
+        // forge-lint: disable-next-line(unsafe-typecast)
         settings.minProportionality = uint16(minProportionality);
 
         vm.prank(manager);
@@ -388,6 +392,8 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMaxProportionality(uint256 maxProportionality) public {
         maxProportionality = bound(maxProportionality, controller.MAX_BPS() + 1, type(uint16).max);
 
+        // bounded to <= type(uint16).max above, so narrowing to uint16 preserves the value
+        // forge-lint: disable-next-line(unsafe-typecast)
         settings.maxProportionality = uint16(maxProportionality);
 
         vm.prank(manager);
@@ -398,6 +404,8 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMinProportionality(uint256 minProportionality) public {
         minProportionality = bound(minProportionality, controller.MAX_BPS() + 1, type(uint16).max);
 
+        // coerced into <= type(uint16).max by bound(), so the uint16 cast can’t truncate
+        // forge-lint: disable-next-line(unsafe-typecast)
         settings.minProportionality = uint16(minProportionality);
 
         vm.prank(manager);
