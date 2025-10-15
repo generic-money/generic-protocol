@@ -144,9 +144,7 @@ contract USDSToDAIUniswapV3Swapper_GetAmountOut_Test is USDSToDAIUniswapV3Swappe
     function test_shouldCallQuoterQuoteExactInputSingle_withUSDSAssetIn() public {
         vm.expectCall(
             quoter,
-            abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector, dai, assetOut, fee, amountIn, 0
-            )
+            abi.encodeWithSelector(IUniswapQuoterLike.quoteExactInputSingle.selector, dai, assetOut, fee, amountIn, 0)
         );
 
         swapper.getAmountOut(usds, amountIn, assetOut, abi.encode(fee));
@@ -155,9 +153,7 @@ contract USDSToDAIUniswapV3Swapper_GetAmountOut_Test is USDSToDAIUniswapV3Swappe
     function test_shouldCallQuoterQuoteExactInputSingle_whenUSDSAssetOut() public {
         vm.expectCall(
             quoter,
-            abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, dai, fee, amountIn, 0
-            )
+            abi.encodeWithSelector(IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, dai, fee, amountIn, 0)
         );
 
         swapper.getAmountOut(assetIn, amountIn, usds, abi.encode(fee));
