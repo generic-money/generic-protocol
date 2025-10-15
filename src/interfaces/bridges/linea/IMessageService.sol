@@ -41,10 +41,4 @@ interface IMessageService {
      * @return The source address recorded by the message service.
      */
     function sender() external view returns (address);
-
-    /**
-     * @notice Returns the next outbound message number that will be assigned.
-     * @return The next monotonic message nonce.
-     */
-    function nextMessageNumber() external view returns (uint256);
 }

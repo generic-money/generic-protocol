@@ -43,7 +43,6 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
 
 contract MockMessageService is IMessageService {
     address public senderValue;
-    uint256 public nextMessageNumberValue = 1;
 
     address public lastTo;
     uint256 public lastFee;
@@ -53,10 +52,6 @@ contract MockMessageService is IMessageService {
 
     function setSender(address newSender) external {
         senderValue = newSender;
-    }
-
-    function setNextMessageNumber(uint256 newValue) external {
-        nextMessageNumberValue = newValue;
     }
 
     function claimMessage(address, address, uint256, uint256, address payable, bytes calldata, uint256)
@@ -73,15 +68,10 @@ contract MockMessageService is IMessageService {
         lastFee = _fee;
         lastCalldata = _calldata;
         sendCount++;
-        nextMessageNumberValue++;
     }
 
     function sender() external view override returns (address) {
         return senderValue;
-    }
-
-    function nextMessageNumber() external view override returns (uint256) {
-        return nextMessageNumberValue;
     }
 }
 
@@ -171,7 +161,6 @@ contract LineaBridgeAdapterTest is Test {
 
     function test_bridge_forwardsMessageAndReturnsId() public {
         _registerMessageService(L2_CHAIN_ID, messageService);
-        messageService.setNextMessageNumber(555);
 
         bytes memory payload = abi.encode(
             IBridgeCoordinator.Message({
