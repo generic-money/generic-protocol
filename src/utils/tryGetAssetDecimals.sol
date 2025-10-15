@@ -18,6 +18,9 @@ function tryGetAssetDecimals(IERC20 asset_) view returns (bool ok, uint8 assetDe
     if (success && encodedDecimals.length >= 32) {
         uint256 returnedDecimals = abi.decode(encodedDecimals, (uint256));
         if (returnedDecimals <= type(uint8).max) {
+            // casting to 'uint8' is safe because 'returnedDecimals' is guaranteed to be less than or equal to
+            // 'type(uint8).max'
+            // forge-lint: disable-next-line(unsafe-typecast)
             return (true, uint8(returnedDecimals));
         }
     }

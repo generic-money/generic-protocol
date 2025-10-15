@@ -2,6 +2,7 @@
 pragma solidity 0.8.29;
 
 import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
+import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import { BaseController } from "./BaseController.sol";
 import { VaultManager } from "./VaultManager.sol";
@@ -18,6 +19,7 @@ import { VaultManager } from "./VaultManager.sol";
  */
 abstract contract VaultLimitsLogic is BaseController, VaultManager {
     using Math for uint256;
+    using SafeCast for *;
 
     /**
      * @notice Calculates the maximum deposit limit for a specific vault
@@ -120,6 +122,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (totalAssets == 0) return 0;
         if (vaultAssets == totalAssets) return 0;
         int256 change = _vaultAssetsDeltaToHitProportionality(maxProportionality, vaultAssets, totalAssets);
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         return change > 0 ? uint256(change) : 0;
     }
 
@@ -145,6 +149,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (minProportionality == MAX_BPS) return 0;
         if (vaultAssets == 0) return 0;
         int256 change = _totalAssetsDeltaToHitProportionality(minProportionality, vaultAssets, totalAssets);
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         return change > 0 ? uint256(change) : 0;
     }
 
@@ -171,6 +177,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (minProportionality == MAX_BPS) return vaultAssets == totalAssets ? vaultAssets : 0;
         if (vaultAssets == totalAssets) return vaultAssets;
         int256 change = _vaultAssetsDeltaToHitProportionality(minProportionality, vaultAssets, totalAssets);
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         return change < 0 ? uint256(-change) : 0;
     }
 
@@ -196,6 +204,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
         if (maxProportionality == MAX_BPS) return totalAssets - vaultAssets;
         if (maxProportionality == 0) return 0;
         int256 change = _totalAssetsDeltaToHitProportionality(maxProportionality, vaultAssets, totalAssets);
+        // casting to 'uint256' is safe because 'change' sign is checked
+        // forge-lint: disable-next-line(unsafe-typecast)
         return change < 0 ? uint256(-change) : 0;
     }
 
@@ -219,8 +229,8 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     {
         assert(0 < proportionalityLimit && proportionalityLimit < MAX_BPS);
         assert(totalAssets > 0 && vaultAssets < totalAssets);
-        return int256(totalAssets.mulDiv(proportionalityLimit, MAX_BPS - proportionalityLimit))
-            - int256(vaultAssets.mulDiv(MAX_BPS, MAX_BPS - proportionalityLimit));
+        return totalAssets.mulDiv(proportionalityLimit, MAX_BPS - proportionalityLimit).toInt256()
+            - vaultAssets.mulDiv(MAX_BPS, MAX_BPS - proportionalityLimit).toInt256();
     }
 
     /**
@@ -243,6 +253,6 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
     {
         assert(0 < proportionalityLimit && proportionalityLimit < MAX_BPS);
         assert(vaultAssets > 0 && vaultAssets <= totalAssets);
-        return int256(vaultAssets.mulDiv(MAX_BPS, proportionalityLimit)) - int256(totalAssets);
+        return vaultAssets.mulDiv(MAX_BPS, proportionalityLimit).toInt256() - totalAssets.toInt256();
     }
 }
