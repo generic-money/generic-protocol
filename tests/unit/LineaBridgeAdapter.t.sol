@@ -230,7 +230,7 @@ contract LineaBridgeAdapterTest is Test {
         assertEq(coordinator.lastBridgeType(), BRIDGE_TYPE);
         assertEq(coordinator.lastChainId(), L2_CHAIN_ID);
         assertEq(coordinator.lastMessage(), messageData);
-        assertEq(coordinator.lastRemoteSender(), bytes32(uint256(uint160(remoteSender))));
+        assertEq(coordinator.lastRemoteSender(), bytes32(bytes20(remoteSender)));
         assertEq(coordinator.lastMessageId(), messageId);
     }
 

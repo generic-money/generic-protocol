@@ -8,6 +8,7 @@ import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
 import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridgeAdapter.sol";
+import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 
 contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     /**
@@ -85,7 +86,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
 
         require(address(messageService) != address(0), InvalidZeroAddress());
 
-        messageService.sendMessage{ value: fee }(address(uint160(uint256(remoteAdapter))), fee, calldata_);
+        messageService.sendMessage{ value: fee }(Bytes32AddressLib.fromLast20Bytes(remoteAdapter), fee, calldata_);
     }
 
     /// @inheritdoc ILineaBridgeAdapter
@@ -96,7 +97,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
         // If the chain detected is 0, it means the message service isn't whitelisted
         require(chainId != 0, UnauthorizedCaller());
 
-        bytes32 remoteSender = bytes32(uint256(uint160(messageService.sender())));
+        bytes32 remoteSender = Bytes32AddressLib.fillLast12Bytes(messageService.sender());
         coordinator.settleInboundBridge(bridgeType, chainId, remoteSender, messageData, messageId);
     }
 
