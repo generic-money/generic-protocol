@@ -54,10 +54,11 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step {
     function setMessageService(IMessageService _messageService, uint256 _chainId) external onlyOwner {
         require(address(_messageService) != address(0), InvalidZeroAddress());
 
-        emit MessageServiceConfigured(_chainId, address(chainIdToMessageService[_chainId]), address(_messageService));
-
         // We need to clean up the previous messageService if it exists
         IMessageService previousService = chainIdToMessageService[_chainId];
+
+        emit MessageServiceConfigured(_chainId, address(previousService), address(_messageService));
+
         if (address(previousService) != address(0)) {
             messageServiceToChainId[previousService] = 0;
         }
