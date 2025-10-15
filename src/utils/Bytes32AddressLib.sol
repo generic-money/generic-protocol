@@ -1,14 +1,13 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: BUSL-1.1
 pragma solidity >=0.8.0;
 
 /// @notice Library for converting between addresses and bytes32 values.
-/// @author Solmate (https://github.com/transmissions11/solmate/blob/main/src/utils/Bytes32AddressLib.sol)
 library Bytes32AddressLib {
-    function fromLast20Bytes(bytes32 bytesValue) internal pure returns (address) {
+    function toAddressFromLowBytes(bytes32 bytesValue) internal pure returns (address) {
         return address(uint160(uint256(bytesValue)));
     }
 
-    function fillLast12Bytes(address addressValue) internal pure returns (bytes32) {
+    function toBytes32WithLowAddress(address addressValue) internal pure returns (bytes32) {
         return bytes32(uint256(uint160(addressValue)));
     }
 }

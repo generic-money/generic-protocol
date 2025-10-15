@@ -88,7 +88,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
 
         require(address(messageService) != address(0), InvalidZeroAddress());
 
-        messageService.sendMessage{ value: fee }(Bytes32AddressLib.fromLast20Bytes(remoteAdapter), fee, calldata_);
+        messageService.sendMessage{ value: fee }(Bytes32AddressLib.toAddressFromLowBytes(remoteAdapter), fee, calldata_);
     }
 
     /// @inheritdoc ILineaBridgeAdapter
@@ -99,7 +99,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
         // If the chain detected is 0, it means the message service isn't whitelisted
         require(chainId != 0, UnauthorizedCaller());
 
-        bytes32 remoteSender = Bytes32AddressLib.fillLast12Bytes(messageService.sender());
+        bytes32 remoteSender = Bytes32AddressLib.toBytes32WithLowAddress(messageService.sender());
         coordinator.settleInboundBridge(BRIDGE_TYPE, chainId, remoteSender, messageData, messageId);
     }
 
@@ -112,7 +112,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     }
 
     /// @inheritdoc IBridgeAdapter
-    function bridgeType() external view returns (uint16) {
+    function bridgeType() external pure returns (uint16) {
         return BRIDGE_TYPE;
     }
 }
