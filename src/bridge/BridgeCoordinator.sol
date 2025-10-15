@@ -129,7 +129,11 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
 
-        bytes memory messageData = abi.encode(Message(encodeOmnichainAddress(msg.sender), remoteRecipient, amount));
+        bytes memory messageData = abi.encode(
+            Message({
+                omnichainSender: encodeOmnichainAddress(msg.sender), omnichainRecipient: remoteRecipient, amount: amount
+            })
+        );
 
         messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
 

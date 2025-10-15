@@ -67,6 +67,8 @@ abstract contract ConfigManager is BaseController {
     function setProtocolFee(uint256 newFee) external onlyRole(CONFIG_MANAGER_ROLE) {
         require(newFee <= MAX_PROTOCOL_FEE, Config_FeeExceedsMax(MAX_PROTOCOL_FEE, newFee));
         emit ProtocolFeeUpdated(protocolFee, newFee);
+        // casting to 'uint16' is safe because 'newFee' is guaranteed to be less than or equal to 'MAX_PROTOCOL_FEE'
+        // forge-lint: disable-next-line(unsafe-typecast)
         protocolFee = uint16(newFee);
     }
 
@@ -102,6 +104,8 @@ abstract contract ConfigManager is BaseController {
     function setMaxProtocolRebalanceSlippage(uint256 newMaxSlippage) external onlyRole(CONFIG_MANAGER_ROLE) {
         require(newMaxSlippage <= MAX_BPS, Config_InvalidMaxSlippage());
         emit MaxProtocolRebalanceSlippageUpdated(maxProtocolRebalanceSlippage, newMaxSlippage);
+        // casting to 'uint16' is safe because 'newMaxSlippage' is guaranteed to be less than or equal to 'MAX_BPS'
+        // forge-lint: disable-next-line(unsafe-typecast)
         maxProtocolRebalanceSlippage = uint16(newMaxSlippage);
     }
 }

@@ -21,6 +21,9 @@ jobs:
       - name: "Install Foundry"
         uses: "foundry-rs/foundry-toolchain@v1"
 
+      - name: "Install dependencies"
+        run: "forge install"
+
       - name: "Print Forge version"
         run: "forge -V"
 
@@ -35,6 +38,9 @@ jobs:
 
       - name: "Install Foundry"
         uses: "foundry-rs/foundry-toolchain@v1"
+
+      - name: "Install dependencies"
+        run: "forge install"
 
       - name: "Show the Foundry config"
         run: "forge config"

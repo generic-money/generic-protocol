@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { BaseAdapter, IBridgeCoordinator, IBridgeAdapter } from "../BaseAdapter.sol";
+import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
 
 /**
  * @title LayerZeroAdapter

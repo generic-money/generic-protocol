@@ -44,6 +44,7 @@ abstract contract BaseAdapter is IBridgeAdapter {
      * @return The bytes32 encoded messageId of the bridge transaction
      */
     function getMessageId(uint256 chainId) public view returns (bytes32) {
+        // forge-lint: disable-next-line(asm-keccak256)
         return keccak256(abi.encodePacked(chainId, bridgeType(), block.timestamp, nonce));
     }
 }
