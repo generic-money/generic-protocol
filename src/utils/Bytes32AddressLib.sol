@@ -9,6 +9,6 @@ library Bytes32AddressLib {
     }
 
     function fillLast12Bytes(address addressValue) internal pure returns (bytes32) {
-        return bytes32(bytes20(addressValue));
+        return bytes32(uint256(uint160(addressValue)));
     }
 }
