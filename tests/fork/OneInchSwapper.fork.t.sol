@@ -69,6 +69,7 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
         inputs[9] = string.concat(inputs[9], vm.envString("ONE_INCH_API_KEY"));
 
         bytes memory routerTxData;
+        // forge-lint: disable-next-line(unsafe-cheatcode)
         try vm.ffi(inputs) returns (bytes memory res) {
             string memory json = string(res);
             string memory routerTxDataString = vm.parseJsonString(json, ".tx.data");
@@ -111,6 +112,7 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
         inputs[9] = string.concat(inputs[9], vm.envString("ONE_INCH_API_KEY"));
 
         bytes memory routerTxData;
+        // forge-lint: disable-next-line(unsafe-cheatcode)
         try vm.ffi(inputs) returns (bytes memory res) {
             string memory json = string(res);
             string memory routerTxDataString = vm.parseJsonString(json, ".tx.data");
