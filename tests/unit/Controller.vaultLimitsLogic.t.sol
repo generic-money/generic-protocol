@@ -59,6 +59,7 @@ contract Controller_VaultLimitsLogic_MaxDeposit_Test is Controller_VaultLimitsLo
     {
         vaultAssets = bound(vaultAssets, 0, 100_000e18);
         capacity = bound(capacity, vaultAssets + 1, type(uint224).max);
+        // forge-lint: disable-next-line(unsafe-typecast)
         _mockVault(thisVault, vaultAssets, uint224(capacity), 0, MAX_BPS);
 
         assertEq(controller.exposed_maxDepositLimit(thisVault), capacity - vaultAssets);

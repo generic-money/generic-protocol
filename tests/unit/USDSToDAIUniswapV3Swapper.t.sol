@@ -26,7 +26,7 @@ abstract contract USDSToDAIUniswapV3SwapperTest is Test {
     uint256 minAmountOut = 1e18;
     uint256 amountOut = 1e18;
     address recipient = makeAddr("recipient");
-    uint256 fee = 3000;
+    uint24 fee = 3000;
 
     function setUp() public virtual {
         swapper = new USDSToDAIUniswapV3Swapper(
@@ -105,7 +105,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_Test is USDSToDAIUniswapV3SwapperTest {
                 IUniswapSwapRouterLike.ExactInputSingleParams({
                     tokenIn: dai, // DAI after conversion
                     tokenOut: assetOut,
-                    fee: uint24(fee),
+                    fee: fee,
                     recipient: recipient, // directly to recipient
                     deadline: block.timestamp,
                     amountIn: amountIn,
@@ -126,7 +126,7 @@ contract USDSToDAIUniswapV3Swapper_Swap_Test is USDSToDAIUniswapV3SwapperTest {
                 IUniswapSwapRouterLike.ExactInputSingleParams({
                     tokenIn: assetIn,
                     tokenOut: dai, // DAI before conversion
-                    fee: uint24(fee),
+                    fee: fee,
                     recipient: address(swapper), // to this contract for conversion
                     deadline: block.timestamp,
                     amountIn: amountIn,
@@ -145,7 +145,7 @@ contract USDSToDAIUniswapV3Swapper_GetAmountOut_Test is USDSToDAIUniswapV3Swappe
         vm.expectCall(
             quoter,
             abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector, dai, assetOut, uint24(fee), amountIn, 0
+                IUniswapQuoterLike.quoteExactInputSingle.selector, dai, assetOut, fee, amountIn, 0
             )
         );
 
@@ -156,7 +156,7 @@ contract USDSToDAIUniswapV3Swapper_GetAmountOut_Test is USDSToDAIUniswapV3Swappe
         vm.expectCall(
             quoter,
             abi.encodeWithSelector(
-                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, dai, uint24(fee), amountIn, 0
+                IUniswapQuoterLike.quoteExactInputSingle.selector, assetIn, dai, fee, amountIn, 0
             )
         );
 

@@ -42,10 +42,12 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
     }
 
     function _byteFromHexChar(bytes1 c) internal pure returns (bytes1) {
+        // forge-lint: disable-start(unsafe-typecast)
         if (c >= "0" && c <= "9") return bytes1(uint8(c) - uint8(bytes1("0")));
         if (c >= "a" && c <= "f") return bytes1(uint8(c) - uint8(bytes1("a")) + 10);
         if (c >= "A" && c <= "F") return bytes1(uint8(c) - uint8(bytes1("A")) + 10);
         revert("Invalid hex character");
+        // forge-lint: disable-end(unsafe-typecast)
     }
 
     // needs to be run with --ffi flag
