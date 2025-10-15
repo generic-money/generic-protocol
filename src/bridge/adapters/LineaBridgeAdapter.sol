@@ -35,6 +35,11 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
     );
 
     /**
+     * @notice The unique identifier for the bridge protocol this adapter implements
+     */
+    uint16 private constant BRIDGE_TYPE = 1;
+
+    /**
      * @notice Reverse lookup for authorised Linea message services back to their origin chain id.
      */
     mapping(IMessageService messageService => uint256 chainId) public messageServiceToChainId;
@@ -43,10 +48,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
      */
     mapping(uint256 chainId => IMessageService messageService) public chainIdToMessageService;
 
-    constructor(uint16 _bridgeType, IBridgeCoordinator _coordinator, address owner)
-        Ownable(owner)
-        BaseAdapter(_bridgeType, _coordinator)
-    { }
+    constructor(IBridgeCoordinator _coordinator, address owner) Ownable(owner) BaseAdapter(_coordinator) { }
 
     /**
      * @notice Updates the Linea message service endpoint used for cross-chain messaging.
@@ -98,7 +100,7 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
         require(chainId != 0, UnauthorizedCaller());
 
         bytes32 remoteSender = Bytes32AddressLib.fillLast12Bytes(messageService.sender());
-        coordinator.settleInboundBridge(bridgeType, chainId, remoteSender, messageData, messageId);
+        coordinator.settleInboundBridge(BRIDGE_TYPE, chainId, remoteSender, messageData, messageId);
     }
 
     /// @inheritdoc IBridgeAdapter
@@ -107,5 +109,10 @@ contract LineaBridgeAdapter is BaseAdapter, Ownable2Step, ILineaBridgeAdapter {
         // The transactions sponsored on Linea can spend up to 250k gas, more than a million on Status end, which is
         // higher than the expected execution from our L2 proxy.
         return 0;
+    }
+
+    /// @inheritdoc IBridgeAdapter
+    function bridgeType() external view returns (uint16) {
+        return BRIDGE_TYPE;
     }
 }

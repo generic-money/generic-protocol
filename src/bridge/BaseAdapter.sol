@@ -12,21 +12,15 @@ import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
  */
 abstract contract BaseAdapter is IBridgeAdapter {
     /**
-     * @notice The unique identifier for the bridge protocol this adapter implements
-     */
-    uint16 public immutable bridgeType;
-    /**
      * @notice The bridge coordinator contract that this adapter is connected to
      */
     IBridgeCoordinator public immutable coordinator;
 
     /**
      * @notice Initializes the base adapter with bridge type and coordinator
-     * @param _bridgeType The unique identifier for the bridge protocol
      * @param _coordinator The bridge coordinator contract address
      */
-    constructor(uint16 _bridgeType, IBridgeCoordinator _coordinator) {
-        bridgeType = _bridgeType;
+    constructor(IBridgeCoordinator _coordinator) {
         coordinator = _coordinator;
     }
 

@@ -7,7 +7,6 @@ import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 import { LineaBridgeAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
-import { IBridgeAdapter } from "../../src/interfaces/IBridgeAdapter.sol";
 import { ILineaBridgeAdapter } from "../../src/interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 
@@ -92,14 +91,14 @@ contract LineaBridgeAdapterTest is Test {
     MockMessageService internal messageService;
 
     address internal admin = makeAddr("admin");
-    uint16 internal constant BRIDGE_TYPE = 7;
+    uint16 internal constant BRIDGE_TYPE = 1;
     uint256 internal constant L2_CHAIN_ID = 110;
     address internal constant REMOTE_ADDRESS = address(0xBEEF);
     bytes32 internal constant REMOTE_ADAPTER = bytes32(uint256(uint160(REMOTE_ADDRESS)));
 
     function setUp() public {
         coordinator = new MockBridgeCoordinator();
-        adapter = new LineaBridgeAdapter(BRIDGE_TYPE, IBridgeCoordinator(address(coordinator)), admin);
+        adapter = new LineaBridgeAdapter(IBridgeCoordinator(address(coordinator)), admin);
         messageService = new MockMessageService();
     }
 
@@ -110,7 +109,7 @@ contract LineaBridgeAdapterTest is Test {
 
     function test_constructor_revertsWhenAdminZero() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
-        new LineaBridgeAdapter(BRIDGE_TYPE, IBridgeCoordinator(address(coordinator)), address(0));
+        new LineaBridgeAdapter(IBridgeCoordinator(address(coordinator)), address(0));
     }
 
     function test_constructor_setsOwner() public view {
