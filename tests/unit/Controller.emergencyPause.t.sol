@@ -97,3 +97,40 @@ contract Controller_EmergencyPause_Unpause_Test is Controller_EmergencyPause_Tes
         controller.unpause();
     }
 }
+
+contract Controller_EmergencyPause_AllowSkipNextRebalanceSafetyBufferCheck_Test is Controller_EmergencyPause_Test {
+    function test_shouldRevert_whenCallerNotManager() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector, makeAddr("notManager"), managerRole
+            )
+        );
+        vm.prank(makeAddr("notManager"));
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+    }
+
+    function test_shouldRevert_whenNextRebalanceSafetyBufferCheckAlreadyAllowed() public {
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+
+        vm.expectRevert(EmergencyPause.EmergencyPause_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck.selector);
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+    }
+
+    function test_shouldAllowSkipNextRebalanceSafetyBufferCheck() public {
+        assertFalse(controller.skipNextRebalanceSafetyBufferCheck());
+
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+
+        assertTrue(controller.skipNextRebalanceSafetyBufferCheck());
+    }
+
+    function test_shouldEmit_SkipNextRebalanceSafetyBufferCheckAllowed() public {
+        vm.expectEmit();
+        emit EmergencyPause.SkipNextRebalanceSafetyBufferCheckAllowed();
+
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+    }
+}

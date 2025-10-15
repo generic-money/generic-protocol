@@ -23,6 +23,10 @@ abstract contract EmergencyPause is BaseController {
      * @notice Emitted when the contract is unpaused
      */
     event Unpaused();
+    /**
+     * @notice Emitted when skipping the next rebalance safety buffer check is allowed
+     */
+    event SkipNextRebalanceSafetyBufferCheckAllowed();
 
     /**
      * @notice Thrown when attempting to execute a function that requires the contract to be unpaused
@@ -36,6 +40,11 @@ abstract contract EmergencyPause is BaseController {
      * @notice Thrown when attempting to pause a contract that is already paused
      */
     error EmergencyPause_AlreadyPaused();
+    /**
+     * @notice Thrown when attempting to allow skipping the next rebalance safety buffer check
+     * when it is already allowed
+     */
+    error EmergencyPause_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck();
 
     /**
      * @notice Modifier that restricts function execution to when the contract is not paused
@@ -75,5 +84,15 @@ abstract contract EmergencyPause is BaseController {
         require(paused, EmergencyPause_NotPaused());
         paused = false;
         emit Unpaused();
+    }
+
+    /**
+     * @notice Flag to allow skipping the safety buffer check on the next rebalance operation
+     * @dev This can be used in emergency situations where the safety buffer check needs to be bypassed
+     */
+    function allowSkipNextRebalanceSafetyBufferCheck() external onlyRole(EMERGENCY_PAUSER_ROLE) {
+        require(!skipNextRebalanceSafetyBufferCheck, EmergencyPause_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck());
+        skipNextRebalanceSafetyBufferCheck = true;
+        emit SkipNextRebalanceSafetyBufferCheckAllowed();
     }
 }
