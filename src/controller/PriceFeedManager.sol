@@ -82,7 +82,7 @@ abstract contract PriceFeedManager is BaseController {
         require(address(feed) != address(0), PriceFeed_ZeroFeed());
         require(heartbeat > 0, PriceFeed_ZeroHeartbeat());
         emit PriceFeedUpdated(asset, address(priceFeeds[asset].feed), address(feed), heartbeat);
-        priceFeeds[asset] = PriceFeed(feed, heartbeat);
+        priceFeeds[asset] = PriceFeed({ feed: feed, heartbeat: heartbeat });
     }
 
     /**
