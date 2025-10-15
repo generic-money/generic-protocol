@@ -20,6 +20,7 @@ abstract contract ControllerIntegrationTest is Test {
     Controller controller;
     GenericMoneyUSD gmusd;
     address feeCollector = makeAddr("feeCollector");
+    address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
     MockPriceFeed priceFeed1 = new MockPriceFeed(1e8, 8);
@@ -41,7 +42,9 @@ abstract contract ControllerIntegrationTest is Test {
     function setUp() public {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gmusd = new GenericMoneyUSD(address(controller));
-        controller.initialize(address(this), gmusd, feeCollector, swapper, IYieldDistributor(yieldDistributor));
+        controller.initialize(
+            address(this), gmusd, feeCollector, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
+        );
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
         controller.setPriceFeed(address(asset1), priceFeed1, 1 hours);

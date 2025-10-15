@@ -27,6 +27,10 @@ abstract contract ConfigManager is BaseController {
      */
     event FeeCollectorUpdated(address indexed oldFeeCollector, address indexed newFeeCollector);
     /**
+     * @notice Emitted when the rewards collector address is updated
+     */
+    event RewardsCollectorUpdated(address indexed oldRewardsCollector, address indexed newRewardsCollector);
+    /**
      * @notice Emitted when the safety buffer is updated
      */
     event SafetyBufferUpdated(uint256 oldBuffer, uint256 newBuffer);
@@ -44,6 +48,10 @@ abstract contract ConfigManager is BaseController {
      */
     error Config_FeeCollectorZeroAddress();
     /**
+     * @notice Thrown when attempting to set the rewards collector to the zero address
+     */
+    error Config_RewardsCollectorZeroAddress();
+    /**
      * @notice Thrown when attempting to set a max slippage that exceeds the maximum allowed
      */
     error Config_InvalidMaxSlippage();
@@ -54,9 +62,11 @@ abstract contract ConfigManager is BaseController {
      * to ensure it can only be called once during the initialization process
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function __ConfigManager_init(address feeCollector_) internal onlyInitializing {
+    function __ConfigManager_init(address feeCollector_, address rewardsCollector_) internal onlyInitializing {
         require(feeCollector_ != address(0), Config_FeeCollectorZeroAddress());
+        require(rewardsCollector_ != address(0), Config_RewardsCollectorZeroAddress());
         feeCollector = feeCollector_;
+        rewardsCollector = rewardsCollector_;
     }
 
     /**
@@ -79,6 +89,17 @@ abstract contract ConfigManager is BaseController {
         require(newFeeCollector != address(0), Config_FeeCollectorZeroAddress());
         emit FeeCollectorUpdated(feeCollector, newFeeCollector);
         feeCollector = newFeeCollector;
+    }
+
+    /**
+     * @notice Updates the address that receives rewards from yield optimization
+     * @dev Only callable by addresses with CONFIG_MANAGER_ROLE
+     * @param newRewardsCollector The new address to receive rewards
+     */
+    function setRewardsCollector(address newRewardsCollector) external onlyRole(CONFIG_MANAGER_ROLE) {
+        require(newRewardsCollector != address(0), Config_RewardsCollectorZeroAddress());
+        emit RewardsCollectorUpdated(rewardsCollector, newRewardsCollector);
+        rewardsCollector = newRewardsCollector;
     }
 
     /**

@@ -115,6 +115,51 @@ contract Controller_ConfigManager_SetFeeCollector_Test is Controller_ConfigManag
     }
 }
 
+contract Controller_ConfigManager_SetRewardsCollector_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setRewardsCollector(rewardsCollector);
+    }
+
+    function test_shouldRevert_whenRewardsCollectorZeroAddress() public {
+        vm.expectRevert(ConfigManager.Config_RewardsCollectorZeroAddress.selector);
+        vm.prank(manager);
+        controller.setRewardsCollector(address(0));
+    }
+
+    function testFuzz_shouldSetRewardsCollector(address newRewardsCollector) public {
+        vm.assume(newRewardsCollector != address(0));
+
+        vm.prank(manager);
+        controller.setRewardsCollector(newRewardsCollector);
+
+        assertEq(controller.rewardsCollector(), newRewardsCollector);
+    }
+
+    function test_shouldEmit_RewardsCollectorUpdated() public {
+        address rewardsCollector1 = makeAddr("rewardsCollector1");
+
+        vm.expectEmit();
+        emit ConfigManager.RewardsCollectorUpdated(rewardsCollector, rewardsCollector1);
+
+        vm.prank(manager);
+        controller.setRewardsCollector(rewardsCollector1);
+
+        address rewardsCollector2 = makeAddr("rewardsCollector2");
+
+        vm.expectEmit();
+        emit ConfigManager.RewardsCollectorUpdated(rewardsCollector1, rewardsCollector2);
+
+        vm.prank(manager);
+        controller.setRewardsCollector(rewardsCollector2);
+    }
+}
+
 contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManager_Test {
     function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
         vm.assume(caller != manager);

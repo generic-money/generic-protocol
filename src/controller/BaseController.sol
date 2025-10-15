@@ -105,6 +105,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     address public feeCollector;
 
     /**
+     * @notice Address that collects rewards generated from yield optimization strategies
+     * @dev Rewards collected here can be reinvested or distributed as per protocol governance decisions.
+     */
+    address public rewardsCollector;
+
+    /**
      * @notice Token swapping component for rebalancing operations
      * @dev Used to execute token swaps for rebalancing and yield optimization operations
      */
