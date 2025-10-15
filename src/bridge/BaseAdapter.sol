@@ -36,18 +36,14 @@ abstract contract BaseAdapter is IBridgeAdapter {
         return address(coordinator);
     }
 
-    function bridgeType() public pure virtual returns (uint16);
+    function bridgeType() public view virtual returns (uint16);
 
     /**
      * @notice Returns the messageId for the bridging and receiving of the shares
      * @param chainId The destination chain ID for the bridge operation
      * @return The bytes32 encoded messageId of the bridge transaction
      */
-    function getMessageId(uint256 chainId)
-        public
-        view
-        returns (bytes32)
-    {
+    function getMessageId(uint256 chainId) public view returns (bytes32) {
         return keccak256(abi.encodePacked(chainId, bridgeType(), block.timestamp, nonce));
     }
 }

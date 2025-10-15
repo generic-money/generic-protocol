@@ -181,10 +181,14 @@ contract LineaBridgeAdapterTest is Test {
             })
         );
 
+        uint32 nonceBefore = adapter.nonce();
+        uint16 bridgeType = adapter.bridgeType();
+        uint256 timestampBefore = block.timestamp;
+
         vm.prank(address(coordinator));
         bytes32 messageId = adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
 
-        bytes32 expectedMessageId = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER, uint256(555)));
+        bytes32 expectedMessageId = keccak256(abi.encodePacked(L2_CHAIN_ID, bridgeType, timestampBefore, nonceBefore));
 
         assertEq(messageId, expectedMessageId);
         assertEq(messageService.lastTo(), address(uint160(uint256(REMOTE_ADAPTER))));
