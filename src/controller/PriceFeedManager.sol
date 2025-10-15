@@ -102,6 +102,8 @@ abstract contract PriceFeedManager is BaseController {
         uint8 decimals = priceFeed.feed.decimals();
         require(decimals <= NORMALIZED_PRICE_DECIMALS, PriceFeed_DecimalsTooHigh());
 
+        // casting to 'uint256' is safe because 'answer' is guaranteed to be positive
+        // forge-lint: disable-next-line(unsafe-typecast)
         return uint256(answer) * 10 ** (NORMALIZED_PRICE_DECIMALS - decimals);
     }
 

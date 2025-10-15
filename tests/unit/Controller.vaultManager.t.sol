@@ -398,6 +398,8 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     function testFuzz_shouldRevert_whenInvalidVaultSettingsMinProportionality(uint256 minProportionality) public {
         minProportionality = bound(minProportionality, controller.MAX_BPS() + 1, type(uint16).max);
 
+        // casting to 'uint16' is safe because 'minProportionality' is guaranteed to be less than or equal to
+        // 'type(uint16).max'
         settings.minProportionality = uint16(minProportionality);
 
         vm.prank(manager);
