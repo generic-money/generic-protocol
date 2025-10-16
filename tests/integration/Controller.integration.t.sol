@@ -20,6 +20,7 @@ abstract contract ControllerIntegrationTest is Test {
     Controller controller;
     GenericMoneyUSD gmusd;
     address feeCollector = makeAddr("feeCollector");
+    address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
     MockPriceFeed priceFeed1 = new MockPriceFeed(1e8, 8);
@@ -38,10 +39,12 @@ abstract contract ControllerIntegrationTest is Test {
 
     address user = makeAddr("user");
 
-    function setUp() public {
+    function setUp() public virtual {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gmusd = new GenericMoneyUSD(address(controller));
-        controller.initialize(address(this), gmusd, feeCollector, swapper, IYieldDistributor(yieldDistributor));
+        controller.initialize(
+            address(this), gmusd, feeCollector, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
+        );
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
         controller.setPriceFeed(address(asset1), priceFeed1, 1 hours);
@@ -465,6 +468,12 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
 contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
     MockERC20 reward = new MockERC20(6);
 
+    function setUp() public override {
+        super.setUp();
+
+        controller.setRewardAsset(address(reward), true);
+    }
+
     function test_sellRewards() public {
         vm.prank(user);
         vault1.deposit(100e6, user);
@@ -487,8 +496,8 @@ contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
 
         deal(address(reward), address(vault1), 10e18);
 
-        controller.claimRewards(address(vault1), address(reward), user);
+        controller.claimRewards(address(vault1), address(reward));
 
-        assertEq(reward.balanceOf(user), 10e18);
+        assertEq(reward.balanceOf(rewardsCollector), 10e18);
     }
 }
