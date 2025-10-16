@@ -7,4 +7,21 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
     function exposed_initializableStorageSlot() external pure returns (bytes32) {
         return _initializableStorageSlot();
     }
+
+    function workaround_setInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter, bool isInboundOnly)
+        external
+    {
+        bridgeTypes[bridgeType].local.isInboundOnly[adapter] = isInboundOnly;
+    }
+
+    function workaround_setInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter,
+        bool isInboundOnly
+    )
+        external
+    {
+        bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter] = isInboundOnly;
+    }
 }
