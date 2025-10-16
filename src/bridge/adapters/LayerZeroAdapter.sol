@@ -14,15 +14,18 @@ abstract contract LayerZeroAdapter is BaseAdapter {
      */
     uint16 public constant BRIDGE_TYPE = 1;
 
-    constructor(IBridgeCoordinator _coordinator) BaseAdapter(_coordinator) { }
+    constructor(IBridgeCoordinator _coordinator, address owner) BaseAdapter(_coordinator, owner) { }
 
-    function bridge(uint256 chainId, bytes32 receiver, bytes calldata message, bytes calldata bridgeParams)
-        external
-        payable
-        returns (bytes32 messageId)
-    {
-        return bytes32(0);
-    }
+    function _dispatchBridge(
+        uint256 chainId,
+        bytes32 receiver,
+        bytes calldata message,
+        bytes calldata bridgeParams,
+        bytes32 messageId
+    )
+        internal
+        override
+    { }
 
     function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
         external
