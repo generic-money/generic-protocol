@@ -91,7 +91,9 @@ abstract contract EmergencyManager is BaseController {
      * @dev This can be used in emergency situations where the safety buffer check needs to be bypassed
      */
     function allowSkipNextRebalanceSafetyBufferCheck() external onlyRole(EMERGENCY_MANAGER_ROLE) {
-        require(!skipNextRebalanceSafetyBufferCheck, EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck());
+        require(
+            !skipNextRebalanceSafetyBufferCheck, EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck()
+        );
         skipNextRebalanceSafetyBufferCheck = true;
         emit SkipNextRebalanceSafetyBufferCheckAllowed();
     }

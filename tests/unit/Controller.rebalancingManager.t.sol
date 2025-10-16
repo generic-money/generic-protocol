@@ -208,7 +208,9 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
-    function test_shouldNotRevert_whenSlippageGreaterThanSafetyBuffer_whenDiffAssets_whenSkippingSafetyBufferCheck() public {
+    function test_shouldNotRevert_whenSlippageGreaterThanSafetyBuffer_whenDiffAssets_whenSkippingSafetyBufferCheck()
+        public
+    {
         bytes[] memory data = new bytes[](2);
         data[0] = abi.encode(1000e18);
         data[1] = abi.encode(990e18); // 0.5%/10e18 slippage
