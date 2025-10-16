@@ -32,7 +32,10 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Thrown when the claiming isn't done by the original sender
      */
     error InvalidSender(bytes32 omnichainSender, address currentSender);
-
+    /**
+     * @notice Thrown when refunding excess native value fails.
+     */
+    error RefundFailed();
 
     /**
      * @notice Emitted whenever configuration changes for a chain.
@@ -114,13 +117,16 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
             // Calling from super instead of internal just so it's more efficient. Logic should be the same in both
             // functions
             super._dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
-            // TODO: Return any eth if any was sent
         } else {
             bridgingIntents[messageId] = BridgingIntent({
                 chainId: chainId, remoteAdapter: remoteAdapter, message: message, bridgeParams: bridgeParams
             });
-
             emit BridgingIntentQueued(messageId, chainId, remoteAdapter);
+
+            if (msg.value > 0) {
+                (bool success,) = payable(msg.sender).call{ value: msg.value }("");
+                if (!success) revert RefundFailed();
+            }
         }
     }
 
@@ -136,20 +142,25 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         ChainConfig storage cfg = chainConfig[intent.chainId];
         require(cfg.sameChainWithdrawalEnabled, SameChainWithdrawalsDisabled(intent.chainId));
 
-        IBridgeCoordinator.Message memory oldMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
+        IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
 
-        require(oldMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender), InvalidSender(oldMessage.omnichainSender, msg.sender));
+        require(
+            queuedMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
+            InvalidSender(queuedMessage.omnichainSender, msg.sender)
+        );
 
-        bytes memory newMessage = abi.encode(IBridgeCoordinator.Message({
-          omnichainSender: oldMessage.omnichainSender,
-          omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
-          amount: oldMessage.amount
-        }));
+        bytes memory updatedMessageData = abi.encode(
+            IBridgeCoordinator.Message({
+                omnichainSender: queuedMessage.omnichainSender,
+                omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
+                amount: queuedMessage.amount
+            })
+        );
 
         delete bridgingIntents[messageId];
 
         coordinator.settleInboundBridge(
-            bridgeType(), intent.chainId, intent.remoteAdapter, newMessage, messageId
+            bridgeType(), intent.chainId, intent.remoteAdapter, updatedMessageData, messageId
         );
     }
 

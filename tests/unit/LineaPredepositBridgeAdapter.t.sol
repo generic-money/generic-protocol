@@ -35,6 +35,8 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
     bytes32 internal nextMessageId;
     bool internal hasCustomMessageId;
 
+    receive() external payable { }
+
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
 
     function bridge(
@@ -64,9 +66,7 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
             messageId = nextMessageId;
             hasCustomMessageId = false;
         } else {
-            messageId = keccak256(
-                abi.encodePacked(chainId, remoteRecipient, amount, bridgeCallCount, block.timestamp)
-            );
+            messageId = keccak256(abi.encodePacked(chainId, remoteRecipient, amount, bridgeCallCount, block.timestamp));
         }
     }
 
@@ -81,11 +81,7 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
         override
     {
         lastInboundCall = InboundCall({
-            bridgeType: bridgeType,
-            chainId: chainId,
-            remoteSender: remoteSender,
-            message: message,
-            messageId: messageId
+            bridgeType: bridgeType, chainId: chainId, remoteSender: remoteSender, message: message, messageId: messageId
         });
 
         settleInboundCallCount++;
@@ -131,15 +127,7 @@ contract MockMessageService is IMessageService {
     bool public revertOnSend;
     string public revertReason;
 
-    function claimMessage(
-        address,
-        address,
-        uint256,
-        uint256,
-        address payable,
-        bytes calldata,
-        uint256
-    )
+    function claimMessage(address, address, uint256, uint256, address payable, bytes calldata, uint256)
         external
         pure
         override
@@ -254,9 +242,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
     function test_setChainConfig_revertsOnInvalidConfig() public {
         vm.prank(admin);
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, L2_CHAIN_ID)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, L2_CHAIN_ID));
         adapter.setChainConfig(L2_CHAIN_ID, false, true, false);
     }
 
@@ -280,9 +266,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_dispatchBridge_revertsWhenDepositsDisabled() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.DepositsDisabled.selector, L2_CHAIN_ID)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DepositsDisabled.selector, L2_CHAIN_ID));
         vm.prank(address(coordinator));
         adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, abi.encode("msg"), bytes("params"));
     }
@@ -418,18 +402,14 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(admin);
         adapter.setChainConfig(L2_CHAIN_ID, false, false, false);
 
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.DepositsDisabled.selector, L2_CHAIN_ID)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DepositsDisabled.selector, L2_CHAIN_ID));
         adapter.dispatchBridgingIntent(messageId);
     }
 
     function test_dispatchBridgingIntent_revertsWhenDispatchDisabled() public {
         (bytes32 messageId,,,) = _queueIntent(false);
 
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.BridgingDisabled.selector, L2_CHAIN_ID)
-        );
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.BridgingDisabled.selector, L2_CHAIN_ID));
         adapter.dispatchBridgingIntent(messageId);
     }
 
@@ -462,7 +442,9 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(sent.to, address(uint160(uint256(REMOTE_ADAPTER))), "remote adapter target mismatch");
         assertEq(sent.fee, 0, "fee mismatch");
         assertEq(sent.value, 0, "value mismatch");
-        assertEq(sent.data, abi.encodeCall(adapter.settleInboundBridge, (encodedMessage, messageId)), "calldata mismatch");
+        assertEq(
+            sent.data, abi.encodeCall(adapter.settleInboundBridge, (encodedMessage, messageId)), "calldata mismatch"
+        );
         assertEq(messageService.sendCount(), 1, "send count mismatch");
     }
 }

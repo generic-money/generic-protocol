@@ -18,6 +18,8 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
     bytes32 public lastMessageId;
     uint256 public settleInboundCount;
 
+    receive() external payable { }
+
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
 
     function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable override returns (bytes32) {
