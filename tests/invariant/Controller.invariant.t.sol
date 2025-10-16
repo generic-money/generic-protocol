@@ -17,6 +17,7 @@ contract ControllerHandler is Test {
 
     MetaShare public share;
     address public feeCollector = makeAddr("feeCollector");
+    address public rewardsCollector = makeAddr("rewardsCollector");
     address public swapper = makeAddr("swapper");
     address public yieldDistributor = makeAddr("yieldDistributor");
 
@@ -69,7 +70,7 @@ contract ControllerHandler is Test {
         // reset the Initializable storage slot to allow usage of deployed instance in tests
         vm.store(address(controller), controller.exposed_initializableStorageSlot(), bytes32(0));
         controller.initialize(
-            address(this), share, feeCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
+            address(this), share, feeCollector, rewardsCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
         );
 
         vaults = [makeAddr("vault1"), makeAddr("vault2"), makeAddr("vault3")];

@@ -32,9 +32,9 @@ abstract contract RewardsManager is BaseController, VaultManager {
      */
     error Reward_InvalidVault();
     /**
-     * @notice Thrown when the reward asset address is zero
+     * @notice Thrown when the reward asset is not approved for use
      */
-    error Reward_ZeroRewardAddress();
+    error Reward_NotRewardAsset();
     /**
      * @notice Thrown when the reward asset is the same as the vault asset
      */
@@ -72,12 +72,7 @@ abstract contract RewardsManager is BaseController, VaultManager {
         onlyRole(REWARDS_MANAGER_ROLE)
         returns (uint256 assets)
     {
-        require(isVault(vault), Reward_InvalidVault());
-        require(rewardAsset != address(0), Reward_ZeroRewardAddress());
-        address vaultAsset = IControlledVault(vault).asset();
-        require(vaultAsset != rewardAsset, Reward_SameAssets());
-        uint256 rewards = IERC20(rewardAsset).balanceOf(vault);
-        require(rewards > 0, Reward_ZeroRewards());
+        (uint256 rewards, address vaultAsset) = _rewards(vault, rewardAsset);
 
         IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, address(_swapper));
         assets = _swapper.swap(rewardAsset, rewards, vaultAsset, minAmountOut, vault, swapperData);
@@ -89,28 +84,40 @@ abstract contract RewardsManager is BaseController, VaultManager {
     }
 
     /**
-     * @notice Claims reward tokens from a vault and sends them to a specified receiver
-     * @dev Withdraws all available reward tokens from the vault and transfers them to the receiver
+     * @notice Claims reward tokens from a vault and sends them to the rewards collector
+     * @dev Withdraws all available reward tokens from the vault and transfers them to the rewards collector
      * @param vault The address of the vault containing the reward tokens
      * @param rewardAsset The address of the reward token to claim
-     * @param receiver The address that will receive the claimed reward tokens
      * @return rewards The amount of reward tokens claimed and transferred
      */
-    function claimRewards(address vault, address rewardAsset, address receiver)
+    function claimRewards(address vault, address rewardAsset)
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)
         returns (uint256 rewards)
     {
+        (rewards,) = _rewards(vault, rewardAsset);
+
+        address _rewardsCollector = rewardsCollector;
+        IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, _rewardsCollector);
+
+        emit RewardsClaimed(vault, rewardAsset, _rewardsCollector, rewards);
+    }
+
+    /**
+     * @notice Internal function to get the amount of reward tokens in a vault
+     * @dev Validates the vault and reward asset, then retrieves the balance of the reward asset in the vault
+     * @param vault The address of the vault to check for rewards
+     * @param rewardAsset The address of the reward token to check
+     * @return rewards The amount of reward tokens available in the vault
+     * @return vaultAsset The address of the vault's primary asset (for cache purposes)
+     */
+    function _rewards(address vault, address rewardAsset) internal view returns (uint256 rewards, address vaultAsset) {
         require(isVault(vault), Reward_InvalidVault());
-        require(rewardAsset != address(0), Reward_ZeroRewardAddress());
-        address vaultAsset = IControlledVault(vault).asset();
+        require(isRewardAsset[rewardAsset], Reward_NotRewardAsset());
+        vaultAsset = IControlledVault(vault).asset();
         require(vaultAsset != rewardAsset, Reward_SameAssets());
         rewards = IERC20(rewardAsset).balanceOf(vault);
         require(rewards > 0, Reward_ZeroRewards());
-
-        IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, receiver);
-
-        emit RewardsClaimed(vault, rewardAsset, receiver, rewards);
     }
 }

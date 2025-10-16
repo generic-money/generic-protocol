@@ -25,14 +25,44 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @notice The address of the share token that this coordinator manages
      */
     address public shareToken;
+
     /**
-     * @notice Mapping from bridge type to local bridge adapter implementation
+     * @notice Configuration for the local bridge adapter
+     * @dev Includes the adapter instance and a mapping of inbound-only adapters
+     * @param adapter The local bridge adapter contract
+     * @param isInboundOnly Mapping of adapter addresses that are allowed only for inbound messages
      */
-    mapping(uint16 bridgeType => IBridgeAdapter) public localBridgeAdapters;
+    struct LocalConfig {
+        IBridgeAdapter adapter;
+        mapping(address => bool) isInboundOnly;
+    }
+
     /**
-     * @notice Mapping from bridge type and chain ID to remote bridge adapter address
+     * @notice Configuration for a remote bridge adapter on another chain
+     * @dev Includes the adapter identifier and a mapping of inbound-only adapters
+     * @param adapter The remote bridge adapter address encoded as bytes32
+     * @param isInboundOnly Mapping of remote adapter identifiers that are allowed only for inbound messages
      */
-    mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32)) public remoteBridgeAdapters;
+    struct RemoteConfig {
+        bytes32 adapter;
+        mapping(bytes32 => bool) isInboundOnly;
+    }
+
+    /**
+     * @notice Encapsulates both local and remote configurations for a specific bridge type
+     * @dev Maps chain IDs to their respective remote configurations
+     * @param local The local bridge adapter configuration
+     * @param remote Mapping of chain IDs to their remote bridge adapter configurations
+     */
+    struct BridgeTypeConfig {
+        LocalConfig local;
+        mapping(uint256 chainId => RemoteConfig) remote;
+    }
+
+    /**
+     * @notice Mapping of bridge types to their respective configurations
+     */
+    mapping(uint16 bridgeType => BridgeTypeConfig) internal bridgeTypes;
 
     /**
      * @notice Thrown when share token address is zero during initialization
@@ -122,20 +152,18 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         nonReentrant
         returns (bytes32 messageId)
     {
-        IBridgeAdapter adapter = localBridgeAdapters[bridgeType];
+        IBridgeAdapter adapter = bridgeTypes[bridgeType].local.adapter;
+        bytes32 remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter;
         require(address(adapter) != address(0), NoLocalBridgeAdapter());
-        bytes32 remoteAdapter = remoteBridgeAdapters[bridgeType][chainId];
         require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
 
-        bytes memory messageData = abi.encode(
-            Message({
-                omnichainSender: encodeOmnichainAddress(msg.sender), omnichainRecipient: remoteRecipient, amount: amount
-            })
-        );
+        Message memory message = Message({
+            omnichainSender: encodeOmnichainAddress(msg.sender), omnichainRecipient: remoteRecipient, amount: amount
+        });
 
-        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
+        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, abi.encode(message), bridgeParams);
 
         _restrictTokens(msg.sender, amount);
 
@@ -161,8 +189,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         external
         nonReentrant
     {
-        require(msg.sender == address(localBridgeAdapters[bridgeType]), OnlyLocalAdapter());
-        require(remoteSender == remoteBridgeAdapters[bridgeType][chainId], OnlyRemoteAdapter());
+        LocalConfig storage localConfig = bridgeTypes[bridgeType].local;
+        require(msg.sender == address(localConfig.adapter) || localConfig.isInboundOnly[msg.sender], OnlyLocalAdapter());
+        RemoteConfig storage remoteConfig = bridgeTypes[bridgeType].remote[chainId];
+        require(remoteSender == remoteConfig.adapter || remoteConfig.isInboundOnly[remoteSender], OnlyRemoteAdapter());
 
         Message memory message = abi.decode(messageData, (Message));
         address recipient = decodeOmnichainAddress(message.omnichainRecipient);
@@ -185,7 +215,13 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
             require(adapter.bridgeCoordinator() == address(this), CoordinatorMismatch());
             require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
         }
-        localBridgeAdapters[bridgeType] = adapter;
+
+        LocalConfig storage config = bridgeTypes[bridgeType].local;
+        address oldAdapter = address(config.adapter);
+        if (oldAdapter != address(0)) {
+            config.isInboundOnly[oldAdapter] = true;
+        }
+        config.adapter = adapter;
     }
 
     /**
@@ -196,7 +232,36 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @param adapter The remote adapter address encoded as bytes32
      */
     function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner {
-        remoteBridgeAdapters[bridgeType][chainId] = adapter;
+        RemoteConfig storage config = bridgeTypes[bridgeType].remote[chainId];
+        bytes32 oldAdapter = config.adapter;
+        if (oldAdapter != bytes32(0)) {
+            config.isInboundOnly[oldAdapter] = true;
+        }
+        config.adapter = adapter;
+    }
+
+    /**
+     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
+     * @dev Only callable by owner.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The local bridge adapter address to remove from inbound-only list
+     */
+    function removeInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external onlyOwner {
+        delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
+    }
+
+    /**
+     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
+     * @dev Only callable by owner.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
+     */
+    function removeInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+        external
+        onlyOwner
+    {
+        delete bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
     }
 
     /**
@@ -207,9 +272,53 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @return True if the bridge type is supported for the specified chain, false otherwise
      */
     function supportsBridgeTypeFor(uint16 bridgeType, uint256 chainId) external view returns (bool) {
-        bool localAdapter = address(localBridgeAdapters[bridgeType]) != address(0);
-        bool remoteAdapter = remoteBridgeAdapters[bridgeType][chainId] != bytes32(0);
+        bool localAdapter = address(bridgeTypes[bridgeType].local.adapter) != address(0);
+        bool remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter != bytes32(0);
         return localAdapter && remoteAdapter;
+    }
+
+    /**
+     * @notice Returns the local bridge adapter for a specific bridge type
+     * @param bridgeType The identifier for the bridge protocol
+     * @return The local bridge adapter contract
+     */
+    function localBridgeAdapter(uint16 bridgeType) external view returns (IBridgeAdapter) {
+        return bridgeTypes[bridgeType].local.adapter;
+    }
+
+    /**
+     * @notice Checks if a local bridge adapter is marked as inbound-only for a specific bridge type
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The local bridge adapter address to check
+     * @return True if the adapter is inbound-only, false otherwise
+     */
+    function isInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external view returns (bool) {
+        return bridgeTypes[bridgeType].local.isInboundOnly[adapter];
+    }
+
+    /**
+     * @notice Returns the remote bridge adapter address for a specific bridge type and chain
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @return The remote bridge adapter address encoded as bytes32
+     */
+    function remoteBridgeAdapter(uint16 bridgeType, uint256 chainId) external view returns (bytes32) {
+        return bridgeTypes[bridgeType].remote[chainId].adapter;
+    }
+
+    /**
+     * @notice Checks if a remote bridge adapter is marked as inbound-only for a specific bridge type and chain
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32) to check
+     * @return True if the adapter is inbound-only, false otherwise
+     */
+    function isInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+        external
+        view
+        returns (bool)
+    {
+        return bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
     }
 
     /**
@@ -218,7 +327,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @return The address encoded as bytes32
      */
     function encodeOmnichainAddress(address addr) public pure returns (bytes32) {
-        return bytes32(uint256(uint160(addr)));
+        return Bytes32AddressLib.toBytes32WithLowAddress(addr);
     }
 
     /**

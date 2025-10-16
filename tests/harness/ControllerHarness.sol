@@ -204,6 +204,14 @@ contract ControllerHarness is Controller {
         protocolFee = uint16(fee);
     }
 
+    function workaround_setRewardsCollector(address collector) external {
+        rewardsCollector = collector;
+    }
+
+    function workaround_setRewardAsset(address asset, bool isReward) external {
+        isRewardAsset[asset] = isReward;
+    }
+
     function workaround_setPaused(bool _paused) public {
         paused = _paused;
     }
