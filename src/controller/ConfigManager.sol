@@ -31,6 +31,10 @@ abstract contract ConfigManager is BaseController {
      */
     event RewardsCollectorUpdated(address indexed oldRewardsCollector, address indexed newRewardsCollector);
     /**
+     * @notice Emitted when a reward asset is added or removed
+     */
+    event RewardAssetUpdated(address indexed asset, bool isReward);
+    /**
      * @notice Emitted when the safety buffer is updated
      */
     event SafetyBufferUpdated(uint256 oldBuffer, uint256 newBuffer);
@@ -51,6 +55,10 @@ abstract contract ConfigManager is BaseController {
      * @notice Thrown when attempting to set the rewards collector to the zero address
      */
     error Config_RewardsCollectorZeroAddress();
+    /**
+     * @notice Thrown when attempting to set a reward asset to the zero address
+     */
+    error Config_RewardAssetZeroAddress();
     /**
      * @notice Thrown when attempting to set a max slippage that exceeds the maximum allowed
      */
@@ -102,6 +110,18 @@ abstract contract ConfigManager is BaseController {
         require(newRewardsCollector != address(0), Config_RewardsCollectorZeroAddress());
         emit RewardsCollectorUpdated(rewardsCollector, newRewardsCollector);
         rewardsCollector = newRewardsCollector;
+    }
+
+    /**
+     * @notice Adds or removes a token as an approved reward asset
+     * @dev Only callable by addresses with CONFIG_MANAGER_ROLE
+     * @param asset The address of the token to add or remove as a reward asset
+     * @param isReward True to add as a reward asset, false to remove
+     */
+    function setRewardAsset(address asset, bool isReward) external onlyRole(CONFIG_MANAGER_ROLE) {
+        require(asset != address(0), Config_RewardAssetZeroAddress());
+        emit RewardAssetUpdated(asset, isReward);
+        isRewardAsset[asset] = isReward;
     }
 
     /**

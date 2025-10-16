@@ -160,6 +160,52 @@ contract Controller_ConfigManager_SetRewardsCollector_Test is Controller_ConfigM
     }
 }
 
+contract Controller_ConfigManager_SetRewardAsset_Test is Controller_ConfigManager_Test {
+    address rewardAsset = makeAddr("rewardAsset");
+
+    function testFuzz_shouldRevert_whenCallerNotConfigManager(address caller) public {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setRewardAsset(rewardAsset, true);
+    }
+
+    function test_shouldRevert_whenRewardAssetZeroAddress() public {
+        vm.expectRevert(ConfigManager.Config_RewardAssetZeroAddress.selector);
+        vm.prank(manager);
+        controller.setRewardAsset(address(0), true);
+    }
+
+    function testFuzz_shouldSetRewardAsset(address newRewardAsset) public {
+        vm.assume(newRewardAsset != address(0));
+
+        vm.prank(manager);
+        controller.setRewardAsset(newRewardAsset, true);
+        assertEq(controller.isRewardAsset(newRewardAsset), true);
+
+        vm.prank(manager);
+        controller.setRewardAsset(newRewardAsset, false);
+        assertEq(controller.isRewardAsset(newRewardAsset), false);
+    }
+
+    function test_shouldEmit_RewardAssetUpdated() public {
+        vm.expectEmit();
+        emit ConfigManager.RewardAssetUpdated(rewardAsset, true);
+
+        vm.prank(manager);
+        controller.setRewardAsset(rewardAsset, true);
+
+        vm.expectEmit();
+        emit ConfigManager.RewardAssetUpdated(rewardAsset, false);
+
+        vm.prank(manager);
+        controller.setRewardAsset(rewardAsset, false);
+    }
+}
+
 contract Controller_ConfigManager_SetSafetyBuffer_Test is Controller_ConfigManager_Test {
     function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
         vm.assume(caller != manager);
