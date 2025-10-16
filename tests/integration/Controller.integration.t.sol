@@ -39,7 +39,7 @@ abstract contract ControllerIntegrationTest is Test {
 
     address user = makeAddr("user");
 
-    function setUp() public {
+    function setUp() public virtual {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gmusd = new GenericMoneyUSD(address(controller));
         controller.initialize(
@@ -467,6 +467,12 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
 
 contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
     MockERC20 reward = new MockERC20(6);
+
+    function setUp() public override {
+        super.setUp();
+
+        controller.setRewardAsset(address(reward), true);
+    }
 
     function test_sellRewards() public {
         vm.prank(user);
