@@ -31,6 +31,7 @@ abstract contract Controller_RewardsManager_Test is ControllerTest {
         vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.asset.selector), abi.encode(vaultAsset));
         vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.controllerWithdraw.selector), "");
         vm.mockCall(rewardAsset, abi.encodeWithSelector(IERC20.balanceOf.selector), abi.encode(rewards));
+        controller.workaround_setRewardAsset(rewardAsset, true);
     }
 }
 
@@ -62,13 +63,18 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
         controller.sellRewards(makeAddr("invalidVault"), rewardAsset, minAmountOut, swapperData);
     }
 
-    function test_shouldRevert_whenZeroRewardAddress() external {
-        vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_ZeroRewardAddress.selector));
+    function testFuzz_shouldRevert_whenRewardAssetNotApproved(address _rewardAsset) external {
+        vm.assume(_rewardAsset != rewardAsset);
+        vm.assume(_rewardAsset != vaultAsset);
+
+        vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_NotRewardAsset.selector));
         vm.prank(manager);
-        controller.sellRewards(vault, address(0), minAmountOut, swapperData);
+        controller.sellRewards(vault, _rewardAsset, minAmountOut, swapperData);
     }
 
     function test_shouldRevert_whenSameAssets() external {
+        controller.workaround_setRewardAsset(vaultAsset, true);
+
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_SameAssets.selector));
         vm.prank(manager);
         controller.sellRewards(vault, vaultAsset, minAmountOut, swapperData);
@@ -152,13 +158,18 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
         controller.claimRewards(makeAddr("invalidVault"), rewardAsset);
     }
 
-    function test_shouldRevert_whenZeroRewardAddress() external {
-        vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_ZeroRewardAddress.selector));
+    function testFuzz_shouldRevert_whenRewardAssetNotApproved(address _rewardAsset) external {
+        vm.assume(_rewardAsset != rewardAsset);
+        vm.assume(_rewardAsset != vaultAsset);
+
+        vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_NotRewardAsset.selector));
         vm.prank(manager);
-        controller.claimRewards(vault, address(0));
+        controller.claimRewards(vault, _rewardAsset);
     }
 
     function test_shouldRevert_whenSameAssets() external {
+        controller.workaround_setRewardAsset(vaultAsset, true);
+
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_SameAssets.selector));
         vm.prank(manager);
         controller.claimRewards(vault, vaultAsset);

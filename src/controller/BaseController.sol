@@ -111,6 +111,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     address public rewardsCollector;
 
     /**
+     * @notice Mapping of token addresses to their approval status as reward tokens
+     * @dev When true, indicates the token is allowed to be transferred from vaults as rewards
+     */
+    mapping(address => bool) public isRewardAsset;
+
+    /**
      * @notice Token swapping component for rebalancing operations
      * @dev Used to execute token swaps for rebalancing and yield optimization operations
      */
