@@ -34,6 +34,7 @@ contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
         bytes32 messageId
     )
         internal
+        virtual
         override
     {
         IMessageService messageService = IMessageService(chainIdToMessageService[chainId]);
