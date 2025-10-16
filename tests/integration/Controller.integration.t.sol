@@ -359,7 +359,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         controller.setProtocolFee(2000); // 20%
 
         // Distribute yield
-        uint256 yield = controller.distributeYield({ safetyBufferIncrease: 5e18 });
+        controller.setSafetyBufferYieldDeduction(5e18);
+        uint256 yield = controller.distributeYield();
 
         assertApproxEqRel(yield, 12e18, errDelta);
 
@@ -380,7 +381,8 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         vm.stopPrank();
 
         // Distribute yield
-        yield = controller.distributeYield({ safetyBufferIncrease: 1e18 }); // new safety buffer is 6e18
+        controller.setSafetyBufferYieldDeduction(6e18);
+        yield = controller.distributeYield(); // new safety buffer is 6e18
 
         assertApproxEqRel(yield, 15.2e18, errDelta);
 
@@ -391,6 +393,10 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
 }
 
 contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
+    function _mockShareTotalSupply(uint256 totalSupply) internal {
+        vm.mockCall(address(gmusd), abi.encodeWithSignature("totalSupply()"), abi.encode(totalSupply));
+    }
+
     function test_rebalance_whenDiffAssets() public {
         // Deposit
         vm.startPrank(user);
@@ -403,6 +409,7 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
 
         swapper.setAmountOut(50e8);
 
+        _mockShareTotalSupply(295e18);
         controller.rebalance(address(vault1), 50e6, address(vault2), 45e8, "");
 
         assertEq(vault1.totalAssets(), 50e6);
@@ -414,25 +421,25 @@ contract Controller_Rebalance_IntegrationTest is ControllerIntegrationTest {
 
         // revert if trade slippage too high
         controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
-        controller.setSafetyBuffer(5e18);
+        _mockShareTotalSupply(295e18);
         vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
         controller.rebalance(address(vault2), 100e8, address(vault1), 98e6, "");
 
         // revert if backing value slippage too high
         controller.setMaxProtocolRebalanceSlippage(50); // 0.5%
-        controller.setSafetyBuffer(5e18);
+        _mockShareTotalSupply(295e18);
         vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
         controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
 
         // revert if slippage higher than safety buffer
         controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
-        controller.setSafetyBuffer(1e18);
+        _mockShareTotalSupply(299e18);
         vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
         controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
 
         // success if within limits
         controller.setMaxProtocolRebalanceSlippage(1100); // 1.1%
-        controller.setSafetyBuffer(5e18);
+        _mockShareTotalSupply(295e18);
         controller.rebalance(address(vault2), 100e8, address(vault1), 95e6, "");
 
         assertEq(vault1.totalAssets(), 147e6);

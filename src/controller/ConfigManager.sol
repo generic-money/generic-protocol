@@ -35,9 +35,9 @@ abstract contract ConfigManager is BaseController {
      */
     event RewardAssetUpdated(address indexed asset, bool isReward);
     /**
-     * @notice Emitted when the safety buffer is updated
+     * @notice Emitted when the safety buffer yield deduction is updated
      */
-    event SafetyBufferUpdated(uint256 oldBuffer, uint256 newBuffer);
+    event SafetyBufferYieldDeductionUpdated(uint256 oldBuffer, uint256 newBuffer);
     /**
      * @notice Emitted when the maximum protocol rebalance slippage is updated
      */
@@ -127,11 +127,14 @@ abstract contract ConfigManager is BaseController {
     /**
      * @notice Updates the safety buffer to a new value
      * @dev Only addresses with CONFIG_MANAGER_ROLE can call this function
-     * @param newSafetyBuffer The new safety buffer amount to set
+     * @param newSafetyBufferYieldDeduction The new safety buffer amount to set
      */
-    function setSafetyBuffer(uint256 newSafetyBuffer) external onlyRole(CONFIG_MANAGER_ROLE) {
-        emit SafetyBufferUpdated(safetyBuffer, newSafetyBuffer);
-        safetyBuffer = newSafetyBuffer;
+    function setSafetyBufferYieldDeduction(uint256 newSafetyBufferYieldDeduction)
+        external
+        onlyRole(CONFIG_MANAGER_ROLE)
+    {
+        emit SafetyBufferYieldDeductionUpdated(safetyBufferYieldDeduction, newSafetyBufferYieldDeduction);
+        safetyBufferYieldDeduction = newSafetyBufferYieldDeduction;
     }
 
     /**

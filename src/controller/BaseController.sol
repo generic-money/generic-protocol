@@ -129,9 +129,10 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     IYieldDistributor internal _yieldDistributor;
 
     /**
-     * @notice Safety buffer amount maintained to stabilize share redemption prices
-     * @dev Buffer is used to maintain stable share redemption prices during periods of expected
-     * asset volatility, ensuring consistent pricing for share holders during market fluctuations.
+     * @notice The absolute amount deducted from yield distributions as a safety buffer
+     * @dev This value is subtracted from the total yield before distribution to users
+     * to maintain protocol stability and cover potential losses or unexpected events.
+     * The deduction helps ensure the protocol remains solvent during volatile market conditions.
      */
-    uint256 public safetyBuffer;
+    uint256 public safetyBufferYieldDeduction;
 }

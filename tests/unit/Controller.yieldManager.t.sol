@@ -8,7 +8,6 @@ import {
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import { YieldManager } from "../../src/controller/YieldManager.sol";
-import { ConfigManager } from "../../src/controller/ConfigManager.sol";
 import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
@@ -43,7 +42,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        controller.distributeYield(0);
+        controller.distributeYield();
     }
 
     function testFuzz_shouldRevert_whenRedemptionPriceNotOne(uint256 totalShares) public {
@@ -52,49 +51,24 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
 
         vm.expectRevert(abi.encodeWithSelector(YieldManager.Yield_DistributionPaused.selector));
         vm.prank(manager);
-        controller.distributeYield(0);
+        controller.distributeYield();
     }
 
-    function testFuzz_shouldRevert_whenSafetyBufferExceedsYield(uint256 safetyBufferIncrease) public {
-        safetyBufferIncrease = bound(safetyBufferIncrease, 9e18, type(uint256).max - 1e18);
-
-        controller.workaround_setSafetyBuffer(1e18);
+    function test_shouldRevert_whenSafetyBufferExceedsYield() public {
+        controller.workaround_setSafetyBufferYieldDeduction(11e18);
 
         vm.expectRevert(abi.encodeWithSelector(YieldManager.Yield_ExcessiveSafetyBuffer.selector));
         vm.prank(manager);
-        controller.distributeYield(safetyBufferIncrease);
+        controller.distributeYield();
     }
 
-    function testFuzz_shouldKeepSafetyBufferUndistributed(uint256 safetyBufferIncrease) public {
-        safetyBufferIncrease = bound(safetyBufferIncrease, 0, 1e18 - 1);
-
-        controller.workaround_setSafetyBuffer(1e18);
+    function test_shouldKeepSafetyBufferYieldDeductionUndistributed() public {
+        controller.workaround_setSafetyBufferYieldDeduction(1e18);
 
         vm.prank(manager);
-        uint256 yield = controller.distributeYield(safetyBufferIncrease);
+        uint256 yield = controller.distributeYield();
 
-        assertEq(yield, 10e18 - 1e18 - safetyBufferIncrease);
-    }
-
-    function test_shouldIncreaseSafetyBuffer(uint256 safetyBufferIncrease) public {
-        safetyBufferIncrease = bound(safetyBufferIncrease, 1, 9e18 - 1);
-
-        controller.workaround_setSafetyBuffer(1e18);
-
-        vm.prank(manager);
-        controller.distributeYield(safetyBufferIncrease);
-
-        assertEq(controller.safetyBuffer(), 1e18 + safetyBufferIncrease);
-    }
-
-    function test_shouldEmit_SafetyBufferUpdated() public {
-        controller.workaround_setSafetyBuffer(1e18);
-
-        vm.expectEmit();
-        emit ConfigManager.SafetyBufferUpdated(1e18, 6e18);
-
-        vm.prank(manager);
-        controller.distributeYield(5e18);
+        assertEq(yield, 10e18 - 1e18);
     }
 
     function test_shouldCollectFees() public {
@@ -107,7 +81,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         );
 
         vm.prank(manager);
-        uint256 yield = controller.distributeYield(0);
+        uint256 yield = controller.distributeYield();
 
         assertEq(yield, 10e18 - fee);
     }
@@ -119,7 +93,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         emit YieldManager.FeeCollected(feeCollector, 0.5e18); // 5% of 10e18 yield
 
         vm.prank(manager);
-        controller.distributeYield(0);
+        controller.distributeYield();
     }
 
     function test_shouldDistributeYield() public {
@@ -129,7 +103,7 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         );
 
         vm.prank(manager);
-        uint256 yield = controller.distributeYield(0);
+        uint256 yield = controller.distributeYield();
 
         assertEq(yield, 10e18);
     }
@@ -139,22 +113,21 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         emit YieldManager.YieldDistributed(address(yieldDistributor), 10e18);
 
         vm.prank(manager);
-        controller.distributeYield(0);
+        controller.distributeYield();
     }
 
-    function testFuzz_shouldDistributeYield(uint256 safetyBuffer, uint256 safetyBufferIncrease, uint256 fee) public {
-        safetyBuffer = bound(safetyBuffer, 0, 3e18);
-        safetyBufferIncrease = bound(safetyBufferIncrease, 0, 3e18);
+    function testFuzz_shouldDistributeYield(uint256 safetyBufferYieldDeduction, uint256 fee) public {
+        safetyBufferYieldDeduction = bound(safetyBufferYieldDeduction, 0, 3e18);
         fee = bound(fee, 0, 1000); // max 10% fee
 
-        controller.workaround_setSafetyBuffer(safetyBuffer);
+        controller.workaround_setSafetyBufferYieldDeduction(safetyBufferYieldDeduction);
         controller.workaround_setProtocolFee(fee);
-        uint256 yield = 10e18 - safetyBuffer - safetyBufferIncrease;
+        uint256 yield = 10e18 - safetyBufferYieldDeduction;
         uint256 expectedFee = yield * fee / 10_000;
         uint256 expectedYield = yield - expectedFee;
 
         vm.prank(manager);
-        uint256 _yield = controller.distributeYield(safetyBufferIncrease);
+        uint256 _yield = controller.distributeYield();
 
         assertEq(_yield, expectedYield);
     }
@@ -169,6 +142,6 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);
-        controller.distributeYield(0);
+        controller.distributeYield();
     }
 }

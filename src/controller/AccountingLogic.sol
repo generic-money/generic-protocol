@@ -79,6 +79,16 @@ abstract contract AccountingLogic is BaseController, VaultManager {
     }
 
     /**
+     * @notice Safety buffer amount maintained to stabilize share redemption prices
+     * @dev Buffer is used to maintain stable share redemption prices during periods of expected
+     * asset volatility, ensuring consistent pricing for share holders during market fluctuations.
+     * @return The current safety buffer amount in normalized decimals
+     */
+    function safetyBuffer() public view returns (uint256) {
+        return _safetyBuffer(backingAssetsValue());
+    }
+
+    /**
      * @notice Converts normalized asset amounts to share amounts using given prices
      * @param normalizedAssets The amount of normalized assets to convert
      * @param assetPrice The price of the asset in normalized decimals
@@ -119,5 +129,15 @@ abstract contract AccountingLogic is BaseController, VaultManager {
         uint256 shareTotalSupply = _share.totalSupply();
         if (backingValue >= shareTotalSupply) return SHARE_MINT_PRICE;
         return backingValue.mulDiv(10 ** NORMALIZED_PRICE_DECIMALS, shareTotalSupply);
+    }
+
+    /**
+     * @notice Internal function to calculate the safety buffer based on backing value
+     * @param backingValue The total value of backing assets
+     * @return The calculated safety buffer amount
+     */
+    function _safetyBuffer(uint256 backingValue) internal view returns (uint256) {
+        uint256 totalSupply = _share.totalSupply();
+        return backingValue > totalSupply ? backingValue - totalSupply : 0;
     }
 }

@@ -216,8 +216,8 @@ contract ControllerHarness is Controller {
         paused = _paused;
     }
 
-    function workaround_setSafetyBuffer(uint256 buffer) public {
-        safetyBuffer = buffer;
+    function workaround_setSafetyBufferYieldDeduction(uint256 buffer) public {
+        safetyBufferYieldDeduction = buffer;
     }
 
     function workaround_setMaxProtocolRebalanceSlippage(uint256 maxSlippage) public {
