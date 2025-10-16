@@ -114,6 +114,24 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
     }
 
+    function test_shouldRevert_whenOnlyInboundLocalAdapter() public {
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0))); // remove local adapter
+        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
+
+        vm.expectRevert(BridgeCoordinator.NoLocalBridgeAdapter.selector);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
+    }
+
+    function test_shouldRevert_whenOnlyInboundRemoteAdapter() public {
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0)); // remove remote adapter
+        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
+
+        vm.expectRevert(BridgeCoordinator.NoRemoteBridgeAdapter.selector);
+        coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
+    }
+
     function test_shouldRevert_whenRemoteRecipientIsZero() public {
         vm.expectRevert(BridgeCoordinator.InvalidRemoteRecipient.selector);
         coordinator.bridge(bridgeType, remoteChainId, bytes32(0), 1, "");
@@ -181,16 +199,40 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
 contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     bytes messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
 
-    function test_shouldRevert_whenCallerNotLocalAdapter() public {
+    function test_shouldRevert_whenCallerNotLocalAdapter_whenCallerNotInboundAdapter() public {
+        address badCaller = makeAddr("badCaller");
+        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, badCaller, false);
+
         vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
-        vm.prank(makeAddr("notLocalAdapter"));
+        vm.prank(badCaller);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
-    function test_shouldRevert_whenRemoteSenderNotRemoteAdapter() public {
+    function test_shouldRevert_whenRemoteSenderNotRemoteAdapter_whenRemoteSenderNotInboundAdapter() public {
+        bytes32 badRemoteAdapter = bytes32(uint256(uint160(makeAddr("badRemoteAdapter"))));
+        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, badRemoteAdapter, false);
+
         vm.expectRevert(BridgeCoordinator.OnlyRemoteAdapter.selector);
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, bytes32(uint256(123_321)), messageData, messageId);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, badRemoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldPass_whenCallerIsInboundOnlyLocalAdapter() public {
+        address inboundOnlyLocalAdapter = makeAddr("inboundOnlyLocalAdapter");
+        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, inboundOnlyLocalAdapter, true);
+
+        vm.prank(inboundOnlyLocalAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldPass_whenRemoteSenderIsInboundOnlyRemoteAdapter() public {
+        bytes32 inboundOnlyRemoteAdapter = bytes32(uint256(uint160(makeAddr("inboundOnlyRemoteAdapter"))));
+        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(
+            bridgeType, remoteChainId, inboundOnlyRemoteAdapter, true
+        );
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, inboundOnlyRemoteAdapter, messageData, messageId);
     }
 
     function test_shouldRevert_whenRecipientIsZero() public {
