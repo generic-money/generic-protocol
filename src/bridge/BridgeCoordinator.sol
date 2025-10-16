@@ -278,6 +278,50 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
+     * @notice Returns the local bridge adapter for a specific bridge type
+     * @param bridgeType The identifier for the bridge protocol
+     * @return The local bridge adapter contract
+     */
+    function localBridgeAdapter(uint16 bridgeType) external view returns (IBridgeAdapter) {
+        return bridgeTypes[bridgeType].local.adapter;
+    }
+
+    /**
+     * @notice Checks if a local bridge adapter is marked as inbound-only for a specific bridge type
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The local bridge adapter address to check
+     * @return True if the adapter is inbound-only, false otherwise
+     */
+    function isInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external view returns (bool) {
+        return bridgeTypes[bridgeType].local.isInboundOnly[adapter];
+    }
+
+    /**
+     * @notice Returns the remote bridge adapter address for a specific bridge type and chain
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @return The remote bridge adapter address encoded as bytes32
+     */
+    function remoteBridgeAdapter(uint16 bridgeType, uint256 chainId) external view returns (bytes32) {
+        return bridgeTypes[bridgeType].remote[chainId].adapter;
+    }
+
+    /**
+     * @notice Checks if a remote bridge adapter is marked as inbound-only for a specific bridge type and chain
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32) to check
+     * @return True if the adapter is inbound-only, false otherwise
+     */
+    function isInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+        external
+        view
+        returns (bool)
+    {
+        return bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
+    }
+
+    /**
      * @notice Encodes an EVM address to bytes32 for cross-chain compatibility
      * @param addr The EVM address to encode
      * @return The address encoded as bytes32
