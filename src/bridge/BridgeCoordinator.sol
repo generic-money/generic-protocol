@@ -217,6 +217,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
         }
 
         LocalConfig storage config = bridgeTypes[bridgeType].local;
+        address oldAdapter = address(config.adapter);
+        if (oldAdapter != address(0)) {
+            config.isInboundOnly[oldAdapter] = true;
+        }
         config.adapter = adapter;
     }
 
@@ -229,6 +233,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      */
     function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner {
         RemoteConfig storage config = bridgeTypes[bridgeType].remote[chainId];
+        bytes32 oldAdapter = config.adapter;
+        if (oldAdapter != bytes32(0)) {
+            config.isInboundOnly[oldAdapter] = true;
+        }
         config.adapter = adapter;
     }
 

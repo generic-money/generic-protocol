@@ -332,14 +332,25 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         vm.prank(owner);
         coordinator.setLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter));
 
-        assertEq(address(coordinator.localBridgeAdapters(_bridgeType)), _newAdapter);
+        assertEq(address(coordinator.localBridgeAdapter(_bridgeType)), _newAdapter);
     }
 
     function test_shouldRemoveAdapter_whenAdapterZero() public {
         vm.prank(owner);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
 
-        assertEq(address(coordinator.localBridgeAdapters(bridgeType)), address(0));
+        assertEq(address(coordinator.localBridgeAdapter(bridgeType)), address(0));
+    }
+
+    function test_shouldPushOldAdapterToInboundOnlyList() public {
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
+
+        vm.prank(owner);
+        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
+
+        assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
+        assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter));
     }
 }
 
@@ -363,14 +374,25 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         vm.prank(owner);
         coordinator.setRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter);
 
-        assertEq(coordinator.remoteBridgeAdapters(_bridgeType, _chainId), newAdapter);
+        assertEq(coordinator.remoteBridgeAdapter(_bridgeType, _chainId), newAdapter);
     }
 
     function test_shouldRemoveAdapter_whenAdapterZero() public {
         vm.prank(owner);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
 
-        assertEq(coordinator.remoteBridgeAdapters(bridgeType, remoteChainId), bytes32(0));
+        assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), bytes32(0));
+    }
+
+    function test_shouldPushOldAdapterToInboundOnlyList() public {
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
+
+        vm.prank(owner);
+        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
+
+        assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
+        assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter));
     }
 }
 
