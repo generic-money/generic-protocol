@@ -396,6 +396,46 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
     }
 }
 
+contract BridgeCoordinator_RemoveInboundOnlyLocalBridgeAdapter_Test is BridgeCoordinatorTest {
+    function test_shouldRevert_whenCallerNotOwner() public {
+        address notOwner = makeAddr("notOwner");
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
+        vm.prank(notOwner);
+        coordinator.removeInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter);
+    }
+
+    function test_shouldRemoveInboundOnlyLocalAdapter() public {
+        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
+        assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
+
+        vm.prank(owner);
+        coordinator.removeInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter);
+
+        assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
+    }
+}
+
+contract BridgeCoordinator_RemoveInboundOnlyRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
+    function test_shouldRevert_whenCallerNotOwner() public {
+        address notOwner = makeAddr("notOwner");
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
+        vm.prank(notOwner);
+        coordinator.removeInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
+    }
+
+    function test_shouldRemoveInboundOnlyRemoteAdapter() public {
+        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
+        assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
+
+        vm.prank(owner);
+        coordinator.removeInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
+
+        assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
+    }
+}
+
 contract BridgeCoordinator_SupportsBridgeTypeFor_Test is BridgeCoordinatorTest {
     function test_shouldReturnTrue_whenLocalAndRemoteAdaptersSet() public view {
         assertTrue(coordinator.supportsBridgeTypeFor(bridgeType, remoteChainId));

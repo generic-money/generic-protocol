@@ -241,6 +241,30 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
+     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
+     * @dev Only callable by owner.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The local bridge adapter address to remove from inbound-only list
+     */
+    function removeInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external onlyOwner {
+        delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
+    }
+
+    /**
+     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
+     * @dev Only callable by owner.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
+     */
+    function removeInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+        external
+        onlyOwner
+    {
+        delete bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
+    }
+
+    /**
      * @notice Checks if a specific bridge type is supported for a destination chain
      * @dev Returns true only if both local and remote adapters are configured
      * @param bridgeType The identifier for the bridge protocol
