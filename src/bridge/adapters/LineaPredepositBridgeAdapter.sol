@@ -5,7 +5,6 @@ import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { LineaBridgeAdapter } from "./LineaBridgeAdapter.sol";
-import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
@@ -29,12 +28,18 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Thrown when an invalid chain configuration is provided.
      */
     error InvalidChainConfig(uint256 chainId);
+    /**
+     * @notice Thrown when the claiming isn't done by the original sender
+     */
+    error InvalidSender(bytes32 omnichainSender, address currentSender);
+
 
     /**
      * @notice Emitted whenever configuration changes for a chain.
      * @param chainId Destination chain identifier.
      * @param depositEnabled Updated deposit flag.
      * @param dispatchEnabled Updated dispatch flag.
+     * @param sameChainWithdrawalEnabled Updated same-chain withdrawal flag.
      */
     event ChainConfigUpdated(
         uint256 indexed chainId, bool depositEnabled, bool dispatchEnabled, bool sameChainWithdrawalEnabled
@@ -109,6 +114,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
             // Calling from super instead of internal just so it's more efficient. Logic should be the same in both
             // functions
             super._dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
+            // TODO: Return any eth if any was sent
         } else {
             bridgingIntents[messageId] = BridgingIntent({
                 chainId: chainId, remoteAdapter: remoteAdapter, message: message, bridgeParams: bridgeParams
@@ -123,20 +129,27 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @dev Requires the chain configuration to allow same-chain withdrawals.
      * @param messageId Identifier of the stored intent to withdraw.
      */
-    function requestSameChainIntentWithdrawal(bytes32 messageId) external {
+    function requestSameChainIntentWithdrawal(bytes32 messageId, address receiver) external {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainId != 0, BridgingIntentNotFound(messageId));
 
         ChainConfig storage cfg = chainConfig[intent.chainId];
         require(cfg.sameChainWithdrawalEnabled, SameChainWithdrawalsDisabled(intent.chainId));
 
-        IBridgeCoordinator.Message memory message = abi.decode(intent.message, (IBridgeCoordinator.Message));
+        IBridgeCoordinator.Message memory oldMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
+
+        require(oldMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender), InvalidSender(oldMessage.omnichainSender, msg.sender));
+
+        bytes memory newMessage = abi.encode(IBridgeCoordinator.Message({
+          omnichainSender: oldMessage.omnichainSender,
+          omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
+          amount: oldMessage.amount
+        }));
 
         delete bridgingIntents[messageId];
 
-        // TODO: Who should we send this to?
         coordinator.settleInboundBridge(
-            bridgeType(), intent.chainId, message.omnichainSender, intent.message, messageId
+            bridgeType(), intent.chainId, intent.remoteAdapter, newMessage, messageId
         );
     }
 
@@ -144,7 +157,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Executes a previously queued bridging intent, forwarding it through the bridge.
      * @param messageId Identifier of the stored intent to dispatch.
      */
-    function dispatchBridgingIntent(bytes32 messageId) external {
+    function dispatchBridgingIntent(bytes32 messageId) external payable {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainId != 0, BridgingIntentNotFound(messageId));
 
@@ -190,6 +203,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @param chainId Destination chain identifier.
      * @param depositEnabled True to allow deposits while route is inactive.
      * @param dispatchEnabled True to allow outbound dispatch to remote chain.
+     * @param sameChainWithdrawalEnabled True to allow same-chain withdrawals on queued intents.
      */
     function setChainConfig(uint256 chainId, bool depositEnabled, bool dispatchEnabled, bool sameChainWithdrawalEnabled)
         external

@@ -18,6 +18,8 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
     bytes32 public lastMessageId;
     uint256 public settleInboundCount;
 
+    mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
+
     function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable override returns (bytes32) {
         revert("bridge: not implemented");
     }
@@ -38,6 +40,15 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
         lastMessage = message;
         lastMessageId = messageId;
         settleInboundCount++;
+
+        bytes32 expectedRemote = remoteBridgeAdapters[bridgeType][chainId];
+        if (expectedRemote != bytes32(0)) {
+            require(remoteSender == expectedRemote, "Mock: remote adapter mismatch");
+        }
+    }
+
+    function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external {
+        remoteBridgeAdapters[bridgeType][chainId] = adapter;
     }
 }
 
@@ -90,6 +101,8 @@ contract LineaBridgeAdapterTest is Test {
         coordinator = new MockBridgeCoordinator();
         adapter = new LineaBridgeAdapter(IBridgeCoordinator(address(coordinator)), admin);
         messageService = new MockMessageService();
+
+        coordinator.setRemoteBridgeAdapter(BRIDGE_TYPE, L2_CHAIN_ID, REMOTE_ADAPTER);
     }
 
     function _registerMessageService(uint256 chainId, MockMessageService svc) internal {
@@ -202,7 +215,7 @@ contract LineaBridgeAdapterTest is Test {
     function test_settleInboundBridge_notifiesCoordinator() public {
         _registerMessageService(L2_CHAIN_ID, messageService);
 
-        address remoteSender = makeAddr("remote");
+        address remoteSender = address(uint160(uint256(REMOTE_ADAPTER)));
         messageService.setSender(remoteSender);
 
         bytes memory messageData = abi.encode(
