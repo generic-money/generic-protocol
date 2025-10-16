@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import { Initializable } from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
-import { OwnableUpgradeable as Ownable } from "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
 import { BridgeCoordinator, IBridgeCoordinator, IBridgeAdapter, IERC20 } from "../../src/bridge/BridgeCoordinator.sol";
 
@@ -14,7 +14,9 @@ abstract contract BridgeCoordinatorTest is Test {
     BridgeCoordinatorHarness coordinator;
 
     address share = makeAddr("share");
-    address owner = makeAddr("owner");
+    address admin = makeAddr("admin");
+    address manager = makeAddr("manager");
+    bytes32 managerRole;
     address sender = makeAddr("sender");
     bytes32 remoteSender = bytes32(uint256(uint160(makeAddr("remoteSender"))));
     address recipient = makeAddr("recipient");
@@ -34,7 +36,11 @@ abstract contract BridgeCoordinatorTest is Test {
     function setUp() public virtual {
         coordinator = new BridgeCoordinatorHarness();
         _resetInitializableStorageSlot();
-        coordinator.initialize(share, owner);
+        coordinator.initialize(share, admin);
+
+        managerRole = coordinator.MANAGER_ROLE();
+        vm.prank(admin);
+        coordinator.grantRole(managerRole, manager);
 
         vm.mockCall(
             localAdapter,
@@ -48,7 +54,7 @@ abstract contract BridgeCoordinatorTest is Test {
         vm.mockCall(share, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
         vm.mockCall(share, abi.encodeWithSelector(IERC20.transferFrom.selector), abi.encode(true));
 
-        vm.startPrank(owner);
+        vm.startPrank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(localAdapter));
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
         vm.stopPrank();
@@ -69,37 +75,37 @@ contract BridgeCoordinator_Initialize_Test is BridgeCoordinatorTest {
         _resetInitializableStorageSlot();
     }
 
-    function testFuzz_shouldSetShareTokenAndOwner(address _share, address _owner) public {
+    function testFuzz_shouldSetShareTokenAndAdmin(address _share, address _admin) public {
         vm.assume(_share != address(0));
-        vm.assume(_owner != address(0));
+        vm.assume(_admin != address(0));
 
-        coordinator.initialize(_share, _owner);
+        coordinator.initialize(_share, _admin);
 
         assertEq(coordinator.shareToken(), _share);
-        assertEq(coordinator.owner(), _owner);
+        assertTrue(coordinator.hasRole(coordinator.DEFAULT_ADMIN_ROLE(), _admin));
     }
 
     function test_shouldRevertIfZeroShareToken() public {
         vm.expectRevert(BridgeCoordinator.ZeroShareToken.selector);
-        coordinator.initialize(address(0), owner);
+        coordinator.initialize(address(0), admin);
     }
 
-    function test_shouldRevertIfZeroOwner() public {
-        vm.expectRevert(BridgeCoordinator.ZeroOwner.selector);
+    function test_shouldRevertIfZeroAdmin() public {
+        vm.expectRevert(BridgeCoordinator.ZeroAdmin.selector);
         coordinator.initialize(share, address(0));
     }
 
     function test_shouldRevertIfAlreadyInitialized() public {
-        coordinator.initialize(share, owner);
+        coordinator.initialize(share, admin);
 
         vm.expectRevert(Initializable.InvalidInitialization.selector);
-        coordinator.initialize(share, owner);
+        coordinator.initialize(share, admin);
     }
 }
 
 contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     function test_shouldRevert_whenNoLocalAdapter() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0))); // remove local adapter
 
         vm.expectRevert(BridgeCoordinator.NoLocalBridgeAdapter.selector);
@@ -107,7 +113,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenNoRemoteAdapter() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0)); // remove remote adapter
 
         vm.expectRevert(BridgeCoordinator.NoRemoteBridgeAdapter.selector);
@@ -115,7 +121,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenOnlyInboundLocalAdapter() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0))); // remove local adapter
         coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
 
@@ -124,7 +130,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenOnlyInboundRemoteAdapter() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0)); // remove remote adapter
         coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
 
@@ -288,11 +294,13 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         vm.mockCall(newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(bridgeType));
     }
 
-    function test_shouldRevert_whenCallerNotOwner() public {
-        address notOwner = makeAddr("notOwner");
+    function test_shouldRevert_whenCallerNotManager() public {
+        address caller = makeAddr("notManager");
 
-        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        vm.prank(notOwner);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
     }
 
@@ -304,7 +312,7 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         );
 
         vm.expectRevert(BridgeCoordinator.CoordinatorMismatch.selector);
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
     }
 
@@ -314,7 +322,7 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         vm.mockCall(newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(badBridgeType));
 
         vm.expectRevert(BridgeCoordinator.BridgeTypeMismatch.selector);
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
     }
 
@@ -329,24 +337,24 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
         );
         vm.mockCall(_newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(_bridgeType));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter));
 
         assertEq(address(coordinator.localBridgeAdapter(_bridgeType)), _newAdapter);
     }
 
     function test_shouldRemoveAdapter_whenAdapterZero() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
 
         assertEq(address(coordinator.localBridgeAdapter(bridgeType)), address(0));
     }
 
     function test_shouldPushOldAdapterToInboundOnlyList() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
 
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
@@ -357,11 +365,13 @@ contract BridgeCoordinator_SetLocalBridgeAdapter_Test is BridgeCoordinatorTest {
 contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
     bytes32 newAdapter = bytes32(uint256(uint160(makeAddr("newAdapter"))));
 
-    function test_shouldRevert_whenCallerNotOwner() public {
-        address notOwner = makeAddr("notOwner");
+    function test_shouldRevert_whenCallerNotManager() public {
+        address caller = makeAddr("notManager");
 
-        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        vm.prank(notOwner);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
     }
 
@@ -371,24 +381,24 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         vm.assume(_newAdapter != address(0));
         newAdapter = bytes32(uint256(uint160(_newAdapter)));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter);
 
         assertEq(coordinator.remoteBridgeAdapter(_bridgeType, _chainId), newAdapter);
     }
 
     function test_shouldRemoveAdapter_whenAdapterZero() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
 
         assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), bytes32(0));
     }
 
     function test_shouldPushOldAdapterToInboundOnlyList() public {
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
 
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
@@ -397,11 +407,13 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
 }
 
 contract BridgeCoordinator_RemoveInboundOnlyLocalBridgeAdapter_Test is BridgeCoordinatorTest {
-    function test_shouldRevert_whenCallerNotOwner() public {
-        address notOwner = makeAddr("notOwner");
+    function test_shouldRevert_whenCallerNotManager() public {
+        address caller = makeAddr("notManager");
 
-        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        vm.prank(notOwner);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
         coordinator.removeInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter);
     }
 
@@ -409,7 +421,7 @@ contract BridgeCoordinator_RemoveInboundOnlyLocalBridgeAdapter_Test is BridgeCoo
         coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.removeInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter);
 
         assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
@@ -417,11 +429,13 @@ contract BridgeCoordinator_RemoveInboundOnlyLocalBridgeAdapter_Test is BridgeCoo
 }
 
 contract BridgeCoordinator_RemoveInboundOnlyRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
-    function test_shouldRevert_whenCallerNotOwner() public {
-        address notOwner = makeAddr("notOwner");
+    function test_shouldRevert_whenCallerNotManager() public {
+        address caller = makeAddr("notManager");
 
-        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, notOwner));
-        vm.prank(notOwner);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
         coordinator.removeInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
     }
 
@@ -429,7 +443,7 @@ contract BridgeCoordinator_RemoveInboundOnlyRemoteBridgeAdapter_Test is BridgeCo
         coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.removeInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
 
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
