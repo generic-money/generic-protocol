@@ -218,7 +218,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @return The address encoded as bytes32
      */
     function encodeOmnichainAddress(address addr) public pure returns (bytes32) {
-        return bytes32(uint256(uint160(addr)));
+        return Bytes32AddressLib.toBytes32WithLowAddress(addr);
     }
 
     /**
