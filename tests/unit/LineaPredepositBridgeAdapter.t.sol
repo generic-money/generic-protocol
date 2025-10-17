@@ -565,6 +565,28 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
     }
 
+    function test_configureChainOverride_revertsWhenKeyZero() public {
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, bytes32(0)));
+        adapter.configureChainOverride(bytes32(0), L2_CHAIN_ID, REMOTE_ADAPTER);
+    }
+
+    function test_configureChainOverride_revertsWhenChainIdZero() public {
+        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, uint256(0)));
+        adapter.configureChainOverride(placeholderKey, 0, REMOTE_ADAPTER);
+    }
+
+    function test_configureChainOverride_revertsWhenRemoteAdapterZero() public {
+        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey));
+        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, bytes32(0));
+    }
+
     function test_requestSameChainIntentWithdrawal_revertsWhenChainAdapterMismatch() public {
         (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);

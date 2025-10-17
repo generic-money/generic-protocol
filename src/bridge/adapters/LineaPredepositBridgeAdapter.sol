@@ -13,7 +13,7 @@ import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridge
  * @dev During the predeposit phase, operations queue outbound intents under a placeholder chain id and
  * remote adapter. Once the target chain is live, the owner promotes the route by updating `chainState`
  * to `Dispatch` and remapping the stored `chainAdapterKey` to the canonical chain parameters via
- * `configureRouteAlias`. Subsequent bridge calls from the coordinator should use the live chain id,
+ * `configureChainOverride`. Subsequent bridge calls from the coordinator should use the live chain id,
  * while any legacy calls with the placeholder identifiers continue to queue until the alias is set.
  */
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
@@ -77,11 +77,6 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     event ChainOverrideConfigured(
         bytes32 indexed chainAdapterKey, uint256 indexed chainId, bytes32 indexed remoteAdapter
     );
-    /**
-     * @notice Emitted whenever an alias override is cleared.
-     * @param chainAdapterKey Hash of the temporal chainId and adapter used while predepositing.
-     */
-    event RouteAliasCleared(bytes32 indexed chainAdapterKey);
 
     /**
      * @notice Emitted when a bridging intent is stored instead of dispatched.
