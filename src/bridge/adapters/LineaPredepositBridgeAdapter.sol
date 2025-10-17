@@ -11,7 +11,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when bridging is paused for the requested chain.
      */
-    error BridgingDisabled(uint256 chainId);
+    error DispatchDisabled(uint256 chainId);
     /**
      * @notice Thrown when deposits are not permitted for the requested chain.
      */
@@ -19,7 +19,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when withdrawals within the same chain are not permitted
      */
-    error SameChainWithdrawalsDisabled(uint256 chainId);
+    error LocalWithdrawalsDisabled(uint256 chainId);
     /**
      * @notice Thrown when attempting to access an intent that does not exist.
      */
@@ -44,13 +44,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Emitted whenever configuration changes for a chain.
      * @param chainId Destination chain identifier.
-     * @param depositEnabled Updated deposit flag.
-     * @param dispatchEnabled Updated dispatch flag.
-     * @param sameChainWithdrawalEnabled Updated same-chain withdrawal flag.
+     * @param state Current status of the chain
      */
-    event ChainConfigUpdated(
-        uint256 indexed chainId, bool depositEnabled, bool dispatchEnabled, bool sameChainWithdrawalEnabled
-    );
+    event ChainConfigUpdated(uint256 indexed chainId, ChainState state);
 
     /**
      * @notice Emitted when a bridging intent is stored instead of dispatched.
@@ -68,12 +64,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     event BridgingIntentDispatched(bytes32 indexed messageId, uint256 indexed chainId, bytes32 indexed remoteAdapter);
 
     /**
-     * @notice Chain-level configuration describing deposit and dispatch status.
+     * @notice Lifecycle states a chain configuration can assume.
      */
-    struct ChainConfig {
-        bool depositEnabled;
-        bool dispatchEnabled;
-        bool sameChainWithdrawalEnabled;
+    enum ChainState {
+        Disabled,
+        Deposits,
+        Dispatch,
+        LocalWithdrawals
     }
 
     /**
@@ -93,7 +90,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Tracks configuration per destination chain (both flags default to false).
      */
-    mapping(uint256 chainId => ChainConfig) public chainConfig;
+    mapping(uint256 chainId => ChainState) public chainState;
 
     /**
      * @notice Stores queued bridging intents keyed by their message id.
@@ -113,11 +110,12 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         internal
         override
     {
-        ChainConfig storage cfg = chainConfig[chainId];
+        ChainState state = chainState[chainId];
 
-        require(cfg.depositEnabled, DepositsDisabled(chainId));
+        bool depositsAllowed = state == ChainState.Deposits || state == ChainState.Dispatch;
+        require(depositsAllowed, DepositsDisabled(chainId));
 
-        if (cfg.dispatchEnabled) {
+        if (state == ChainState.Dispatch) {
             // Calling from super instead of internal just so it's more efficient. Logic should be the same in both
             // functions
             super._dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
@@ -140,8 +138,8 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainId != 0, BridgingIntentNotFound(messageId));
 
-        ChainConfig storage cfg = chainConfig[intent.chainId];
-        require(cfg.sameChainWithdrawalEnabled, SameChainWithdrawalsDisabled(intent.chainId));
+        ChainState state = chainState[intent.chainId];
+        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(intent.chainId));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
 
@@ -173,10 +171,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainId != 0, BridgingIntentNotFound(messageId));
 
-        ChainConfig storage cfg = chainConfig[intent.chainId];
+        ChainState state = chainState[intent.chainId];
 
-        require(cfg.depositEnabled, DepositsDisabled(intent.chainId));
-        require(cfg.dispatchEnabled, BridgingDisabled(intent.chainId));
+        require(state == ChainState.Dispatch, DispatchDisabled(intent.chainId));
 
         delete bridgingIntents[messageId];
 
@@ -213,30 +210,20 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Sets configuration for a destination chain.
      * @param chainId Destination chain identifier.
-     * @param depositEnabled True to allow deposits while route is inactive.
-     * @param dispatchEnabled True to allow outbound dispatch to remote chain.
-     * @param sameChainWithdrawalEnabled True to allow same-chain withdrawals on queued intents.
+     * @param _state Desired lifecycle state for the destination chain.
      */
-    function setChainConfig(uint256 chainId, bool depositEnabled, bool dispatchEnabled, bool sameChainWithdrawalEnabled)
+    function setChainConfig(uint256 chainId, ChainState _state)
         external
         onlyOwner
     {
-        ChainConfig storage cfg = chainConfig[chainId];
+        require(uint8(_state) <= uint8(type(ChainState).max), InvalidChainConfig(chainId));
 
-        // Require any flag to change; unchanged configs should revert to signal noop attempts explicitly.
-        require(
-            cfg.depositEnabled != depositEnabled || cfg.dispatchEnabled != dispatchEnabled
-                || cfg.sameChainWithdrawalEnabled != sameChainWithdrawalEnabled,
-            ChainConfigUnchanged(chainId)
-        );
+        ChainState state = chainState[chainId];
+        require(state != _state, ChainConfigUnchanged(chainId));
 
-        require(!dispatchEnabled || depositEnabled, InvalidChainConfig(chainId));
+        chainState[chainId] = _state;
 
-        cfg.depositEnabled = depositEnabled;
-        cfg.dispatchEnabled = dispatchEnabled;
-        cfg.sameChainWithdrawalEnabled = sameChainWithdrawalEnabled;
-
-        emit ChainConfigUpdated(chainId, depositEnabled, dispatchEnabled, sameChainWithdrawalEnabled);
+        emit ChainConfigUpdated(chainId, _state);
     }
 
     /**
