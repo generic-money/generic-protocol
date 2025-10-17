@@ -208,6 +208,34 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
+    function test_shouldNotRevert_whenSlippageGreaterThanSafetyBuffer_whenDiffAssets_whenSkippingSafetyBufferCheck()
+        public
+    {
+        bytes[] memory data = new bytes[](2);
+        data[0] = abi.encode(1000e18);
+        data[1] = abi.encode(990e18); // 0.5%/10e18 slippage
+        vm.mockCalls(fromVault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), data);
+
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+        controller.workaround_setMaxProtocolRebalanceSlippage(200); // 2%
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(2010e18));
+
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function test_shouldDisableNextSlippageBufferCheck_afterSkippingItOnce() public {
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+
+        assertTrue(controller.skipNextRebalanceSafetyBufferCheck());
+
+        // First rebalance should pass
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+
+        assertFalse(controller.skipNextRebalanceSafetyBufferCheck());
+    }
+
     function test_shouldEmit_Rebalanced() public {
         vm.expectEmit();
         emit RebalancingManager.Rebalanced(fromVault, toVault, fromAmount, toAmount);

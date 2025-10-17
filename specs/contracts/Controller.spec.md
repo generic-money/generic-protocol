@@ -35,7 +35,7 @@ Controller (implementation inheriting from multiple managers)
 ├── AccountingLogic (asset-to-share conversion logic)
 ├── VaultLimitsLogic (capacity and proportionality limits)
 ├── YieldManager (yield distribution management)
-├── EmergencyPause (pause functionality)
+├── EmergencyManager (pause functionality)
 └── RewardsManager (rewards processing and claiming)
     ↑
 BaseController (shared state variables and access control)
@@ -64,7 +64,7 @@ The Controller uses a modular architecture with multiple manager contracts:
 - `AccountingLogic` - Asset-to-share conversion calculations
 - `VaultLimitsLogic` - Vault capacity and proportionality limit enforcement
 - `YieldManager` - Yield distribution coordination
-- `EmergencyPause` - Emergency pause functionality
+- `EmergencyManager` - Emergency pause functionality
 - `RewardsManager` - Rewards processing, claiming, and selling functionality
 - `BaseController` - Shared state variables, constants, and access control
 - `AccessControlUpgradeable` - Role-based permissions
@@ -88,6 +88,7 @@ The Controller implements the `IController` interface which defines the core fun
 ```solidity
 // BaseController inherited state
 bool public paused;                      // Emergency pause state
+bool public skipNextRebalanceSafetyBufferCheck; // Flag to skip safety buffer check on next rebalance
 IMetaShare internal _share;              // Share token contract
 
 // Price feed management
@@ -142,7 +143,7 @@ uint256 public constant ASSET_REDEMPTION_MIN_PRICE = 1 * 10 ** NORMALIZED_PRICE_
 // Role constants from various manager contracts
 bytes32 public constant VAULT_MANAGER_ROLE = keccak256("VAULT_MANAGER_ROLE");
 bytes32 public constant PRICE_FEED_MANAGER_ROLE = keccak256("PRICE_FEED_MANAGER_ROLE");
-bytes32 public constant EMERGENCY_PAUSER_ROLE = keccak256("EMERGENCY_PAUSER_ROLE");
+bytes32 public constant EMERGENCY_MANAGER_ROLE = keccak256("EMERGENCY_MANAGER_ROLE");
 bytes32 public constant PERIPHERY_MANAGER_ROLE = keccak256("PERIPHERY_MANAGER_ROLE");
 bytes32 public constant REBALANCING_MANAGER_ROLE = keccak256("REBALANCING_MANAGER_ROLE");
 bytes32 public constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
@@ -218,7 +219,7 @@ function initialize(
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_CallerNotMainVault()`: If caller is not the main vault for its asset
 - `Controller_DepositExceedsMax()`: If deposit would exceed maximum deposit limit
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -250,7 +251,7 @@ function initialize(
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_CallerNotMainVault()`: If caller is not the main vault for its asset
 - `Controller_MintExceedsMax()`: If required assets would exceed maximum deposit limit
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -284,7 +285,7 @@ function initialize(
 **Revert Conditions**:
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_WithdrawExceedsMax()`: If withdrawal exceeds maximum limit or owner balance
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -318,7 +319,7 @@ function initialize(
 **Revert Conditions**:
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_RedeemExceedsMax()`: If redemption exceeds owner balance or withdrawal limits
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -463,7 +464,7 @@ function initialize(
 **Revert Conditions**:
 - `Yield_DistributionPaused()`: If share redemption price != mint price
 - `Yield_ExcessiveSafetyBuffer()`: If safety buffer deduction exceeds available yield
-- `EmergencyPause_ControllerPaused()`: If controller is currently paused
+- `EmergencyManager_ControllerPaused()`: If controller is currently paused
 - Standard access control and reentrancy reverts
 
 **Events**:
@@ -541,9 +542,14 @@ function initialize(
 
 **Description**: Pauses the protocol to prevent deposits, mints, withdrawals, and redemptions
 
-**Access Control**: External, only callable by EMERGENCY_PAUSER_ROLE
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
 
 **State Changes**: Sets `paused` to `true`
+
+**Revert Conditions**:
+- `EmergencyManager_AlreadyPaused()`: If protocol is already paused
+
+**Events**: Emits `Paused()`
 
 ---
 
@@ -551,9 +557,29 @@ function initialize(
 
 **Description**: Unpauses the protocol to restore normal operations
 
-**Access Control**: External, only callable by EMERGENCY_PAUSER_ROLE
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
 
 **State Changes**: Sets `paused` to `false`
+
+**Revert Conditions**:
+- `EmergencyManager_NotPaused()`: If protocol is not currently paused
+
+**Events**: Emits `Unpaused()`
+
+---
+
+### allowSkipNextRebalanceSafetyBufferCheck() → void
+
+**Description**: Allows skipping the safety buffer check on the next rebalance operation for emergency situations
+
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
+
+**State Changes**: Sets `skipNextRebalanceSafetyBufferCheck` to `true`
+
+**Revert Conditions**:
+- `EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck()`: If already allowed to skip next check
+
+**Events**: Emits `SkipNextRebalanceSafetyBufferCheckAllowed()`
 
 ---
 
@@ -631,6 +657,18 @@ function initialize(
 
 ---
 
+### updateVaultSettings(address vault, VaultSettings calldata settings) → void
+
+**Description**: Updates the settings for an existing vault
+
+**Parameters**:
+- `vault`: The address of the vault to update
+- `settings`: New vault settings (maxCapacity, minProportionality, maxProportionality)
+
+**Access Control**: External, only callable by VAULT_MANAGER_ROLE
+
+---
+
 ### setMainVault(address vault) → void
 
 **Description**: Sets the main vault for an asset
@@ -674,6 +712,19 @@ function initialize(
 **Description**: Returns normalized USD price of an asset (18 decimals)
 
 **Access Control**: Public view function
+
+---
+
+### priceFeedExists(address asset) → bool
+
+**Description**: Checks if a price feed has been configured for an asset
+
+**Parameters**:
+- `asset`: The address of the asset to check
+
+**Access Control**: Public view function
+
+**Returns**: True if a price feed exists for the asset, false otherwise
 
 ---
 
@@ -787,8 +838,8 @@ function initialize(
 - User: ❌
 - Vault: ❌
 
-**Emergency Controls (EMERGENCY_PAUSER_ROLE)**:
-- Emergency Pauser: ✅ (pause, unpause)
+**Emergency Controls (EMERGENCY_MANAGER_ROLE)**:
+- Emergency Manager: ✅ (pause, unpause, allowSkipNextRebalanceSafetyBufferCheck)
 - Admin: ❌ (only grants/revokes roles)
 - User: ❌
 - Vault: ❌
@@ -843,9 +894,9 @@ function initialize(
 - Risk: Malicious vaults could be registered to exploit the system
 - Mitigation: Vault validation checks; controller verification; asset price feed requirements
 
-**Emergency Pause Abuse** (Low):
-- Risk: Emergency pause could be misused to halt normal operations
-- Mitigation: Designated pause role; transparent pause conditions; time-limited pauses
+**Emergency Manager Abuse** (Low):
+- Risk: Emergency pause and safety buffer skip could be misused to halt normal operations or bypass safety checks
+- Mitigation: Designated emergency manager role; transparent emergency conditions; time-limited pauses; safety buffer skip is one-time use
 
 **Conversion Logic Precision** (Low):
 - Risk: Rounding errors in asset-to-share conversions could accumulate
@@ -888,7 +939,7 @@ function initialize(
   - [ ] Set DEFAULT_ADMIN_ROLE (root admin)
   - [ ] Grant VAULT_MANAGER_ROLE to vault management addresses
   - [ ] Grant PRICE_FEED_MANAGER_ROLE to price feed management addresses
-  - [ ] Grant EMERGENCY_PAUSER_ROLE to emergency response addresses
+  - [ ] Grant EMERGENCY_MANAGER_ROLE to emergency response addresses
   - [ ] Grant PERIPHERY_MANAGER_ROLE to periphery management addresses
   - [ ] Grant REBALANCING_MANAGER_ROLE to rebalancing system addresses
   - [ ] Grant CONFIG_MANAGER_ROLE to configuration management addresses
@@ -902,7 +953,7 @@ function initialize(
 - [ ] Test price feed updates and staleness protection
 - [ ] Test vault registration and settings management
 - [ ] Test asset-to-share conversion logic with various price scenarios
-- [ ] Test emergency pause functionality
+- [ ] Test emergency pause functionality and safety buffer skip feature
 - [ ] Test all role-based access control functions
 - [ ] Test vault capacity and proportionality limit enforcement
 

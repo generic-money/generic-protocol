@@ -9,7 +9,7 @@ import {
     Controller,
     ConfigManager,
     PeripheryManager,
-    EmergencyPause,
+    EmergencyManager,
     IMetaShare,
     IYieldDistributor,
     ISwapper
@@ -658,7 +658,7 @@ contract Controller_Deposit_Test is ControllerTest {
         _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
     }
@@ -750,7 +750,7 @@ contract Controller_Mint_Test is ControllerTest {
         _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.mint(1000e18, receiver);
     }
@@ -834,7 +834,7 @@ contract Controller_Withdraw_Test is ControllerTest {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
     }
@@ -978,7 +978,7 @@ contract Controller_Redeem_Test is ControllerTest {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);
     }

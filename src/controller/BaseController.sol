@@ -24,6 +24,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     bool public paused;
 
     /**
+     * @notice Flag to skip the safety buffer check during the next rebalance operation
+     * @dev This is a temporary override to allow emergency rebalancing even if the safety buffer condition is not met
+     */
+    bool public skipNextRebalanceSafetyBufferCheck;
+
+    /**
      * @notice Share token contract for controlled vaults
      * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
      */
