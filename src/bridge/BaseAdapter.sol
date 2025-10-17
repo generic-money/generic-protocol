@@ -107,12 +107,11 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
         require(msg.sender == address(coordinator), UnauthorizedCaller());
 
         messageId = getMessageId(chainId);
-
-        _dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
-
         unchecked {
             ++nonce;
         }
+
+        _dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
     }
 
     /**
