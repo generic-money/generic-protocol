@@ -315,13 +315,12 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(uint256(logs[0].topics[2]), L2_CHAIN_ID, "chain id topic mismatch");
         assertEq(logs[0].topics[3], REMOTE_ADAPTER, "remote adapter topic mismatch");
 
-        (uint256 chainId, bytes32 remoteAdapter, bytes memory storedMessage, bytes memory storedParams) =
+        (uint256 chainId, bytes32 remoteAdapter, bytes memory storedMessage) =
             adapter.bridgingIntents(returnedMessageId);
 
         assertEq(chainId, L2_CHAIN_ID, "chain id mismatch");
         assertEq(remoteAdapter, REMOTE_ADAPTER, "remote adapter mismatch");
         assertEq(storedMessage, message, "message mismatch");
-        assertEq(storedParams, bridgeParams, "params mismatch");
     }
 
     function test_dispatchBridge_dispatchesWhenEnabled() public {
@@ -378,7 +377,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(intentSender);
         adapter.requestSameChainIntentWithdrawal(messageId, receiver);
 
-        (uint256 storedChainId,, bytes memory storedMessage,) = adapter.bridgingIntents(messageId);
+        (uint256 storedChainId,, bytes memory storedMessage) = adapter.bridgingIntents(messageId);
         assertEq(storedChainId, 0, "intent not cleared");
         assertEq(storedMessage.length, 0, "message not cleared");
 
@@ -454,7 +453,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(uint256(logs[0].topics[2]), L2_CHAIN_ID, "chain id topic mismatch");
         assertEq(logs[0].topics[3], REMOTE_ADAPTER, "remote adapter topic mismatch");
 
-        (uint256 storedChainId,, bytes memory storedMessage,) = adapter.bridgingIntents(messageId);
+        (uint256 storedChainId,, bytes memory storedMessage) = adapter.bridgingIntents(messageId);
         assertEq(storedChainId, 0, "intent not cleared after dispatch");
         assertEq(storedMessage.length, 0, "stored message not cleared after dispatch");
 

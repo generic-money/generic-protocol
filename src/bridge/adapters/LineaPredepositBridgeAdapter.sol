@@ -78,13 +78,11 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @param chainId Destination chain identifier.
      * @param remoteAdapter Encoded remote adapter endpoint.
      * @param message Serialized payload destined for the remote coordinator.
-     * @param bridgeParams Adapter-specific parameters provided at queue time.
      */
     struct BridgingIntent {
         uint256 chainId;
         bytes32 remoteAdapter;
         bytes message;
-        bytes bridgeParams;
     }
 
     /**
@@ -123,7 +121,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
             require(msg.value == 0, UnexpectedNativeValue());
 
             bridgingIntents[messageId] = BridgingIntent({
-                chainId: chainId, remoteAdapter: remoteAdapter, message: message, bridgeParams: bridgeParams
+                chainId: chainId, remoteAdapter: remoteAdapter, message: message
             });
             emit BridgingIntentQueued(messageId, chainId, remoteAdapter);
         }
@@ -177,7 +175,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
         delete bridgingIntents[messageId];
 
-        _dispatchBridgeInternal(intent.chainId, intent.remoteAdapter, intent.message, intent.bridgeParams, messageId);
+        _dispatchBridgeInternal(intent.chainId, intent.remoteAdapter, intent.message, messageId);
 
         emit BridgingIntentDispatched(messageId, intent.chainId, intent.remoteAdapter);
     }
@@ -191,7 +189,6 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes memory message,
-        bytes memory bridgeParams,
         bytes32 messageId
     )
         internal
@@ -201,7 +198,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         require(address(messageService) != address(0), InvalidZeroAddress());
 
         bytes memory calldata_ = abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (message, messageId));
-        uint256 fee = estimateBridgeFeeInternal(chainId, message, bridgeParams);
+        uint256 fee = estimateBridgeFeeInternal(chainId, message);
         require(msg.value >= fee, InsufficientFee());
 
         messageService.sendMessage{ value: fee }(Bytes32AddressLib.toAddressFromLowBytes(remoteAdapter), fee, calldata_);
@@ -230,7 +227,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Quotes the bridge fee for memory-based payloads (queued intents).
      * @dev Mirrors `estimateBridgeFee` but accepts `bytes memory` to avoid calldata copying when replaying intents.
      */
-    function estimateBridgeFeeInternal(uint256, bytes memory, bytes memory) public pure returns (uint256 nativeFee) {
+    function estimateBridgeFeeInternal(uint256, bytes memory) public pure returns (uint256 nativeFee) {
         // IMPORTANT: This is hardcoded to 0 because both Linea and Status sponsor transaction on their end.
         // The transactions sponsored on Linea can spend up to 250k gas, more than a million on Status end, which is
         // higher than the expected execution from our L2 proxy.
