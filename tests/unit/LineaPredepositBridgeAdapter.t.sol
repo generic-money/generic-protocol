@@ -344,7 +344,10 @@ contract LineaPredepositBridgeAdapterTest is Test {
         (bytes32 messageId,,,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
         vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector,
+                keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER))
+            )
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, msg.sender);
     }
@@ -395,7 +398,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.BridgingIntentNotFound.selector, missingMessageId)
         );
-        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, missingMessageId);
+        adapter.dispatchBridgingIntent(missingMessageId);
     }
 
     function test_dispatchBridgingIntent_revertsWithoutChainOverride() public {
@@ -408,7 +411,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, chainAdapterKey)
         );
-        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
     }
 
     function test_dispatchBridgingIntent_dispatchesAfterAliasConfigured() public {
@@ -420,7 +423,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey)
         );
-        adapter.dispatchBridgingIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
 
         vm.prank(admin);
         adapter.setMessageService(address(messageService), L2_CHAIN_ID);
@@ -437,7 +440,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         );
 
         vm.recordLogs();
-        adapter.dispatchBridgingIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentDispatched log");
@@ -472,7 +475,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Disabled);
 
         vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
-        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
     }
 
     function test_dispatchBridgingIntent_revertsWhenDispatchDisabled() public {
@@ -483,7 +486,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.configureChainOverride(chainAdapterKey, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
-        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
     }
 
     function test_dispatchBridgingIntent_dispatchesAndClearsIntent() public {
@@ -500,7 +503,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
 
         vm.recordLogs();
-        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
+        adapter.dispatchBridgingIntent(messageId);
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentDispatched log");
@@ -593,12 +596,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
         address receiver = makeAddr("same-chain-receiver-mismatch");
 
-        bytes32 expectedKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
-
         vm.prank(intentSender);
         vm.expectRevert(
             abi.encodeWithSelector(
-                LineaPredepositBridgeAdapter.ChainAdapterMismatch.selector, expectedKey, L2_CHAIN_ID, ALT_REMOTE_ADAPTER
+                LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector,
+                keccak256(abi.encodePacked(L2_CHAIN_ID, ALT_REMOTE_ADAPTER))
             )
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, ALT_REMOTE_ADAPTER, messageId, receiver);
@@ -632,7 +634,10 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
         vm.prank(intentSender);
         vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector,
+                keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER))
+            )
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
     }
@@ -652,7 +657,8 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(intentSender);
         vm.expectRevert(
             abi.encodeWithSelector(
-                LineaPredepositBridgeAdapter.ChainAdapterMismatch.selector, placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER
+                LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector,
+                keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER))
             )
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);

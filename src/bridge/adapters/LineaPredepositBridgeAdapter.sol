@@ -28,7 +28,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when withdrawals within the same chain are not permitted
      */
-    error LocalWithdrawalsDisabled(uint256 chainId);
+    error LocalWithdrawalsDisabled(bytes32 chainAdapterKey);
     /**
      * @notice Thrown when attempting to access an intent that does not exist.
      */
@@ -63,9 +63,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     error UnexpectedNativeValue();
 
     /**
-     * @notice Emitted whenever configuration changes for a chain.
-     * @param chainId Destination chain identifier.
-     * @param state Current status of the chain
+     * @notice Emitted whenever configuration changes for a placeholder route.
+     * @param chainId Placeholder chain identifier associated with the stored intent key.
+     * @param state Current lifecycle status for the placeholder route.
      */
     event ChainConfigUpdated(uint256 indexed chainId, ChainState state);
     /**
@@ -122,7 +122,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     }
 
     /**
-     * @notice Tracks configuration per destination chain (both flags default to false).
+     * @notice Tracks configuration per placeholder route (both flags default to false).
      */
     mapping(bytes32 chainAdapterKey => ChainState) public chainState;
 
@@ -163,7 +163,10 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Cancels a queued intent and settles the shares back on this chain.
      * @dev Requires the chain configuration to allow same-chain withdrawals.
+     * @param placeholderChainId Placeholder chain identifier recorded with the intent.
+     * @param placeholderRemoteAdapter Placeholder remote adapter paired with the placeholder chain.
      * @param messageId Identifier of the stored intent to withdraw.
+     * @param receiver Address that receives the settled assets on this chain.
      */
     function requestSameChainIntentWithdrawal(
         uint256 placeholderChainId,
@@ -175,15 +178,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
-        // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
-        require(
-            chainAdapterKey == intent.chainAdapterKey,
-            ChainAdapterMismatch(intent.chainAdapterKey, placeholderChainId, placeholderRemoteAdapter)
-        );
 
-        ChainState state = chainState[chainAdapterKey];
-        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
+        ChainState state = chainState[intent.chainAdapterKey];
+        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(intent.chainAdapterKey));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
         require(
@@ -201,6 +198,11 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
         delete bridgingIntents[messageId];
 
+        // Checking the hash(placeholderChainId, placeholderRemoteAdapter) match with messageId for security reasons
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        require(chainAdapterKey == intent.chainAdapterKey, InvalidChainAdapterKey(chainAdapterKey));
+
         coordinator.settleInboundBridge(
             bridgeType(), placeholderChainId, placeholderRemoteAdapter, updatedMessageData, messageId
         );
@@ -210,7 +212,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Executes a previously queued bridging intent, forwarding it through the bridge.
      * @param messageId Identifier of the stored intent to dispatch.
      */
-    function dispatchBridgingIntent(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter, bytes32 messageId)
+    function dispatchBridgingIntent(bytes32 messageId)
         external
         payable
     {
@@ -220,14 +222,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         DestinationChainConfig memory cfg = chainOverrides[intent.chainAdapterKey];
         require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainAdapterKey(intent.chainAdapterKey));
 
-        // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
-        require(
-            chainAdapterKey == intent.chainAdapterKey,
-            ChainAdapterMismatch(intent.chainAdapterKey, placeholderChainId, placeholderRemoteAdapter)
-        );
-
-        ChainState state = chainState[chainAdapterKey];
+        ChainState state = chainState[intent.chainAdapterKey];
         require(state == ChainState.Dispatch, DispatchDisabled(cfg.chainId));
 
         delete bridgingIntents[messageId];
