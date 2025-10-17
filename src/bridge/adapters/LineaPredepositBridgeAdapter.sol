@@ -7,6 +7,14 @@ import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { LineaBridgeAdapter } from "./LineaBridgeAdapter.sol";
 import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 
+// TODO: Explain the logic and flow for adding chains in the contract Natspec
+// Step 1 on predeposit the chain id is unknown and randomly hardcoded
+// Predeposit flows go through and gets saved as intents
+// Step 2, once the chain is deployed,
+// New chain id ChainState should be set to Dispatch
+// chainAdapterKey override to the new chain config should be set
+// BridgeCoordinator should use the real chainId and adapter from now on
+// If BridgeCoordinator uses the old one, it will get queued
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when bridging is paused for the requested chain.
@@ -51,17 +59,15 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Emitted when a bridging intent is stored instead of dispatched.
      * @param messageId Deterministic identifier associated with the intent.
-     * @param chainId Destination chain identifier.
-     * @param remoteAdapter Encoded remote adapter endpoint.
+     * @param chainAdapterKey Hash of the temporal chainId and Adapter
      */
-    event BridgingIntentQueued(bytes32 indexed messageId, uint256 indexed chainId, bytes32 indexed remoteAdapter);
+    event BridgingIntentQueued(bytes32 indexed messageId, bytes32 indexed chainAdapterKey);
     /**
      * @notice Emitted when a previously queued intent is dispatched.
      * @param messageId Deterministic identifier associated with the intent.
-     * @param chainId Destination chain identifier.
-     * @param remoteAdapter Encoded remote adapter endpoint.
+     * @param chainAdapterKey Hash of the temporal chainId and Adapter
      */
-    event BridgingIntentDispatched(bytes32 indexed messageId, uint256 indexed chainId, bytes32 indexed remoteAdapter);
+    event BridgingIntentDispatched(bytes32 indexed messageId, bytes32 indexed chainAdapterKey);
 
     /**
      * @notice Lifecycle states a chain configuration can assume.
@@ -75,14 +81,22 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
     /**
      * @notice Snapshot of a queued bridging intent awaiting execution.
-     * @param chainId Destination chain identifier.
-     * @param remoteAdapter Encoded remote adapter endpoint.
+     * @param chainAdapterKey Hash of the temporal chainId and Adapter
      * @param message Serialized payload destined for the remote coordinator.
      */
     struct BridgingIntent {
+        bytes32 chainAdapterKey;
+        bytes message;
+    }
+
+    /**
+     * @notice Endpoint and id for destiantion chains
+     * @param chainId Destination chain identifier
+     * @param remoteAdapter Encoded remote adapter endpoint.
+     */
+    struct DestinationChainConfig {
         uint256 chainId;
         bytes32 remoteAdapter;
-        bytes message;
     }
 
     /**
@@ -94,6 +108,11 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Stores queued bridging intents keyed by their message id.
      */
     mapping(bytes32 messageId => BridgingIntent intent) public bridgingIntents;
+
+    /**
+     * @notice Stores the chain config based on the keys stored in the intents
+     */
+    mapping(bytes32 chainAdapterKey => DestinationChainConfig chainConfig) public chainOverrides;
 
     constructor(IBridgeCoordinator _coordinator, address owner) LineaBridgeAdapter(_coordinator, owner) { }
 
@@ -120,10 +139,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         } else {
             require(msg.value == 0, UnexpectedNativeValue());
 
-            bridgingIntents[messageId] = BridgingIntent({
-                chainId: chainId, remoteAdapter: remoteAdapter, message: message
-            });
-            emit BridgingIntentQueued(messageId, chainId, remoteAdapter);
+            // forge-lint: disable-next-line(asm-keccak256)
+            bytes32 chainAdapterKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
+
+            bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
+            chainOverrides[chainAdapterKey] =
+                DestinationChainConfig({ chainId: chainId, remoteAdapter: remoteAdapter });
+            emit BridgingIntentQueued(messageId, chainAdapterKey);
         }
     }
 
@@ -132,12 +154,25 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @dev Requires the chain configuration to allow same-chain withdrawals.
      * @param messageId Identifier of the stored intent to withdraw.
      */
-    function requestSameChainIntentWithdrawal(bytes32 messageId, address receiver) external {
+    function requestSameChainIntentWithdrawal(
+        uint256 chainId,
+        bytes32 remoteAdapter,
+        bytes32 messageId,
+        address receiver
+    )
+        external
+    {
         BridgingIntent memory intent = bridgingIntents[messageId];
-        require(intent.chainId != 0, BridgingIntentNotFound(messageId));
+        require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
-        ChainState state = chainState[intent.chainId];
-        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(intent.chainId));
+        // TODO: Change the error for something else
+        require(
+            intent.chainAdapterKey == keccak256(abi.encodePacked(chainId, remoteAdapter)),
+            BridgingIntentNotFound(messageId)
+        );
+
+        ChainState state = chainState[chainId];
+        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(chainId));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
 
@@ -156,9 +191,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
         delete bridgingIntents[messageId];
 
-        coordinator.settleInboundBridge(
-            bridgeType(), intent.chainId, intent.remoteAdapter, updatedMessageData, messageId
-        );
+        coordinator.settleInboundBridge(bridgeType(), chainId, remoteAdapter, updatedMessageData, messageId);
     }
 
     /**
@@ -167,17 +200,19 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     function dispatchBridgingIntent(bytes32 messageId) external payable {
         BridgingIntent memory intent = bridgingIntents[messageId];
-        require(intent.chainId != 0, BridgingIntentNotFound(messageId));
+        require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
-        ChainState state = chainState[intent.chainId];
+        DestinationChainConfig memory cfg = chainOverrides[intent.chainAdapterKey];
 
-        require(state == ChainState.Dispatch, DispatchDisabled(intent.chainId));
+        ChainState state = chainState[cfg.chainId];
+
+        require(state == ChainState.Dispatch, DispatchDisabled(cfg.chainId));
 
         delete bridgingIntents[messageId];
 
-        _dispatchBridgeInternal(intent.chainId, intent.remoteAdapter, intent.message, messageId);
+        _dispatchBridgeInternal(cfg.chainId, cfg.remoteAdapter, intent.message, messageId);
 
-        emit BridgingIntentDispatched(messageId, intent.chainId, intent.remoteAdapter);
+        emit BridgingIntentDispatched(messageId, intent.chainAdapterKey);
     }
 
     /**
@@ -185,12 +220,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @dev Exists alongside the calldata version to handle intents stored in storage (bytes memory).
      *      Forwarding directly to `super._dispatchBridge` would fail due to calldata/memory mismatch.
      */
-    function _dispatchBridgeInternal(
-        uint256 chainId,
-        bytes32 remoteAdapter,
-        bytes memory message,
-        bytes32 messageId
-    )
+    function _dispatchBridgeInternal(uint256 chainId, bytes32 remoteAdapter, bytes memory message, bytes32 messageId)
         internal
         virtual
     {
@@ -209,10 +239,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @param chainId Destination chain identifier.
      * @param _state Desired lifecycle state for the destination chain.
      */
-    function setChainConfig(uint256 chainId, ChainState _state)
-        external
-        onlyOwner
-    {
+    function setChainConfig(uint256 chainId, ChainState _state) external onlyOwner {
         require(uint8(_state) <= uint8(type(ChainState).max), InvalidChainConfig(chainId));
 
         ChainState state = chainState[chainId];

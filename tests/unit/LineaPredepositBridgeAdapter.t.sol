@@ -196,7 +196,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
             IBridgeCoordinator.Message memory payload,
             bytes memory encodedMessage,
             bytes memory bridgeParams
-    )
+        )
     {
         vm.prank(admin);
         adapter.setChainConfig(L2_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Deposits);
@@ -236,11 +236,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(uint256(logs[0].topics[1]), L2_CHAIN_ID, "chain id topic mismatch");
 
         uint256 loggedState = abi.decode(logs[0].data, (uint256));
-        assertEq(
-            loggedState,
-            uint256(LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals),
-            "log state incorrect"
-        );
+        assertEq(loggedState, uint256(LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals), "log state incorrect");
 
         LineaPredepositBridgeAdapter.ChainState storedState = adapter.chainState(L2_CHAIN_ID);
         assertEq(
@@ -309,17 +305,22 @@ contract LineaPredepositBridgeAdapterTest is Test {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentQueued log");
 
-        bytes32 expectedSig = keccak256("BridgingIntentQueued(bytes32,uint256,bytes32)");
+        bytes32 expectedSig = keccak256("BridgingIntentQueued(bytes32,bytes32)");
         assertEq(logs[0].topics[0], expectedSig, "event signature mismatch");
         assertEq(logs[0].topics[1], returnedMessageId, "message id topic mismatch");
-        assertEq(uint256(logs[0].topics[2]), L2_CHAIN_ID, "chain id topic mismatch");
-        assertEq(logs[0].topics[3], REMOTE_ADAPTER, "remote adapter topic mismatch");
+        assertEq(
+            logs[0].topics[2],
+            keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER)),
+            "chain adapter key mismatch"
+        );
 
-        (uint256 chainId, bytes32 remoteAdapter, bytes memory storedMessage) =
-            adapter.bridgingIntents(returnedMessageId);
+        (bytes32 chainAdapterKey, bytes memory storedMessage) = adapter.bridgingIntents(returnedMessageId);
 
-        assertEq(chainId, L2_CHAIN_ID, "chain id mismatch");
-        assertEq(remoteAdapter, REMOTE_ADAPTER, "remote adapter mismatch");
+        assertEq(
+            chainAdapterKey,
+            keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER)),
+            "Hash of chainId and adapter missmatch"
+        );
         assertEq(storedMessage, message, "message mismatch");
     }
 
@@ -354,7 +355,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.BridgingIntentNotFound.selector, missingMessageId)
         );
-        adapter.requestSameChainIntentWithdrawal(missingMessageId, msg.sender);
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, missingMessageId, msg.sender);
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenSameChainWithdrawalsDisabled() public {
@@ -363,7 +364,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
         );
-        adapter.requestSameChainIntentWithdrawal(messageId, msg.sender);
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, msg.sender);
     }
 
     function test_requestSameChainIntentWithdrawal_settlesWhenEnabled() public {
@@ -375,11 +376,12 @@ contract LineaPredepositBridgeAdapterTest is Test {
         address receiver = makeAddr("same-chain-receiver");
 
         vm.prank(intentSender);
-        adapter.requestSameChainIntentWithdrawal(messageId, receiver);
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
 
-        (uint256 storedChainId,, bytes memory storedMessage) = adapter.bridgingIntents(messageId);
-        assertEq(storedChainId, 0, "intent not cleared");
-        assertEq(storedMessage.length, 0, "message not cleared");
+        (bytes32 postWithdrawalChainAdapterKey, bytes memory postWithdrawalMessage) =
+            adapter.bridgingIntents(messageId);
+        assertEq(postWithdrawalChainAdapterKey, 0, "intent not cleared");
+        assertEq(postWithdrawalMessage.length, 0, "message not cleared");
 
         assertEq(coordinator.settleInboundCallCount(), 1, "coordinator not invoked");
 
@@ -447,15 +449,18 @@ contract LineaPredepositBridgeAdapterTest is Test {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentDispatched log");
 
-        bytes32 expectedSig = keccak256("BridgingIntentDispatched(bytes32,uint256,bytes32)");
+        bytes32 expectedSig = keccak256("BridgingIntentDispatched(bytes32,bytes32)");
         assertEq(logs[0].topics[0], expectedSig, "event signature mismatch");
         assertEq(logs[0].topics[1], messageId, "message id topic mismatch");
-        assertEq(uint256(logs[0].topics[2]), L2_CHAIN_ID, "chain id topic mismatch");
-        assertEq(logs[0].topics[3], REMOTE_ADAPTER, "remote adapter topic mismatch");
+        assertEq(
+            logs[0].topics[2],
+            keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER)),
+            "chain adapter key mismatch"
+        );
 
-        (uint256 storedChainId,, bytes memory storedMessage) = adapter.bridgingIntents(messageId);
-        assertEq(storedChainId, 0, "intent not cleared after dispatch");
-        assertEq(storedMessage.length, 0, "stored message not cleared after dispatch");
+        (bytes32 postDispatchChainAdapterKey, bytes memory postDispatchMessage) = adapter.bridgingIntents(messageId);
+        assertEq(postDispatchChainAdapterKey, 0, "intent not cleared after dispatch");
+        assertEq(postDispatchMessage.length, 0, "stored message not cleared after dispatch");
 
         MockMessageService.SentMessage memory sent = messageService.getLastSentMessage();
         assertEq(sent.to, address(uint160(uint256(REMOTE_ADAPTER))), "remote adapter target mismatch");
