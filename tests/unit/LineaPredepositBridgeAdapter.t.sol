@@ -246,17 +246,13 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setChainConfig(L2_CHAIN_ID, false, true, false);
     }
 
-    function test_setChainConfig_noopWhenUnchanged() public {
+    function test_setChainConfig_revertsWhenUnchanged() public {
         vm.prank(admin);
         adapter.setChainConfig(L2_CHAIN_ID, true, true, false);
 
-        vm.recordLogs();
-
         vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.ChainConfigUnchanged.selector, L2_CHAIN_ID));
         adapter.setChainConfig(L2_CHAIN_ID, true, true, false);
-
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-        assertEq(logs.length, 0, "expected no event when config unchanged");
 
         (bool depositEnabled, bool dispatchEnabled, bool sameChainWithdrawalEnabled) = adapter.chainConfig(L2_CHAIN_ID);
 

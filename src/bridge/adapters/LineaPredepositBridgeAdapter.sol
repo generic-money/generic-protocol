@@ -29,6 +29,10 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     error InvalidChainConfig(uint256 chainId);
     /**
+     * @notice Thrown when attempting to set identical configuration for a chain.
+     */
+    error ChainConfigUnchanged(uint256 chainId);
+    /**
      * @notice Thrown when the claiming isn't done by the original sender
      */
     error InvalidSender(bytes32 omnichainSender, address currentSender);
@@ -218,12 +222,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         onlyOwner
     {
         ChainConfig storage cfg = chainConfig[chainId];
-        if (
-            cfg.depositEnabled == depositEnabled && cfg.dispatchEnabled == dispatchEnabled
-                && cfg.sameChainWithdrawalEnabled == sameChainWithdrawalEnabled
-        ) {
-            return;
-        }
+
+        // Require any flag to change; unchanged configs should revert to signal noop attempts explicitly.
+        require(
+            cfg.depositEnabled != depositEnabled || cfg.dispatchEnabled != dispatchEnabled
+                || cfg.sameChainWithdrawalEnabled != sameChainWithdrawalEnabled,
+            ChainConfigUnchanged(chainId)
+        );
 
         require(!dispatchEnabled || depositEnabled, InvalidChainConfig(chainId));
 
