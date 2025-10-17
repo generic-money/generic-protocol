@@ -2,9 +2,9 @@
 pragma solidity 0.8.29;
 
 import { Test, Vm } from "forge-std/Test.sol";
-import { stdError } from "forge-std/StdError.sol";
 
 import { LineaPredepositBridgeAdapter } from "../../src/bridge/adapters/LineaPredepositBridgeAdapter.sol";
+import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../src/utils/Bytes32AddressLib.sol";
@@ -202,7 +202,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         )
     {
         vm.prank(admin);
-        adapter.setChainConfig(chainId, remoteAdapter, LineaPredepositBridgeAdapter.ChainState.Deposits);
+        adapter.enableDeposits(chainId, remoteAdapter);
 
         payload = IBridgeCoordinator.Message({
             omnichainSender: bytes32(uint256(uint160(makeAddr("intent-sender")))),
@@ -221,17 +221,59 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
         if (sameChainWithdrawalEnabled) {
             vm.prank(admin);
-            adapter.setChainConfig(chainId, remoteAdapter, LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals);
+            adapter.enableLocalWithdrawals(chainId, remoteAdapter);
         }
     }
 
-    function test_setChainConfig_updatesFlags() public {
+    function test_enableDeposits_transitionsFromDisabled() public {
         vm.recordLogs();
 
         bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
 
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 1, "expected single ChainConfigUpdated log");
+
+        bytes32 expectedSig = keccak256("ChainConfigUpdated(uint256,uint8)");
+        assertEq(logs[0].topics[0], expectedSig, "event signature mismatch");
+        assertEq(uint256(logs[0].topics[1]), L2_CHAIN_ID, "chain id topic mismatch");
+
+        uint256 loggedState = abi.decode(logs[0].data, (uint256));
+        assertEq(loggedState, uint256(LineaPredepositBridgeAdapter.ChainState.Deposits), "log state incorrect");
+
+        LineaPredepositBridgeAdapter.ChainState storedState = adapter.chainState(chainAdapterKey);
+        assertEq(uint8(storedState), uint8(LineaPredepositBridgeAdapter.ChainState.Deposits), "chain state not updated");
+    }
+
+    function test_enableDeposits_revertsWhenNotDisabled() public {
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.InvalidStateTransition.selector,
+                chainAdapterKey,
+                LineaPredepositBridgeAdapter.ChainState.Deposits,
+                LineaPredepositBridgeAdapter.ChainState.Disabled
+            )
+        );
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
+    }
+
+    function test_enableLocalWithdrawals_transitionsFromDeposits() public {
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        vm.recordLogs();
+        vm.prank(admin);
+        adapter.enableLocalWithdrawals(L2_CHAIN_ID, REMOTE_ADAPTER);
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single ChainConfigUpdated log");
@@ -251,34 +293,104 @@ contract LineaPredepositBridgeAdapterTest is Test {
         );
     }
 
-    function test_setChainConfig_revertsOnInvalidConfig() public {
-        bytes memory callData =
-            abi.encodeWithSelector(
-                adapter.setChainConfig.selector, L2_CHAIN_ID, REMOTE_ADAPTER, uint8(type(uint8).max)
-            );
-
-        vm.prank(admin);
-        vm.expectRevert(stdError.enumConversionError);
-        (bool success,) = address(adapter).call(callData);
-        success;
-    }
-
-    function test_setChainConfig_revertsWhenUnchanged() public {
+    function test_enableLocalWithdrawals_revertsWhenNotDeposits() public {
         bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
 
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.ChainConfigUnchanged.selector, L2_CHAIN_ID));
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
+        adapter.enableLocalWithdrawals(L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.InvalidStateTransition.selector,
+                chainAdapterKey,
+                LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals,
+                LineaPredepositBridgeAdapter.ChainState.Deposits
+            )
+        );
+        adapter.enableLocalWithdrawals(L2_CHAIN_ID, REMOTE_ADAPTER);
+    }
+
+    function test_enableDispatch_transitionsFromDepositsAndSetsOverride() public {
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        adapter.enableDeposits(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER);
+
+        vm.recordLogs();
+        vm.prank(admin);
+        adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 2, "expected ChainConfigUpdated and ChainOverrideConfigured logs");
+
+        bytes32 expectedConfigSig = keccak256("ChainConfigUpdated(uint256,uint8)");
+        assertEq(logs[0].topics[0], expectedConfigSig, "config event signature mismatch");
+        assertEq(uint256(logs[0].topics[1]), PLACEHOLDER_CHAIN_ID, "config chain id mismatch");
+        uint256 configState = abi.decode(logs[0].data, (uint256));
+        assertEq(configState, uint256(LineaPredepositBridgeAdapter.ChainState.Dispatch), "state log mismatch");
+
+        bytes32 expectedOverrideSig = keccak256("ChainOverrideConfigured(bytes32,uint256,bytes32)");
+        assertEq(logs[1].topics[0], expectedOverrideSig, "override event signature mismatch");
+        assertEq(logs[1].topics[1], chainAdapterKey, "override key mismatch");
+        assertEq(uint256(logs[1].topics[2]), L2_CHAIN_ID, "override chain id mismatch");
+        assertEq(logs[1].topics[3], REMOTE_ADAPTER, "override remote adapter mismatch");
+
+        (uint256 storedChainId, bytes32 storedRemoteAdapter) = adapter.chainOverrides(chainAdapterKey);
+        assertEq(storedChainId, L2_CHAIN_ID, "stored chain id mismatch");
+        assertEq(storedRemoteAdapter, REMOTE_ADAPTER, "stored remote adapter mismatch");
 
         LineaPredepositBridgeAdapter.ChainState storedState = adapter.chainState(chainAdapterKey);
         assertEq(
-            uint8(storedState),
-            uint8(LineaPredepositBridgeAdapter.ChainState.Dispatch),
-            "chain state mutated unexpectedly"
+            uint8(storedState), uint8(LineaPredepositBridgeAdapter.ChainState.Dispatch), "dispatch state not recorded"
         );
+    }
+
+    function test_enableDispatch_allowsOverrideUpdatesInDispatch() public {
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        adapter.enableDeposits(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER);
+
+        vm.prank(admin);
+        adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        vm.recordLogs();
+        vm.prank(admin);
+        adapter.enableDispatch(
+            PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, PLACEHOLDER_CHAIN_ID, ALT_REMOTE_ADAPTER
+        );
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 1, "expected only ChainOverrideConfigured log");
+
+        bytes32 expectedOverrideSig = keccak256("ChainOverrideConfigured(bytes32,uint256,bytes32)");
+        assertEq(logs[0].topics[0], expectedOverrideSig, "override event signature mismatch");
+        assertEq(logs[0].topics[1], chainAdapterKey, "override key mismatch");
+        assertEq(uint256(logs[0].topics[2]), PLACEHOLDER_CHAIN_ID, "override chain id mismatch");
+        assertEq(logs[0].topics[3], ALT_REMOTE_ADAPTER, "override remote adapter mismatch");
+
+        (uint256 storedChainId, bytes32 storedRemoteAdapter) = adapter.chainOverrides(chainAdapterKey);
+        assertEq(storedChainId, PLACEHOLDER_CHAIN_ID, "stored chain id mismatch after update");
+        assertEq(storedRemoteAdapter, ALT_REMOTE_ADAPTER, "stored remote adapter mismatch after update");
+    }
+
+    function test_enableDispatch_revertsWhenNotDepositsOrDispatch() public {
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.InvalidStateTransition.selector,
+                chainAdapterKey,
+                LineaPredepositBridgeAdapter.ChainState.Disabled,
+                LineaPredepositBridgeAdapter.ChainState.Deposits
+            )
+        );
+        adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
     }
 
     function test_dispatchBridge_revertsWhenDepositsDisabled() public {
@@ -289,7 +401,9 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
     function test_dispatchBridge_revertsWhenLocalWithdrawalsOnly() public {
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.LocalWithdrawals);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
+        vm.prank(admin);
+        adapter.enableLocalWithdrawals(L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.prank(address(coordinator));
         vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DepositsDisabled.selector, L2_CHAIN_ID));
@@ -298,7 +412,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
     function test_dispatchBridge_queuesIntentWhenDispatchDisabled() public {
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Deposits);
+        adapter.enableDeposits(L2_CHAIN_ID, REMOTE_ADAPTER);
 
         bytes memory message = abi.encode("payload");
         bytes memory bridgeParams = bytes("params");
@@ -344,10 +458,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         (bytes32 messageId,,,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector,
-                keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER))
-            )
+            abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, msg.sender);
     }
@@ -404,9 +515,6 @@ contract LineaPredepositBridgeAdapterTest is Test {
     function test_dispatchBridgingIntent_revertsWithoutChainOverride() public {
         (bytes32 messageId,,,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
-        vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
-
         bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, chainAdapterKey)
@@ -429,15 +537,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setMessageService(address(messageService), L2_CHAIN_ID);
 
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
-
-        vm.prank(admin);
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
-
-        vm.prank(admin);
-        adapter.setChainConfig(
-            PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch
-        );
+        adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.recordLogs();
         adapter.dispatchBridgingIntent(messageId);
@@ -464,43 +564,24 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(messageService.sendCount(), 1, "send count mismatch");
     }
 
-    function test_dispatchBridgingIntent_revertsWhenDepositsDisabled() public {
+    function test_dispatchBridgingIntent_revertsWhenMessageServiceMissing() public {
         (bytes32 messageId,,,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
         vm.prank(admin);
-        adapter.configureChainOverride(chainAdapterKey, L2_CHAIN_ID, REMOTE_ADAPTER);
+        adapter.enableDispatch(L2_CHAIN_ID, REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
 
-        vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Disabled);
-
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
-        adapter.dispatchBridgingIntent(messageId);
-    }
-
-    function test_dispatchBridgingIntent_revertsWhenDispatchDisabled() public {
-        (bytes32 messageId,,,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
-
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
-        vm.prank(admin);
-        adapter.configureChainOverride(chainAdapterKey, L2_CHAIN_ID, REMOTE_ADAPTER);
-
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
+        vm.expectRevert(abi.encodeWithSelector(BaseAdapter.InvalidZeroAddress.selector));
         adapter.dispatchBridgingIntent(messageId);
     }
 
     function test_dispatchBridgingIntent_dispatchesAndClearsIntent() public {
         (bytes32 messageId,, bytes memory encodedMessage,) = _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
         vm.prank(admin);
-        adapter.configureChainOverride(chainAdapterKey, L2_CHAIN_ID, REMOTE_ADAPTER);
+        adapter.enableDispatch(L2_CHAIN_ID, REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.prank(admin);
         adapter.setMessageService(address(messageService), L2_CHAIN_ID);
-
-        vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
 
         vm.recordLogs();
         adapter.dispatchBridgingIntent(messageId);
@@ -527,66 +608,6 @@ contract LineaPredepositBridgeAdapterTest is Test {
             sent.data, abi.encodeCall(adapter.settleInboundBridge, (encodedMessage, messageId)), "calldata mismatch"
         );
         assertEq(messageService.sendCount(), 1, "send count mismatch");
-    }
-
-    function test_configureChainOverride_updatesMappingAndEmitsEvent() public {
-        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
-
-        vm.recordLogs();
-        vm.prank(admin);
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
-
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-        assertEq(logs.length, 1, "expected single ChainOverrideConfigured log");
-
-        bytes32 expectedSig = keccak256("ChainOverrideConfigured(bytes32,uint256,bytes32)");
-        assertEq(logs[0].topics[0], expectedSig, "event signature mismatch");
-        assertEq(logs[0].topics[1], placeholderKey, "chain adapter key topic mismatch");
-        assertEq(uint256(logs[0].topics[2]), L2_CHAIN_ID, "chain id topic mismatch");
-        assertEq(logs[0].topics[3], REMOTE_ADAPTER, "remote adapter topic mismatch");
-
-        (uint256 storedChainId, bytes32 storedRemoteAdapter) = adapter.chainOverrides(placeholderKey);
-        assertEq(storedChainId, L2_CHAIN_ID, "stored chain id mismatch");
-        assertEq(storedRemoteAdapter, REMOTE_ADAPTER, "stored remote adapter mismatch");
-    }
-
-    function test_configureChainOverride_revertsWhenUnchanged() public {
-        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
-
-        vm.prank(admin);
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
-
-        vm.prank(admin);
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.ChainOverrideUnchanged.selector, placeholderKey)
-        );
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
-    }
-
-    function test_configureChainOverride_revertsWhenKeyZero() public {
-        vm.prank(admin);
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, bytes32(0))
-        );
-        adapter.configureChainOverride(bytes32(0), L2_CHAIN_ID, REMOTE_ADAPTER);
-    }
-
-    function test_configureChainOverride_revertsWhenChainIdZero() public {
-        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
-
-        vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, uint256(0)));
-        adapter.configureChainOverride(placeholderKey, 0, REMOTE_ADAPTER);
-    }
-
-    function test_configureChainOverride_revertsWhenRemoteAdapterZero() public {
-        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
-
-        vm.prank(admin);
-        vm.expectRevert(
-            abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey)
-        );
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, bytes32(0));
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenChainAdapterMismatch() public {
@@ -624,32 +645,27 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
     function test_requestSameChainIntentWithdrawal_revertsIfStateChanges() public {
         (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
-            _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
+            _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
         vm.prank(admin);
-        adapter.setChainConfig(L2_CHAIN_ID, REMOTE_ADAPTER, LineaPredepositBridgeAdapter.ChainState.Dispatch);
+        adapter.enableDispatch(L2_CHAIN_ID, REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
         address receiver = makeAddr("same-chain-receiver-state-change");
 
         vm.prank(intentSender);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector,
-                keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER))
-            )
+            abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWithCanonicalPairAfterAlias() public {
         (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
-            _queueIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, true);
-
-        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+            _queueIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, false);
 
         vm.prank(admin);
-        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
+        adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
         address receiver = makeAddr("same-chain-receiver-alias");

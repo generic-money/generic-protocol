@@ -11,8 +11,8 @@ import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridge
  * @title LineaPredepositBridgeAdapter
  * @notice Extends the Linea bridge adapter with a staged onboarding flow for new chains.
  * @dev During the predeposit phase, operations queue outbound intents under a placeholder chain id and
- * remote adapter. Once the target chain is live, the owner overrides the `chainAdapterKey` to the newly deployed chain
- * and remoteAdapter via `configureChainOverride`. Then promotes the route by updating `chainState` to `Dispatch`.
+ * remote adapter. Once the target chain is live, the owner promotes the placeholder route by invoking
+ * `enableDispatch`, which sets the canonical chain override and transitions the lifecycle into `Dispatch`.
  * Additionally for the normal bridging the admin should deploy a normal LineaBridgeAdapter, instead of using the
  * predeposit.
  */
@@ -28,7 +28,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when withdrawals within the same chain are not permitted
      */
-    error LocalWithdrawalsDisabled(bytes32 chainAdapterKey);
+    error LocalWithdrawalsDisabled(uint256 chainId);
     /**
      * @notice Thrown when attempting to access an intent that does not exist.
      */
@@ -40,19 +40,11 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when attempting to set identical configuration for a chain.
      */
-    error ChainConfigUnchanged(uint256 chainId);
-    /**
-     * @notice Thrown when attempting to configure an override with invalid parameters.
-     */
     error InvalidChainAdapterKey(bytes32 chainAdapterKey);
     /**
-     * @notice Thrown when attempting to configure identical override parameters.
+     * @notice Thrown when an invalid state transition is attempted.
      */
-    error ChainOverrideUnchanged(bytes32 chainAdapterKey);
-    /**
-     * @notice Thrown when provided chain adapter parameters do not match the stored intent key.
-     */
-    error ChainAdapterMismatch(bytes32 expectedChainAdapterKey, uint256 providedChainId, bytes32 providedRemoteAdapter);
+    error InvalidStateTransition(bytes32 chainAdapterKey, ChainState currentState, ChainState expectedState);
     /**
      * @notice Thrown when the claiming isn't done by the original sender
      */
@@ -179,8 +171,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
-        ChainState state = chainState[intent.chainAdapterKey];
-        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(intent.chainAdapterKey));
+        // Checking the hash(placeholderChainId, placeholderRemoteAdapter) match with messageId for security reasons
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        require(chainAdapterKey == intent.chainAdapterKey, InvalidChainAdapterKey(chainAdapterKey));
+
+        ChainState state = chainState[chainAdapterKey];
+        require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
         require(
@@ -198,11 +195,6 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
         delete bridgingIntents[messageId];
 
-        // Checking the hash(placeholderChainId, placeholderRemoteAdapter) match with messageId for security reasons
-        // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
-        require(chainAdapterKey == intent.chainAdapterKey, InvalidChainAdapterKey(chainAdapterKey));
-
         coordinator.settleInboundBridge(
             bridgeType(), placeholderChainId, placeholderRemoteAdapter, updatedMessageData, messageId
         );
@@ -212,10 +204,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Executes a previously queued bridging intent, forwarding it through the bridge.
      * @param messageId Identifier of the stored intent to dispatch.
      */
-    function dispatchBridgingIntent(bytes32 messageId)
-        external
-        payable
-    {
+    function dispatchBridgingIntent(bytes32 messageId) external payable {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
@@ -250,49 +239,86 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     }
 
     /**
-     * @notice Sets configuration for a placeholder destination route.
+     * @notice Enables deposits for a placeholder route.
      * @param placeholderChainId Placeholder destination chain identifier used during predeposit.
      * @param placeholderRemoteAdapter Placeholder remote adapter identifier paired with the chain id.
-     * @param _state Desired lifecycle state for the placeholder route.
      */
-    function setChainConfig(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter, ChainState _state) external onlyOwner {
-        require(uint8(_state) <= uint8(type(ChainState).max), InvalidChainConfig(placeholderChainId));
+    function enableDeposits(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter) external onlyOwner {
+        require(placeholderChainId != 0, InvalidChainConfig(placeholderChainId));
+        require(placeholderRemoteAdapter != bytes32(0), InvalidChainAdapterKey(bytes32(0)));
 
         // forge-lint: disable-next-line(asm-keccak256)
         bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
-        ChainState state = chainState[chainAdapterKey];
-        require(state != _state, ChainConfigUnchanged(placeholderChainId));
+        ChainState currentState = chainState[chainAdapterKey];
+        require(
+            currentState == ChainState.Disabled,
+            InvalidStateTransition(chainAdapterKey, currentState, ChainState.Disabled)
+        );
 
-        chainState[chainAdapterKey] = _state;
+        chainState[chainAdapterKey] = ChainState.Deposits;
 
-        emit ChainConfigUpdated(placeholderChainId, _state);
+        emit ChainConfigUpdated(placeholderChainId, ChainState.Deposits);
     }
 
     /**
-     * @notice Overrides the destination chain configuration for a queued intent key.
-     * @param chainAdapterKey Hash of the placeholder chain id and adapter used while predepositing.
-     * @param newChainId The canonical chain identifier for dispatch.
-     * @param newRemoteAdapter Encoded remote adapter endpoint for dispatching intents.
+     * @notice Enables dispatch for a placeholder route and sets the canonical override.
+     * @param placeholderChainId Placeholder destination chain identifier used during predeposit.
+     * @param placeholderRemoteAdapter Placeholder remote adapter identifier paired with the chain id.
+     * @param chainId Canonical chain identifier used for dispatch.
+     * @param remoteAdapter Canonical remote adapter identifier used for dispatch.
      */
-    function configureChainOverride(bytes32 chainAdapterKey, uint256 newChainId, bytes32 newRemoteAdapter)
+    function enableDispatch(
+        uint256 placeholderChainId,
+        bytes32 placeholderRemoteAdapter,
+        uint256 chainId,
+        bytes32 remoteAdapter
+    )
         external
         onlyOwner
     {
-        require(chainAdapterKey != 0, InvalidChainAdapterKey(chainAdapterKey));
-        require(newChainId != 0, InvalidChainConfig(newChainId));
-        require(newRemoteAdapter != bytes32(0), InvalidChainAdapterKey(chainAdapterKey));
+        require(placeholderChainId != 0, InvalidChainConfig(placeholderChainId));
+        require(chainId != 0, InvalidChainConfig(chainId));
+        require(placeholderRemoteAdapter != bytes32(0), InvalidChainAdapterKey(bytes32(0)));
+        require(remoteAdapter != bytes32(0), InvalidChainAdapterKey(bytes32(0)));
+
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        ChainState currentState = chainState[chainAdapterKey];
+
+        if (currentState == ChainState.Deposits) {
+            chainState[chainAdapterKey] = ChainState.Dispatch;
+            emit ChainConfigUpdated(placeholderChainId, ChainState.Dispatch);
+        } else if (currentState != ChainState.Dispatch) {
+            revert InvalidStateTransition(chainAdapterKey, currentState, ChainState.Deposits);
+        }
 
         DestinationChainConfig storage overrideConfig = chainOverrides[chainAdapterKey];
+        overrideConfig.chainId = chainId;
+        overrideConfig.remoteAdapter = remoteAdapter;
 
+        emit ChainOverrideConfigured(chainAdapterKey, chainId, remoteAdapter);
+    }
+
+    /**
+     * @notice Enables same-chain withdrawals for a placeholder route.
+     * @param placeholderChainId Placeholder destination chain identifier used during predeposit.
+     * @param placeholderRemoteAdapter Placeholder remote adapter identifier paired with the chain id.
+     */
+    function enableLocalWithdrawals(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter) external onlyOwner {
+        require(placeholderChainId != 0, InvalidChainConfig(placeholderChainId));
+        require(placeholderRemoteAdapter != bytes32(0), InvalidChainAdapterKey(bytes32(0)));
+
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        ChainState currentState = chainState[chainAdapterKey];
         require(
-            overrideConfig.chainId != newChainId || overrideConfig.remoteAdapter != newRemoteAdapter,
-            ChainOverrideUnchanged(chainAdapterKey)
+            currentState == ChainState.Deposits,
+            InvalidStateTransition(chainAdapterKey, currentState, ChainState.Deposits)
         );
 
-        overrideConfig.chainId = newChainId;
-        overrideConfig.remoteAdapter = newRemoteAdapter;
+        chainState[chainAdapterKey] = ChainState.LocalWithdrawals;
 
-        emit ChainOverrideConfigured(chainAdapterKey, newChainId, newRemoteAdapter);
+        emit ChainConfigUpdated(placeholderChainId, ChainState.LocalWithdrawals);
     }
 
     /**
