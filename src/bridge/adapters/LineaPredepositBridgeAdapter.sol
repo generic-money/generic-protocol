@@ -11,10 +11,10 @@ import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridge
  * @title LineaPredepositBridgeAdapter
  * @notice Extends the Linea bridge adapter with a staged onboarding flow for new chains.
  * @dev During the predeposit phase, operations queue outbound intents under a placeholder chain id and
- * remote adapter. Once the target chain is live, the owner promotes the route by updating `chainState`
- * to `Dispatch` and remapping the stored `chainAdapterKey` to the canonical chain parameters via
- * `configureChainOverride`. Subsequent bridge calls from the coordinator should use the live chain id,
- * while any legacy calls with the placeholder identifiers continue to queue until the override is set.
+ * remote adapter. Once the target chain is live, the owner overrides the `chainAdapterKey` to the newly deployed chain
+ * and remoteAdapter via `configureChainOverride`. Then promotes the route by updating `chainState` to `Dispatch`.
+ * Additionally for the normal bridging the admin should deploy a normal LineaBridgeAdapter, instead of using the
+ * predeposit.
  */
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
@@ -154,18 +154,12 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         bool depositsAllowed = state == ChainState.Deposits || state == ChainState.Dispatch;
         require(depositsAllowed, DepositsDisabled(chainId));
 
-        if (state == ChainState.Dispatch) {
-            // Calling from super instead of internal just so it's more efficient. Logic should be the same in both
-            // functions
-            super._dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
-        } else {
-            require(msg.value == 0, UnexpectedNativeValue());
+        require(msg.value == 0, UnexpectedNativeValue());
 
-            // forge-lint: disable-next-line(asm-keccak256)
-            bytes32 chainAdapterKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
-            bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
-            emit BridgingIntentQueued(messageId, chainAdapterKey);
-        }
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
+        bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
+        emit BridgingIntentQueued(messageId, chainAdapterKey);
     }
 
     /**
@@ -186,15 +180,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         // forge-lint: disable-next-line(asm-keccak256)
         bytes32 providedKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
         require(
-            providedKey == intent.chainAdapterKey,
-            ChainAdapterMismatch(intent.chainAdapterKey, chainId, remoteAdapter)
+            providedKey == intent.chainAdapterKey, ChainAdapterMismatch(intent.chainAdapterKey, chainId, remoteAdapter)
         );
 
         ChainState state = chainState[chainId];
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(chainId));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
-
         require(
             queuedMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
             InvalidSender(queuedMessage.omnichainSender, msg.sender)
@@ -225,11 +217,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainConfig(cfg.chainId));
 
         ChainState state = chainState[cfg.chainId];
-
         require(state == ChainState.Dispatch, DispatchDisabled(cfg.chainId));
 
         delete bridgingIntents[messageId];
-
         _dispatchBridgeInternal(cfg.chainId, cfg.remoteAdapter, intent.message, messageId);
 
         emit BridgingIntentDispatched(messageId, intent.chainAdapterKey);
@@ -242,7 +232,6 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     function _dispatchBridgeInternal(uint256 chainId, bytes32 remoteAdapter, bytes memory message, bytes32 messageId)
         internal
-        virtual
     {
         IMessageService messageService = IMessageService(chainIdToMessageService[chainId]);
         require(address(messageService) != address(0), InvalidZeroAddress());
