@@ -412,9 +412,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
 
         vm.expectRevert(
-            abi.encodeWithSelector(
-                LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey
-            )
+            abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey)
         );
         adapter.dispatchBridgingIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, messageId);
 
