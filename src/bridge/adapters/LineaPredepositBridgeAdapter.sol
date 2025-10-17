@@ -140,24 +140,22 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
     /// @inheritdoc LineaBridgeAdapter
     function _dispatchBridge(
-        uint256 chainId,
-        bytes32 remoteAdapter,
+        uint256 placeholderChainId,
+        bytes32 placeholderRemoteAddress,
         bytes calldata message,
-        bytes calldata bridgeParams,
+        bytes calldata,
         bytes32 messageId
     )
         internal
         override
     {
-        ChainState state = chainState[chainId];
+        ChainState state = chainState[placeholderChainId];
 
-        bool depositsAllowed = state == ChainState.Deposits || state == ChainState.Dispatch;
-        require(depositsAllowed, DepositsDisabled(chainId));
-
+        require(state == ChainState.Deposits, DepositsDisabled(placeholderChainId));
         require(msg.value == 0, UnexpectedNativeValue());
 
         // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAddress));
         bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
         emit BridgingIntentQueued(messageId, chainAdapterKey);
     }
@@ -209,14 +207,20 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @notice Executes a previously queued bridging intent, forwarding it through the bridge.
      * @param messageId Identifier of the stored intent to dispatch.
      */
-    function dispatchBridgingIntent(bytes32 messageId) external payable {
+    function dispatchBridgingIntent(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter, bytes32 messageId) external payable {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
         DestinationChainConfig memory cfg = chainOverrides[intent.chainAdapterKey];
-        require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainConfig(cfg.chainId));
+        require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainAdapterKey(intent.chainAdapterKey));
 
-        ChainState state = chainState[cfg.chainId];
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 providedKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        require(
+            providedKey == intent.chainAdapterKey, ChainAdapterMismatch(intent.chainAdapterKey, placeholderChainId, placeholderRemoteAdapter)
+        );
+
+        ChainState state = chainState[placeholderChainId];
         require(state == ChainState.Dispatch, DispatchDisabled(cfg.chainId));
 
         delete bridgingIntents[messageId];

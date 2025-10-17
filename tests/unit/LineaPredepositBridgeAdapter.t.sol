@@ -389,7 +389,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(LineaPredepositBridgeAdapter.BridgingIntentNotFound.selector, missingMessageId)
         );
-        adapter.dispatchBridgingIntent(missingMessageId);
+        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, missingMessageId);
     }
 
     function test_dispatchBridgingIntent_revertsWithoutChainOverride() public {
@@ -398,8 +398,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(admin);
         adapter.setChainConfig(L2_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Dispatch);
 
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, uint256(0)));
-        adapter.dispatchBridgingIntent(messageId);
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(L2_CHAIN_ID, REMOTE_ADAPTER));
+        vm.expectRevert(
+            abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, chainAdapterKey)
+        );
+        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
     }
 
     function test_dispatchBridgingIntent_dispatchesAfterAliasConfigured() public {
@@ -408,8 +411,12 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
         bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
 
-        vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.InvalidChainConfig.selector, uint256(0)));
-        adapter.dispatchBridgingIntent(messageId);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.InvalidChainAdapterKey.selector, placeholderKey
+            )
+        );
+        adapter.dispatchBridgingIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, messageId);
 
         vm.prank(admin);
         adapter.setMessageService(address(messageService), L2_CHAIN_ID);
@@ -420,8 +427,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(admin);
         adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
 
+        vm.prank(admin);
+        adapter.setChainConfig(PLACEHOLDER_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Dispatch);
+
         vm.recordLogs();
-        adapter.dispatchBridgingIntent(messageId);
+        adapter.dispatchBridgingIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, messageId);
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentDispatched log");
@@ -456,7 +466,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setChainConfig(L2_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Disabled);
 
         vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
-        adapter.dispatchBridgingIntent(messageId);
+        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
     }
 
     function test_dispatchBridgingIntent_revertsWhenDispatchDisabled() public {
@@ -467,7 +477,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.configureChainOverride(chainAdapterKey, L2_CHAIN_ID, REMOTE_ADAPTER);
 
         vm.expectRevert(abi.encodeWithSelector(LineaPredepositBridgeAdapter.DispatchDisabled.selector, L2_CHAIN_ID));
-        adapter.dispatchBridgingIntent(messageId);
+        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
     }
 
     function test_dispatchBridgingIntent_dispatchesAndClearsIntent() public {
@@ -484,7 +494,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         adapter.setChainConfig(L2_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Dispatch);
 
         vm.recordLogs();
-        adapter.dispatchBridgingIntent(messageId);
+        adapter.dispatchBridgingIntent(L2_CHAIN_ID, REMOTE_ADAPTER, messageId);
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "expected single BridgingIntentDispatched log");
