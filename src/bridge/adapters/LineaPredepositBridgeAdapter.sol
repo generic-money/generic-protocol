@@ -7,14 +7,15 @@ import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { LineaBridgeAdapter } from "./LineaBridgeAdapter.sol";
 import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 
-// TODO: Explain the logic and flow for adding chains in the contract Natspec
-// Step 1 on predeposit the chain id is unknown and randomly hardcoded
-// Predeposit flows go through and gets saved as intents
-// Step 2, once the chain is deployed,
-// New chain id ChainState should be set to Dispatch
-// chainAdapterKey override to the new chain config should be set
-// BridgeCoordinator should use the real chainId and adapter from now on
-// If BridgeCoordinator uses the old one, it will get queued
+/**
+ * @title LineaPredepositBridgeAdapter
+ * @notice Extends the Linea bridge adapter with a staged onboarding flow for new chains.
+ * @dev During the predeposit phase, operations queue outbound intents under a placeholder chain id and
+ * remote adapter. Once the target chain is live, the owner promotes the route by updating `chainState`
+ * to `Dispatch` and remapping the stored `chainAdapterKey` to the canonical chain parameters via
+ * `configureRouteAlias`. Subsequent bridge calls from the coordinator should use the live chain id,
+ * while any legacy calls with the placeholder identifiers continue to queue until the alias is set.
+ */
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Thrown when bridging is paused for the requested chain.
@@ -41,6 +42,18 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     error ChainConfigUnchanged(uint256 chainId);
     /**
+     * @notice Thrown when attempting to configure an alias with invalid parameters.
+     */
+    error InvalidChainAdapterKey(bytes32 chainAdapterKey);
+    /**
+     * @notice Thrown when attempting to configure identical override parameters.
+     */
+    error ChainOverrideUnchanged(bytes32 chainAdapterKey);
+    /**
+     * @notice Thrown when provided chain adapter parameters do not match the stored intent key.
+     */
+    error ChainAdapterMismatch(bytes32 expectedChainAdapterKey, uint256 providedChainId, bytes32 providedRemoteAdapter);
+    /**
      * @notice Thrown when the claiming isn't done by the original sender
      */
     error InvalidSender(bytes32 omnichainSender, address currentSender);
@@ -55,6 +68,20 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @param state Current status of the chain
      */
     event ChainConfigUpdated(uint256 indexed chainId, ChainState state);
+    /**
+     * @notice Emitted whenever the destination override for a chain adapter key changes.
+     * @param chainAdapterKey Hash of the temporal chainId and adapter used while predepositing.
+     * @param chainId Destination chain identifier set for dispatching queued intents.
+     * @param remoteAdapter Encoded remote adapter endpoint configured for dispatching.
+     */
+    event ChainOverrideConfigured(
+        bytes32 indexed chainAdapterKey, uint256 indexed chainId, bytes32 indexed remoteAdapter
+    );
+    /**
+     * @notice Emitted whenever an alias override is cleared.
+     * @param chainAdapterKey Hash of the temporal chainId and adapter used while predepositing.
+     */
+    event RouteAliasCleared(bytes32 indexed chainAdapterKey);
 
     /**
      * @notice Emitted when a bridging intent is stored instead of dispatched.
@@ -141,10 +168,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
             // forge-lint: disable-next-line(asm-keccak256)
             bytes32 chainAdapterKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
-
             bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
-            chainOverrides[chainAdapterKey] =
-                DestinationChainConfig({ chainId: chainId, remoteAdapter: remoteAdapter });
             emit BridgingIntentQueued(messageId, chainAdapterKey);
         }
     }
@@ -164,11 +188,11 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
-
-        // TODO: Change the error for something else
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 providedKey = keccak256(abi.encodePacked(chainId, remoteAdapter));
         require(
-            intent.chainAdapterKey == keccak256(abi.encodePacked(chainId, remoteAdapter)),
-            BridgingIntentNotFound(messageId)
+            providedKey == intent.chainAdapterKey,
+            ChainAdapterMismatch(intent.chainAdapterKey, chainId, remoteAdapter)
         );
 
         ChainState state = chainState[chainId];
@@ -203,6 +227,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
 
         DestinationChainConfig memory cfg = chainOverrides[intent.chainAdapterKey];
+        require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainConfig(cfg.chainId));
 
         ChainState state = chainState[cfg.chainId];
 
@@ -248,6 +273,33 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         chainState[chainId] = _state;
 
         emit ChainConfigUpdated(chainId, _state);
+    }
+
+    /**
+     * @notice Overrides the destination chain configuration for a queued intent key.
+     * @param chainAdapterKey Hash of the placeholder chain id and adapter used while predepositing.
+     * @param newChainId The canonical chain identifier for dispatch.
+     * @param newRemoteAdapter Encoded remote adapter endpoint for dispatching intents.
+     */
+    function configureChainOverride(bytes32 chainAdapterKey, uint256 newChainId, bytes32 newRemoteAdapter)
+        external
+        onlyOwner
+    {
+        require(chainAdapterKey != 0, InvalidChainAdapterKey(chainAdapterKey));
+        require(newChainId != 0, InvalidChainConfig(newChainId));
+        require(newRemoteAdapter != bytes32(0), InvalidChainAdapterKey(chainAdapterKey));
+
+        DestinationChainConfig storage overrideConfig = chainOverrides[chainAdapterKey];
+
+        require(
+            overrideConfig.chainId != newChainId || overrideConfig.remoteAdapter != newRemoteAdapter,
+            ChainOverrideUnchanged(chainAdapterKey)
+        );
+
+        overrideConfig.chainId = newChainId;
+        overrideConfig.remoteAdapter = newRemoteAdapter;
+
+        emit ChainOverrideConfigured(chainAdapterKey, newChainId, newRemoteAdapter);
     }
 
     /**
