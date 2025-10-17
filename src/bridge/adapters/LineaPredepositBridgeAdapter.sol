@@ -124,7 +124,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
      * @notice Tracks configuration per destination chain (both flags default to false).
      */
-    mapping(uint256 placeholderChainId => ChainState) public chainState;
+    mapping(bytes32 chainAdapterKey => ChainState) public chainState;
 
     /**
      * @notice Stores queued bridging intents keyed by their message id.
@@ -149,13 +149,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         internal
         override
     {
-        ChainState state = chainState[placeholderChainId];
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        ChainState state = chainState[chainAdapterKey];
 
         require(state == ChainState.Deposits, DepositsDisabled(placeholderChainId));
         require(msg.value == 0, UnexpectedNativeValue());
 
-        // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
         bridgingIntents[messageId] = BridgingIntent({ chainAdapterKey: chainAdapterKey, message: message });
         emit BridgingIntentQueued(messageId, chainAdapterKey);
     }
@@ -176,13 +176,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         BridgingIntent memory intent = bridgingIntents[messageId];
         require(intent.chainAdapterKey != 0, BridgingIntentNotFound(messageId));
         // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 providedKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
         require(
-            providedKey == intent.chainAdapterKey,
+            chainAdapterKey == intent.chainAdapterKey,
             ChainAdapterMismatch(intent.chainAdapterKey, placeholderChainId, placeholderRemoteAdapter)
         );
 
-        ChainState state = chainState[placeholderChainId];
+        ChainState state = chainState[chainAdapterKey];
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
         IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
@@ -221,13 +221,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         require(cfg.chainId != 0 && cfg.remoteAdapter != 0, InvalidChainAdapterKey(intent.chainAdapterKey));
 
         // forge-lint: disable-next-line(asm-keccak256)
-        bytes32 providedKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
         require(
-            providedKey == intent.chainAdapterKey,
+            chainAdapterKey == intent.chainAdapterKey,
             ChainAdapterMismatch(intent.chainAdapterKey, placeholderChainId, placeholderRemoteAdapter)
         );
 
-        ChainState state = chainState[placeholderChainId];
+        ChainState state = chainState[chainAdapterKey];
         require(state == ChainState.Dispatch, DispatchDisabled(cfg.chainId));
 
         delete bridgingIntents[messageId];
@@ -255,19 +255,22 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     }
 
     /**
-     * @notice Sets configuration for a destination chain.
-     * @param chainId Destination chain identifier.
-     * @param _state Desired lifecycle state for the destination chain.
+     * @notice Sets configuration for a placeholder destination route.
+     * @param placeholderChainId Placeholder destination chain identifier used during predeposit.
+     * @param placeholderRemoteAdapter Placeholder remote adapter identifier paired with the chain id.
+     * @param _state Desired lifecycle state for the placeholder route.
      */
-    function setChainConfig(uint256 chainId, ChainState _state) external onlyOwner {
-        require(uint8(_state) <= uint8(type(ChainState).max), InvalidChainConfig(chainId));
+    function setChainConfig(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter, ChainState _state) external onlyOwner {
+        require(uint8(_state) <= uint8(type(ChainState).max), InvalidChainConfig(placeholderChainId));
 
-        ChainState state = chainState[chainId];
-        require(state != _state, ChainConfigUnchanged(chainId));
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 chainAdapterKey = keccak256(abi.encodePacked(placeholderChainId, placeholderRemoteAdapter));
+        ChainState state = chainState[chainAdapterKey];
+        require(state != _state, ChainConfigUnchanged(placeholderChainId));
 
-        chainState[chainId] = _state;
+        chainState[chainAdapterKey] = _state;
 
-        emit ChainConfigUpdated(chainId, _state);
+        emit ChainConfigUpdated(placeholderChainId, _state);
     }
 
     /**
