@@ -33,9 +33,9 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     error InvalidSender(bytes32 omnichainSender, address currentSender);
     /**
-     * @notice Thrown when refunding excess native value fails.
+     * @notice Thrown when user sends unnecessary funds
      */
-    error RefundFailed();
+    error UnexpectedNativeValue();
 
     /**
      * @notice Emitted whenever configuration changes for a chain.
@@ -118,15 +118,12 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
             // functions
             super._dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
         } else {
+            require(msg.value == 0, UnexpectedNativeValue());
+
             bridgingIntents[messageId] = BridgingIntent({
                 chainId: chainId, remoteAdapter: remoteAdapter, message: message, bridgeParams: bridgeParams
             });
             emit BridgingIntentQueued(messageId, chainId, remoteAdapter);
-
-            if (msg.value > 0) {
-                (bool success,) = payable(msg.sender).call{ value: msg.value }("");
-                if (!success) revert RefundFailed();
-            }
         }
     }
 
