@@ -224,6 +224,18 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
+    function test_shouldDisableNextSlippageBufferCheck_afterSkippingItOnce() public {
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+
+        assertTrue(controller.skipNextRebalanceSafetyBufferCheck());
+
+        // First rebalance should pass
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+
+        assertFalse(controller.skipNextRebalanceSafetyBufferCheck());
+    }
+
     function test_shouldEmit_Rebalanced() public {
         vm.expectEmit();
         emit RebalancingManager.Rebalanced(fromVault, toVault, fromAmount, toAmount);
