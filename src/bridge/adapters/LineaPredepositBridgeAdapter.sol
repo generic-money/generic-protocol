@@ -14,7 +14,7 @@ import { ILineaBridgeAdapter } from "../../interfaces/bridges/linea/ILineaBridge
  * remote adapter. Once the target chain is live, the owner promotes the route by updating `chainState`
  * to `Dispatch` and remapping the stored `chainAdapterKey` to the canonical chain parameters via
  * `configureChainOverride`. Subsequent bridge calls from the coordinator should use the live chain id,
- * while any legacy calls with the placeholder identifiers continue to queue until the alias is set.
+ * while any legacy calls with the placeholder identifiers continue to queue until the override is set.
  */
 contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
     /**
@@ -42,7 +42,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     error ChainConfigUnchanged(uint256 chainId);
     /**
-     * @notice Thrown when attempting to configure an alias with invalid parameters.
+     * @notice Thrown when attempting to configure an override with invalid parameters.
      */
     error InvalidChainAdapterKey(bytes32 chainAdapterKey);
     /**

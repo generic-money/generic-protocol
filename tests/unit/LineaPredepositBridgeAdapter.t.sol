@@ -604,4 +604,63 @@ contract LineaPredepositBridgeAdapterTest is Test {
         );
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, ALT_REMOTE_ADAPTER, messageId, receiver);
     }
+
+    function test_requestSameChainIntentWithdrawal_revertsWhenCallerNotSender() public {
+        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+            _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
+
+        address nonSender = makeAddr("non-sender");
+        address receiver = makeAddr("same-chain-receiver-non-sender");
+
+        vm.prank(nonSender);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.InvalidSender.selector,
+                payload.omnichainSender,
+                nonSender
+            )
+        );
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
+    }
+
+    function test_requestSameChainIntentWithdrawal_revertsIfStateChanges() public {
+        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+            _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
+
+        vm.prank(admin);
+        adapter.setChainConfig(L2_CHAIN_ID, LineaPredepositBridgeAdapter.ChainState.Dispatch);
+
+        address intentSender = address(uint160(uint256(payload.omnichainSender)));
+        address receiver = makeAddr("same-chain-receiver-state-change");
+
+        vm.prank(intentSender);
+        vm.expectRevert(
+            abi.encodeWithSelector(LineaPredepositBridgeAdapter.LocalWithdrawalsDisabled.selector, L2_CHAIN_ID)
+        );
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
+    }
+
+    function test_requestSameChainIntentWithdrawal_revertsWithCanonicalPairAfterAlias() public {
+        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+            _queueIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, true);
+
+        bytes32 placeholderKey = keccak256(abi.encodePacked(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER));
+
+        vm.prank(admin);
+        adapter.configureChainOverride(placeholderKey, L2_CHAIN_ID, REMOTE_ADAPTER);
+
+        address intentSender = address(uint160(uint256(payload.omnichainSender)));
+        address receiver = makeAddr("same-chain-receiver-alias");
+
+        vm.prank(intentSender);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LineaPredepositBridgeAdapter.ChainAdapterMismatch.selector,
+                placeholderKey,
+                L2_CHAIN_ID,
+                REMOTE_ADAPTER
+            )
+        );
+        adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
+    }
 }
