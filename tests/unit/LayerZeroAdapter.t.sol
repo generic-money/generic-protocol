@@ -5,7 +5,6 @@ import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contract
 
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
 import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
-import { BridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
@@ -78,10 +77,12 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.startPrank(owner);
         coordinator.setLocalBridgeAdapter(BRIDGE_TYPE, l1Adapter);
         coordinator.setRemoteBridgeAdapter(BRIDGE_TYPE, CHAIN_ID_L2, remoteAdapterId);
-        l1Adapter.setEndpointId(CHAIN_ID_L2, EID_L2);
-        l2Adapter.setEndpointId(CHAIN_ID_L2, EID_L1);
-        l1Adapter.setPeer(EID_L2, bytes32(uint256(uint160(address(l2Adapter)))));
-        l2Adapter.setPeer(EID_L1, bytes32(uint256(uint160(address(l1Adapter)))));
+        l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, EID_L2, remoteAdapterId);
+        l2Adapter.setRemoteEndpointConfig(
+            CHAIN_ID_L2,
+            EID_L1,
+            bytes32(uint256(uint160(address(l1Adapter))))
+        );
         vm.stopPrank();
     }
 
@@ -135,6 +136,33 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
         vm.prank(address(coordinator));
         l1Adapter.bridge(unconfiguredChain, remoteAdapterId, message, bytes(""));
+    }
+
+    function test_setRemoteEndpointConfigSetsMappingsAndPeer() public {
+        uint256 newChainId = 777;
+        uint32 newEndpointId = 55;
+        bytes32 newRemoteAdapter = bytes32(uint256(uint160(makeAddr("remoteConfig"))));
+
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(newChainId, newEndpointId, newRemoteAdapter);
+
+        assertEq(l1Adapter.chainIdToEndpointId(newChainId), newEndpointId, "endpoint id not recorded");
+        assertEq(l1Adapter.endpointIdToChainId(newEndpointId), newChainId, "chain id reverse mapping not set");
+        assertEq(l1Adapter.peers(newEndpointId), newRemoteAdapter, "peer not configured");
+    }
+
+    function test_setRemoteEndpointConfigRevertsOnZeroInputs() public {
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(0, EID_L2, remoteAdapterId);
+
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, 0, remoteAdapterId);
+
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, EID_L2, bytes32(0));
     }
 
     function test_lzReceiveSettlesInboundMessage() public {

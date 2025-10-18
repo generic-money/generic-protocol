@@ -48,12 +48,12 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @notice Maps canonical EVM chain identifiers to the corresponding LayerZero endpoint ids.
      * @dev Used during outbound dispatch to resolve the destination endpoint for a given chain.
      */
-    mapping(uint256 chainId => uint32 eid) internal chainIdToEndpointId;
+    mapping(uint256 chainId => uint32 eid) public chainIdToEndpointId;
     /**
      * @notice Reverse lookup from LayerZero endpoint id back to the configured EVM chain identifier.
      * @dev Consumed within `_lzReceive` to recover the coordinator chain id from the inbound origin metadata.
      */
-    mapping(uint32 eid => uint256 chainId) internal endpointIdToChainId;
+    mapping(uint32 eid => uint256 chainId) public endpointIdToChainId;
 
     constructor(IBridgeCoordinator _coordinator, address owner, address endpoint, address delegate)
         BaseAdapter(_coordinator, owner)
@@ -74,7 +74,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         uint32 dstEid = chainIdToEndpointId[chainId];
         require(dstEid != 0, InvalidZeroAddress());
 
-        // TODO: Maybe there's a way to unify the peers with our Coordinator remoteAdapter
         bytes32 configuredPeer = _getPeerOrRevert(dstEid);
         require(configuredPeer == remoteAdapter, PeersMismatch(configuredPeer, remoteAdapter));
 
@@ -139,6 +138,10 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @param endpointId The LayerZero endpoint id that should be used when bridging to that chain.
      */
     function setEndpointId(uint256 chainId, uint32 endpointId) external onlyOwner {
+        _setEndpointId(chainId, endpointId);
+    }
+
+    function _setEndpointId(uint256 chainId, uint32 endpointId) internal {
         require(chainId != 0, InvalidZeroAddress());
         require(endpointId != 0, InvalidZeroAddress());
 
@@ -146,6 +149,19 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         endpointIdToChainId[endpointId] = chainId;
 
         emit EndpointIdConfigured(chainId, endpointId);
+    }
+
+    /**
+     * @notice Convenience helper to configure the endpoint id and LayerZero peer in a single call.
+     * @param chainId Canonical chain identifier managed by the coordinator.
+     * @param endpointId LayerZero endpoint id used to reach the remote chain.
+     * @param remoteAdapter Adapter identifier registered in the coordinator on the remote chain.
+     */
+    function setRemoteEndpointConfig(uint256 chainId, uint32 endpointId, bytes32 remoteAdapter) external onlyOwner {
+        require(remoteAdapter != bytes32(0), InvalidZeroAddress());
+
+        _setEndpointId(chainId, endpointId);
+        setPeer(endpointId, remoteAdapter);
     }
 
     /// @notice Resolves the ownership diamond created by inheriting both Ownable2Step (via BaseAdapter)
@@ -158,11 +174,4 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     function _transferOwnership(address newOwner) internal override(Ownable2Step, Ownable) {
         Ownable2Step._transferOwnership(newOwner);
     }
-
-    /**
-     * @dev LayerZero's peer registry already stores the remote adapter address per endpoint.
-     *      Consider exposing a helper that synchronises coordinator remote adapters with peers if we
-     *      want a single source of truth; keeping this note as a reminder for future refactors.
-     */
-    // TODO: Maybe there's a way to unify the peers with our Coordinator remoteAdapter
 }
