@@ -7,7 +7,7 @@ import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/trans
 
 import { Controller, RebalancingManager } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
-import { GenericMoneyUSD } from "../../src/GenericMoneyUSD.sol";
+import { GenericUSD } from "../../src/GenericUSD.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
@@ -18,7 +18,7 @@ import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
-    GenericMoneyUSD gmusd;
+    GenericUSD gmusd;
     address feeCollector = makeAddr("feeCollector");
     address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
@@ -41,7 +41,7 @@ abstract contract ControllerIntegrationTest is Test {
 
     function setUp() public virtual {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
-        gmusd = new GenericMoneyUSD(address(controller));
+        gmusd = new GenericUSD(address(controller), "GenericUSD", "GUSD");
         controller.initialize(
             address(this), gmusd, feeCollector, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
         );
