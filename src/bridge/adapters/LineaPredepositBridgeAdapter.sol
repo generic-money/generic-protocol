@@ -2,6 +2,7 @@
 pragma solidity 0.8.29;
 
 import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
+import { BridgeCoordinator } from "../../bridge/BridgeCoordinator.sol";
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { LineaBridgeAdapter } from "./LineaBridgeAdapter.sol";
@@ -179,24 +180,19 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         ChainState state = chainState[chainAdapterKey];
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
-        IBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (IBridgeCoordinator.Message));
+        BridgeCoordinator.Message memory message = abi.decode(intent.message, (BridgeCoordinator.Message));
+        BridgeCoordinator.BridgeMessage memory queuedMessage = abi.decode(message.data, (BridgeCoordinator.BridgeMessage));
         require(
             queuedMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
             InvalidSender(queuedMessage.omnichainSender, msg.sender)
         );
 
-        bytes memory updatedMessageData = abi.encode(
-            IBridgeCoordinator.Message({
-                omnichainSender: queuedMessage.omnichainSender,
-                omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
-                amount: queuedMessage.amount
-            })
-        );
+        queuedMessage.omnichainRecipient = Bytes32AddressLib.toBytes32WithLowAddress(receiver);
 
         delete bridgingIntents[messageId];
 
         coordinator.settleInboundBridge(
-            bridgeType(), placeholderChainId, placeholderRemoteAdapter, updatedMessageData, messageId
+            bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(queuedMessage), messageId
         );
     }
 

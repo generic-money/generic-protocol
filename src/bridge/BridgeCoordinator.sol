@@ -74,6 +74,128 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
     mapping(uint16 bridgeType => BridgeTypeConfig) internal bridgeTypes;
 
     /**
+     * @notice Mapping of message IDs to their failed execution message hashes
+     * @dev Used to track messages that failed during inbound settlement for potential rollback
+     */
+    mapping(bytes32 messageId => bytes32 messageHash) public failedMessageExecutions;
+
+    /**
+     * @notice Enum representing the type of cross-chain message
+     */
+    enum MessageType {
+        BRIDGE,
+        ROLLBACK
+    }
+
+    /**
+     * @notice Structure representing a cross-chain bridge message
+     * @param messageType The type of the message (BRIDGE or ROLLBACK)
+     * @param data The payload of the message
+     */
+    struct Message {
+        MessageType messageType;
+        bytes data;
+    }
+
+    /**
+     * @notice Structure representing the data for a bridge operation
+     * @param omnichainSender The sender address on the source chain (as bytes32)
+     * @param omnichainRecipient The recipient address on the destination chain (as bytes32)
+     * @param amount The amount of tokens to bridge
+     */
+    struct BridgeMessage {
+        bytes32 omnichainSender;
+        bytes32 omnichainRecipient;
+        uint256 amount;
+    }
+
+    /**
+     * @notice Structure representing the data for a rollback operation
+     * @param rollbackedMessageId The original message ID that is being rollbacked
+     * @param omnichainRecipient The recipient address on the destination chain (as bytes32)
+     * @param amount The amount of tokens to rollback
+     */
+    struct RollbackMessage {
+        bytes32 rollbackedMessageId;
+        bytes32 omnichainRecipient;
+        uint256 amount;
+    }
+
+    /**
+     * @notice Emitted when shares are bridged out to another chain
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param destChainId The destination chain ID where shares were sent
+     * @param sender The address that initiated the bridge operation
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @param amount The amount of shares bridged out
+     * @param messageId Unique identifier for tracking the bridge message
+     */
+    event BridgedOut(
+        uint16 bridgeType,
+        uint256 indexed destChainId,
+        address indexed sender,
+        bytes32 indexed remoteRecipient,
+        uint256 amount,
+        bytes32 messageId
+    );
+    /**
+     * @notice Emitted when shares are bridged in from another chain
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param srcChainId The source chain ID where shares were sent from
+     * @param remoteSender The sender address on the source chain (as bytes32)
+     * @param recipient The recipient address on this chain that received the shares
+     * @param amount The amount of shares bridged in
+     * @param messageId Unique identifier for tracking the bridge message
+     */
+    event BridgedIn(
+        uint16 bridgeType,
+        uint256 indexed srcChainId,
+        bytes32 indexed remoteSender,
+        address indexed recipient,
+        uint256 amount,
+        bytes32 messageId
+    );
+    /**
+     * @notice Emitted when a rollback bridge operation is initiated
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param destChainId The destination chain ID
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @param amount The amount of shares to rollback
+     * @param rollbackedMessageId The original message ID that is being rollbacked
+     * @param messageId The unique identifier for tracking the rollback message
+     */
+    event RollbackedOut(
+        uint16 bridgeType,
+        uint256 destChainId,
+        bytes32 remoteRecipient,
+        uint256 amount,
+        bytes32 indexed rollbackedMessageId,
+        bytes32 indexed messageId
+    );
+    /**
+     * @notice Emitted when a rollback bridge operation is settled inbound
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param srcChainId The source chain ID
+     * @param recipient The recipient address on this chain that received the rolled back shares
+     * @param amount The amount of shares rolled back in
+     * @param rollbackedMessageId The original message ID that is being rollbacked
+     * @param messageId The unique identifier for tracking the rollback message
+     */
+    event RollbackedIn(
+        uint16 bridgeType,
+        uint256 srcChainId,
+        address recipient,
+        uint256 amount,
+        bytes32 indexed rollbackedMessageId,
+        bytes32 indexed messageId
+    );
+    /**
+     * @notice Emitted when execution of an inbound message fails
+     * @param messageId Unique identifier for tracking the failed message
+     */
+    event MessageExecutionFailed(bytes32 indexed messageId);
+
+    /**
      * @notice Thrown when share token address is zero during initialization
      */
     error ZeroShareToken();
