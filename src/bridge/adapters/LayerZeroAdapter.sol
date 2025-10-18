@@ -29,6 +29,9 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      */
     event MessageGuidRecorded(bytes32 indexed messageId, bytes32 indexed guid, uint256 indexed chainId, uint32 endpointId);
 
+    // TODO: Add nastec comments
+    error PeersMissmatch(bytes32 configuredPeer, bytes32 coordinatorAdapter);
+
     /**
      * @notice The unique identifier for the bridge protocol this adapter implements
      */
@@ -65,21 +68,21 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         override
     {
         uint32 dstEid = chainIdToEndpointId[chainId];
+        require(dstEid != 0, InvalidZeroAddress());
 
-        // TODO: Ensure bridgeParams fits the third paramter of the combineOptions in lzSend
-        // TODO: Ensure message fits what lzSend expects
+        // TODO: Maybe there's a way to unify the peers with our Coordinator remoteAdapter
+        bytes32 configuredPeer = _getPeerOrRevert(dstEid);
+        require(configuredPeer == remoteAdapter, PeersMissmatch(configuredPeer, remoteAdapter));
 
-        //  Call OAppSender._lzSend to package and dispatch the cross-chain message
-        //    - _dstEid:   remote chain's Endpoint ID
-        //    - _message:  ABI-encoded string
-        //    - _options:  combined execution options (enforced + caller-provided)
-        //    - MessagingFee(msg.value, 0): pay all gas as native token; no ZRO
-        //    - payable(msg.sender): refund excess gas to caller
-        //
-        //    combineOptions (from OAppOptionsType3) merges enforced options set by the contract owner
-        //    with any additional execution options provided by the caller
+        bytes memory payload = abi.encode(message, messageId);
+        bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
+
         _lzSend(
-            dstEid, message, combineOptions(dstEid, SEND, bridgeParams), MessagingFee(msg.value, 0), payable(msg.sender)
+            dstEid,
+            payload,
+            options,
+            MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }),
+            payable(msg.sender)
         );
     }
 
@@ -163,4 +166,11 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     function _transferOwnership(address newOwner) internal override(Ownable2Step, Ownable) {
         Ownable2Step._transferOwnership(newOwner);
     }
+
+    /**
+     * @dev LayerZero's peer registry already stores the remote adapter address per endpoint.
+     *      Consider exposing a helper that synchronises coordinator remote adapters with peers if we
+     *      want a single source of truth; keeping this note as a reminder for future refactors.
+     */
+    // TODO: Maybe there's a way to unify the peers with our Coordinator remoteAdapter
 }
