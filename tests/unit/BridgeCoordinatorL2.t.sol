@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { BridgeCoordinator, IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
+import { IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
 import { IERC20Mintable } from "../../src/bridge/BridgeCoordinatorL2.sol";
 
 import { BridgeCoordinatorL2Harness } from "../harness/BridgeCoordinatorL2Harness.sol";
@@ -73,9 +73,8 @@ contract BridgeCoordinatorL2_SettleInboundBridge_Test is BridgeCoordinatorL2Test
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        bytes memory messageData = abi.encode(
-            BridgeCoordinator.BridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
-        );
+        bytes memory messageData =
+            coordinator.encodeBridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount);
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20Mintable.mint.selector, _recipient, amount));
 

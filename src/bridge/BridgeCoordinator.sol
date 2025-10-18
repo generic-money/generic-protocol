@@ -303,6 +303,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         bytes32 remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter;
         require(address(adapter) != address(0), NoLocalBridgeAdapter());
         require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
+
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
 

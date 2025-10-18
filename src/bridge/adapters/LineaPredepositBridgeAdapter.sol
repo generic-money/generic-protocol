@@ -181,7 +181,8 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
         BridgeCoordinator.Message memory message = abi.decode(intent.message, (BridgeCoordinator.Message));
-        BridgeCoordinator.BridgeMessage memory queuedMessage = abi.decode(message.data, (BridgeCoordinator.BridgeMessage));
+        BridgeCoordinator.BridgeMessage memory queuedMessage =
+            abi.decode(message.data, (BridgeCoordinator.BridgeMessage));
         require(
             queuedMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
             InvalidSender(queuedMessage.omnichainSender, msg.sender)

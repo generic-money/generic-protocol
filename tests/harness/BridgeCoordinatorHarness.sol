@@ -42,4 +42,8 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
     {
         bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter] = isInboundOnly;
     }
+
+    function workaround_setFailedMessageExecution(bytes32 messageId, bytes32 messageHash) external {
+        failedMessageExecutions[messageId] = messageHash;
+    }
 }
