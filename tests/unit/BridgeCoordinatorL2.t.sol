@@ -12,7 +12,9 @@ abstract contract BridgeCoordinatorL2Test is Test {
     BridgeCoordinatorL2Harness coordinator;
 
     address share = makeAddr("share");
-    address owner = makeAddr("owner");
+    address admin = makeAddr("admin");
+    address manager = makeAddr("manager");
+    bytes32 managerRole;
     address sender = makeAddr("sender");
     bytes32 remoteSender = bytes32(uint256(uint160(makeAddr("remoteSender"))));
     address recipient = makeAddr("recipient");
@@ -32,7 +34,11 @@ abstract contract BridgeCoordinatorL2Test is Test {
     function setUp() public virtual {
         coordinator = new BridgeCoordinatorL2Harness();
         _resetInitializableStorageSlot();
-        coordinator.initialize(share, owner);
+        coordinator.initialize(share, admin);
+
+        managerRole = coordinator.MANAGER_ROLE();
+        vm.prank(admin);
+        coordinator.grantRole(managerRole, manager);
 
         vm.mockCall(
             localAdapter,
