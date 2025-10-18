@@ -225,6 +225,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * operations
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The local bridge adapter address to mark as inbound-only
+     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list (false)
      */
     function setInboundOnlyLocalBridgeAdapter(
         uint16 bridgeType,
@@ -243,10 +244,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
 
     /**
      * @notice Sets a remote bridge adapter into inbound-only list for a specific bridge type and chain
-     * @dev Only callable by owner.
+     * @dev Only callable by MANAGER_ROLE.
      * @param bridgeType The identifier for the bridge protocol
      * @param chainId The destination chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to mark as inbound-only
+     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list (false)
      */
     function setInboundOnlyRemoteBridgeAdapter(
         uint16 bridgeType,
@@ -262,7 +264,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
 
     /**
      * @notice Swaps an existing inbound-only adapter for the outbound local bridge adapter for a specific bridge type
-     * @dev Only callable by owner. Previous adapter is marked as inbound-only.
+     * @dev Only callable by MANAGER_ROLE. Previous adapter is marked as inbound-only.
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The new local bridge adapter contract
      */
