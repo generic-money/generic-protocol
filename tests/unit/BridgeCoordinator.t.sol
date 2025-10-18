@@ -370,7 +370,13 @@ contract BridgeCoordinator_SetInboundOnlyRemoteBridgeAdapter_Test is BridgeCoord
         coordinator.setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
     }
 
-    function testFuzz_shouldSetNewAdapter_whenAdding(uint16 _bridgeType, uint256 _chainId, address _newAdapter) public {
+    function testFuzz_shouldSetNewAdapter_whenAdding(
+        uint16 _bridgeType,
+        uint256 _chainId,
+        address _newAdapter
+    )
+        public
+    {
         vm.assume(_newAdapter != address(0));
         newAdapter = bytes32(uint256(uint160(_newAdapter)));
 

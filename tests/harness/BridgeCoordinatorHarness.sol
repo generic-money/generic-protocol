@@ -12,7 +12,13 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
         bridgeTypes[bridgeType].local.adapter = IBridgeAdapter(adapter);
     }
 
-    function workaround_setOutboundRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external {
+    function workaround_setOutboundRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
+        external
+    {
         bridgeTypes[bridgeType].remote[chainId].adapter = adapter;
     }
 

@@ -226,7 +226,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The local bridge adapter address to mark as inbound-only
      */
-    function setInboundOnlyLocalBridgeAdapter(uint16 bridgeType, IBridgeAdapter adapter, bool isInboundOnly)
+    function setInboundOnlyLocalBridgeAdapter(
+        uint16 bridgeType,
+        IBridgeAdapter adapter,
+        bool isInboundOnly
+    )
         external
         onlyRole(MANAGER_ROLE)
     {
@@ -244,7 +248,12 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param chainId The destination chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to mark as inbound-only
      */
-    function setInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter, bool isInboundOnly)
+    function setInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter,
+        bool isInboundOnly
+    )
         external
         onlyRole(MANAGER_ROLE)
     {
@@ -257,7 +266,13 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The new local bridge adapter contract
      */
-    function swapOutboundLocalBridgeAdapter(uint16 bridgeType, IBridgeAdapter adapter) external onlyRole(MANAGER_ROLE) {
+    function swapOutboundLocalBridgeAdapter(
+        uint16 bridgeType,
+        IBridgeAdapter adapter
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
         LocalConfig storage config = bridgeTypes[bridgeType].local;
         if (address(adapter) != address(0)) {
             require(config.isInboundOnly[address(adapter)], AdapterNotInInboundList());
@@ -278,7 +293,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param chainId The destination chain ID
      * @param adapter The new remote bridge adapter address (encoded as bytes32)
      */
-    function swapOutboundRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function swapOutboundRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
         onlyRole(MANAGER_ROLE)
     {
