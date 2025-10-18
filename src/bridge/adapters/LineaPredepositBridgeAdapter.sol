@@ -51,6 +51,10 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      */
     error InvalidSender(bytes32 omnichainSender, address currentSender);
     /**
+     * @notice Thrown when the message type is not BRIDGE
+     */
+    error InvalidMessageType();
+    /**
      * @notice Thrown when user sends unnecessary funds
      */
     error UnexpectedNativeValue();
@@ -180,20 +184,30 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         ChainState state = chainState[chainAdapterKey];
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
-        BridgeCoordinator.Message memory message = abi.decode(intent.message, (BridgeCoordinator.Message));
-        BridgeCoordinator.BridgeMessage memory queuedMessage =
-            abi.decode(message.data, (BridgeCoordinator.BridgeMessage));
+        BridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (BridgeCoordinator.Message));
+        require(queuedMessage.messageType == BridgeCoordinator.MessageType.BRIDGE, InvalidMessageType());
+        BridgeCoordinator.BridgeMessage memory bridgeMessage =
+            abi.decode(queuedMessage.data, (BridgeCoordinator.BridgeMessage));
         require(
-            queuedMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
-            InvalidSender(queuedMessage.omnichainSender, msg.sender)
+            bridgeMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
+            InvalidSender(bridgeMessage.omnichainSender, msg.sender)
         );
 
-        queuedMessage.omnichainRecipient = Bytes32AddressLib.toBytes32WithLowAddress(receiver);
+        BridgeCoordinator.Message memory rollbackMessage = BridgeCoordinator.Message({
+            messageType: BridgeCoordinator.MessageType.ROLLBACK,
+            data: abi.encode(
+                BridgeCoordinator.RollbackMessage({
+                    rollbackedMessageId: messageId,
+                    omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
+                    amount: bridgeMessage.amount
+                })
+            )
+        });
 
         delete bridgingIntents[messageId];
 
         coordinator.settleInboundBridge(
-            bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(queuedMessage), messageId
+            bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(rollbackMessage), messageId
         );
     }
 

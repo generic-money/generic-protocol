@@ -382,14 +382,14 @@ contract BridgeCoordinator_Rollback_Test is BridgeCoordinatorTest {
                 IBridgeAdapter.bridge.selector,
                 remoteChainId,
                 remoteAdapter,
-                coordinator.encodeRollbackMessage(
-                    originalMessageId, originalRemoteSender, originalAmount
-                ),
+                coordinator.encodeRollbackMessage(originalMessageId, originalRemoteSender, originalAmount),
                 bridgeParams
             )
         );
 
-        coordinator.rollback{ value: fee }(
+        coordinator.rollback{
+            value: fee
+        }(
             bridgeType,
             remoteChainId,
             originalRemoteSender,
@@ -403,12 +403,7 @@ contract BridgeCoordinator_Rollback_Test is BridgeCoordinatorTest {
     function test_shouldEmit_RollbackedOut() public {
         vm.expectEmit();
         emit BridgeCoordinator.RollbackedOut(
-            bridgeType,
-            remoteChainId,
-            originalRemoteSender,
-            originalAmount,
-            originalMessageId,
-            messageId
+            bridgeType, remoteChainId, originalRemoteSender, originalAmount, originalMessageId, messageId
         );
 
         coordinator.rollback(
