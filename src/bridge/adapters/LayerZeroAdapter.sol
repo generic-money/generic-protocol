@@ -27,7 +27,9 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @param chainId Destination chain id recognised by the bridge coordinator.
      * @param endpointId Destination LayerZero endpoint id.
      */
-    event MessageGuidRecorded(bytes32 indexed messageId, bytes32 indexed guid, uint256 indexed chainId, uint32 endpointId);
+    event MessageGuidRecorded(
+        bytes32 indexed messageId, bytes32 indexed guid, uint256 indexed chainId, uint32 endpointId
+    );
 
     /// @notice Thrown when the coordinator-provided remote adapter does not match the LayerZero peer configuration.
     /// @param configuredPeer The peer address registered in LayerZero's endpoint for the destination.
@@ -79,13 +81,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
 
-        _lzSend(
-            dstEid,
-            payload,
-            options,
-            MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }),
-            payable(msg.sender)
-        );
+        _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), payable(msg.sender));
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -103,13 +99,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     /// @param payload    ABI-encoded bridge payload forwarded from the remote adapter.
     /// @dev   executor   Executor address that delivered the message (unused here).
     /// @dev   extraData  Additional data from the executor (unused here).
-    function _lzReceive(
-        Origin calldata origin,
-        bytes32 guid,
-        bytes calldata payload,
-        address,
-        bytes calldata
-    )
+    function _lzReceive(Origin calldata origin, bytes32 guid, bytes calldata payload, address, bytes calldata)
         internal
         override
     {
@@ -132,8 +122,8 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         require(chainId != 0, InvalidZeroAddress());
         uint32 dstEid = chainIdToEndpointId[chainId];
 
-        // If bridgeParams is 0x, combineOptions will set whatever is defined in OAppOptionsType3 for this specific dstEid
-        // This allows us to define custom gas for each chain we want to call
+        // If bridgeParams is 0x, combineOptions will set whatever is defined in OAppOptionsType3 for this specific
+        // dstEid This allows us to define custom gas for each chain we want to call
         return _quote(dstEid, message, combineOptions(dstEid, SEND, bridgeParams), false).nativeFee;
     }
 

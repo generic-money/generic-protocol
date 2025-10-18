@@ -3,10 +3,15 @@ pragma solidity 0.8.29;
 
 import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contracts/TestHelperOz5.sol";
 
-import { BridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
+import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
+import { ExecutorOptions } from "@layerzerolabs/lz-evm-messagelib-v2/contracts/libs/ExecutorOptions.sol";
+import { PacketV1Codec } from "@layerzerolabs/lz-evm-protocol-v2/contracts/messagelib/libs/PacketV1Codec.sol";
+import { Vm } from "forge-std/Vm.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Packet } from "@layerzerolabs/lz-evm-protocol-v2/contracts/interfaces/ISendLib.sol";
 
 contract LayerZeroAdapterHarness is LayerZeroAdapter {
     constructor(IBridgeCoordinator coordinator, address owner, address endpoint, address delegate)
@@ -27,19 +32,22 @@ contract LayerZeroAdapterHarness is LayerZeroAdapter {
 }
 
 contract LayerZeroAdapterTest is TestHelperOz5 {
+    using PacketV1Codec for bytes;
     LayerZeroAdapterHarness internal l1Adapter;
     LayerZeroAdapterHarness internal l2Adapter;
-    BridgeCoordinator internal coordinator;
+    BridgeCoordinatorHarness internal coordinator;
 
     address internal owner = makeAddr("owner");
     address internal delegate = makeAddr("delegate");
     address internal shareToken = makeAddr("shareToken");
 
-    uint32 internal constant EID_L1 = 1;
-    uint32 internal constant EID_L2 = 2;
+    uint16 internal constant EID_L1 = 1;
+    uint16 internal constant EID_L2 = 2;
 
     uint16 internal constant BRIDGE_TYPE = 1;
     uint256 internal constant CHAIN_ID_L2 = 200;
+    uint8 internal constant EXECUTOR_WORKER_ID = 1;
+    uint8 internal constant OPTION_TYPE_LZRECEIVE = 1;
     bytes32 internal remoteAdapterId;
 
     function setUp() public override {
@@ -47,7 +55,8 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
 
         setUpEndpoints(2, LibraryType.UltraLightNode);
 
-        coordinator = new BridgeCoordinator();
+        coordinator = new BridgeCoordinatorHarness();
+        vm.store(address(coordinator), coordinator.exposed_initializableStorageSlot(), bytes32(0));
         coordinator.initialize(shareToken, owner);
 
         l1Adapter =
@@ -61,20 +70,236 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.startPrank(owner);
         coordinator.setLocalBridgeAdapter(BRIDGE_TYPE, l1Adapter);
         coordinator.setRemoteBridgeAdapter(BRIDGE_TYPE, CHAIN_ID_L2, remoteAdapterId);
+        l1Adapter.setEndpointId(CHAIN_ID_L2, EID_L2);
+        l2Adapter.setEndpointId(CHAIN_ID_L2, EID_L1);
+        l1Adapter.setPeer(EID_L2, bytes32(uint256(uint160(address(l2Adapter)))));
+        l2Adapter.setPeer(EID_L1, bytes32(uint256(uint160(address(l1Adapter)))));
         vm.stopPrank();
+    }
 
-        // TODO: configure peers, endpoint ids, and coordinator mappings.
+    function buildReceiveOptions(uint128 gasLimit) internal pure returns (bytes memory) {
+        bytes memory lzReceiveOption = ExecutorOptions.encodeLzReceiveOption(gasLimit, 0);
+        uint16 optionSize = uint16(lzReceiveOption.length + 1);
+        return abi.encodePacked(uint16(3), EXECUTOR_WORKER_ID, optionSize, OPTION_TYPE_LZRECEIVE, lzReceiveOption);
     }
 
     function test_bridgeDispatchesOutboundPacket() public {
-        // TODO: implement outbound bridge flow validation.
+        bytes memory message = abi.encode("ping");
+        bytes memory bridgeOptions = buildReceiveOptions(200_000);
+
+        bytes memory quotePayload = abi.encode(message, bytes32(0));
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, quotePayload, bridgeOptions);
+
+        vm.deal(address(coordinator), nativeFee);
+        vm.prank(address(coordinator));
+        bytes32 messageId = l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, bridgeOptions);
+
+        assertTrue(hasPendingPackets(uint16(EID_L2), remoteAdapterId), "packet not queued");
+        assertTrue(messageId != bytes32(0), "messageId not generated");
+
+        bytes memory packet = getNextInflightPacket(uint16(EID_L2), remoteAdapterId);
+        this._assertPacketFields(packet, message, messageId, bridgeOptions);
     }
 
     function test_lzReceiveSettlesInboundMessage() public {
-        // TODO: implement inbound settlement verification.
+        address remoteUser = makeAddr("remoteUser");
+        address recipient = makeAddr("recipient");
+        uint256 amount = 42 ether;
+
+        // Encode the bridge message exactly as BridgeCoordinator expects.
+        IBridgeCoordinator.Message memory decodedMessage = IBridgeCoordinator.Message({
+            omnichainSender: coordinator.encodeOmnichainAddress(remoteUser),
+            omnichainRecipient: coordinator.encodeOmnichainAddress(recipient),
+            amount: amount
+        });
+
+        bytes memory messageData = abi.encode(decodedMessage);
+        bytes32 messageId = keccak256("lz-inbound"); // Mock data in the messageId
+        bytes memory payload = abi.encode(messageData, messageId);
+
+        // Mock token release so SafeERC20 doesn’t revert, and assert it must
+        // TODO Is this actually needed be called.
+        vm.mockCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, recipient, amount), abi.encode(true));
+
+        // Build a LayerZero packet sourced from the L2 adapter and destined for L1.
+        Packet memory packet = Packet({
+            nonce: 1,
+            srcEid: EID_L2,
+            sender: address(l2Adapter),
+            dstEid: EID_L1,
+            receiver: bytes32(uint256(uint160(address(l1Adapter)))),
+            guid: keccak256("lz-guid"),
+            message: payload
+        });
+        bytes memory packetBytes = PacketV1Codec.encode(packet);
+        bytes memory options = buildReceiveOptions(200_000);
+
+        // Queue the packet in the LayerZero test harness.
+        this.schedulePacket(packetBytes, options);
+
+        vm.recordLogs();
+        // Process the queued packet; this will call _lzReceive on l1Adapter.
+        verifyPackets(EID_L1, address(l1Adapter));
+        _assertBridgedInEvent(vm.getRecordedLogs(), decodedMessage.omnichainSender, recipient, amount, messageId);
+
+        // Queue should now be empty for this destination.
+        assertFalse(
+            hasPendingPackets(uint16(EID_L1), bytes32(uint256(uint160(address(l1Adapter))))), "packet queue not drained"
+        );
     }
 
     function test_estimateBridgeFeeUsesLayerZeroQuote() public view {
         // TODO: implement bridge fee estimation assertions.
+    }
+
+    function test_bridgeRoundTripEndToEnd() public {
+        address user = makeAddr("user");
+        address remoteRecipientAddress = makeAddr("remoteRecipient");
+        uint256 amount = 77 ether;
+
+        bytes32 remoteRecipient = coordinator.encodeOmnichainAddress(remoteRecipientAddress);
+        IBridgeCoordinator.Message memory bridgeMessage = IBridgeCoordinator.Message({
+            omnichainSender: coordinator.encodeOmnichainAddress(user),
+            omnichainRecipient: remoteRecipient,
+            amount: amount
+        });
+
+        bytes memory bridgeOptions = buildReceiveOptions(200_000);
+        bytes memory quotePayload = abi.encode(abi.encode(bridgeMessage), bytes32(0));
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, quotePayload, bridgeOptions);
+
+        vm.mockCall(
+            shareToken,
+            abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(coordinator), amount),
+            abi.encode(true)
+        );
+        vm.mockCall(
+            shareToken,
+            abi.encodeWithSelector(IERC20.transfer.selector, remoteRecipientAddress, amount),
+            abi.encode(true)
+        );
+        vm.expectCall(
+            shareToken, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(coordinator), amount)
+        );
+        vm.expectCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, remoteRecipientAddress, amount));
+
+        vm.deal(user, nativeFee);
+        vm.startPrank(user);
+        vm.recordLogs();
+        bytes32 messageId =
+            coordinator.bridge{ value: nativeFee }(BRIDGE_TYPE, CHAIN_ID_L2, remoteRecipient, amount, bridgeOptions);
+        vm.stopPrank();
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        _assertBridgedOutEvent(logs, user, remoteRecipient, amount, messageId);
+
+        assertTrue(hasPendingPackets(EID_L2, remoteAdapterId), "outbound packet missing");
+        bytes memory packet = getNextInflightPacket(EID_L2, remoteAdapterId);
+        this._assertPacketFields(packet, abi.encode(bridgeMessage), messageId, bridgeOptions);
+
+        vm.startPrank(owner);
+        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(BRIDGE_TYPE, address(l2Adapter), true);
+        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(
+            BRIDGE_TYPE, CHAIN_ID_L2, bytes32(uint256(uint160(address(l1Adapter)))), true
+        );
+        vm.stopPrank();
+        vm.recordLogs();
+        verifyPackets(EID_L2, address(l2Adapter));
+        logs = vm.getRecordedLogs();
+        _assertBridgedInEvent(logs, bridgeMessage.omnichainSender, remoteRecipientAddress, amount, messageId);
+
+        assertFalse(hasPendingPackets(EID_L2, remoteAdapterId), "packet queue not drained");
+    }
+
+    function _assertBridgedInEvent(
+        Vm.Log[] memory entries,
+        bytes32 expectedRemoteSender,
+        address expectedRecipient,
+        uint256 expectedAmount,
+        bytes32 expectedMessageId
+    )
+        internal
+        view
+    {
+        bytes32 bridgedInTopic = keccak256("BridgedIn(uint16,uint256,bytes32,address,uint256,bytes32)");
+        bytes32 expectedSrcChain = bytes32(uint256(CHAIN_ID_L2));
+        bytes32 expectedRecipientTopic = bytes32(uint256(uint160(expectedRecipient)));
+
+        bool found;
+        for (uint256 i = 0; i < entries.length; ++i) {
+            Vm.Log memory entry = entries[i];
+            if (entry.emitter != address(coordinator) || entry.topics[0] != bridgedInTopic) continue;
+
+            found = true;
+            assertEq(entry.topics[1], expectedSrcChain, "srcChainId topic mismatch");
+            assertEq(entry.topics[2], expectedRemoteSender, "remote sender topic mismatch");
+            assertEq(entry.topics[3], expectedRecipientTopic, "recipient topic mismatch");
+
+            (uint16 loggedType, uint256 loggedAmount, bytes32 loggedMessageId) =
+                abi.decode(entry.data, (uint16, uint256, bytes32));
+            assertEq(loggedType, BRIDGE_TYPE, "bridge type data mismatch");
+            assertEq(loggedAmount, expectedAmount, "amount data mismatch");
+            assertEq(loggedMessageId, expectedMessageId, "messageId data mismatch");
+            break;
+        }
+
+        assertTrue(found, "BridgedIn event not found");
+    }
+
+    function _assertBridgedOutEvent(
+        Vm.Log[] memory entries,
+        address expectedSender,
+        bytes32 expectedRemoteRecipient,
+        uint256 expectedAmount,
+        bytes32 expectedMessageId
+    )
+        internal
+        view
+    {
+        bytes32 bridgedOutTopic = keccak256("BridgedOut(uint16,uint256,address,bytes32,uint256,bytes32)");
+        bytes32 expectedDestChain = bytes32(uint256(CHAIN_ID_L2));
+        bytes32 expectedSenderTopic = bytes32(uint256(uint160(expectedSender)));
+
+        bool found;
+        for (uint256 i = 0; i < entries.length; ++i) {
+            Vm.Log memory entry = entries[i];
+            if (entry.emitter != address(coordinator) || entry.topics[0] != bridgedOutTopic) continue;
+
+            found = true;
+            assertEq(entry.topics[1], expectedDestChain, "destChainId topic mismatch");
+            assertEq(entry.topics[2], expectedSenderTopic, "sender topic mismatch");
+            assertEq(entry.topics[3], expectedRemoteRecipient, "remote recipient topic mismatch");
+
+            (uint16 loggedType, uint256 loggedAmount, bytes32 loggedMessageId) =
+                abi.decode(entry.data, (uint16, uint256, bytes32));
+            assertEq(loggedType, BRIDGE_TYPE, "bridge type data mismatch");
+            assertEq(loggedAmount, expectedAmount, "amount data mismatch");
+            assertEq(loggedMessageId, expectedMessageId, "messageId data mismatch");
+            break;
+        }
+
+        assertTrue(found, "BridgedOut event not found");
+    }
+
+    function _assertPacketFields(
+        bytes calldata packet,
+        bytes memory expectedMessage,
+        bytes32 expectedMessageId,
+        bytes memory expectedOptions
+    )
+        external
+        view
+    {
+        require(msg.sender == address(this), "self-call only");
+
+        assertEq(packet.dstEid(), EID_L2, "dstEid mismatch");
+        assertEq(packet.receiver(), remoteAdapterId, "receiver mismatch");
+
+        (bytes memory forwardedMessage, bytes32 forwardedMessageId) = abi.decode(packet.message(), (bytes, bytes32));
+        assertEq(forwardedMessage, expectedMessage, "payload message mismatch");
+        assertEq(forwardedMessageId, expectedMessageId, "payload messageId mismatch");
+
+        bytes32 guid = packet.guid();
+        assertEq(optionsLookup[guid], expectedOptions, "executor options mismatch");
     }
 }
