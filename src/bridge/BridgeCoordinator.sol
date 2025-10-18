@@ -303,7 +303,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         require(amount > 0, InvalidAmount());
 
         bytes memory bridgeMessageData =
-            _encodeBridgeMessage(encodeOmnichainAddress(msg.sender), remoteRecipient, amount);
+            encodeBridgeMessage(encodeOmnichainAddress(msg.sender), remoteRecipient, amount);
 
         messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, bridgeMessageData, bridgeParams);
 
@@ -345,14 +345,14 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
 
         {
             bytes memory bridgeMessageData =
-                _encodeBridgeMessage(originalRemoteSender, encodeOmnichainAddress(originalRecipient), originalAmount);
+                encodeBridgeMessage(originalRemoteSender, encodeOmnichainAddress(originalRecipient), originalAmount);
             bytes32 messageHash = _failedMessageHash(chainId, bridgeMessageData);
             require(failedMessageExecutions[originalMessageId] == messageHash, InvalidMessageData());
             delete failedMessageExecutions[originalMessageId];
         }
 
         bytes memory rollbackMessageData =
-            _encodeRollbackMessage(originalMessageId, originalRemoteSender, originalAmount);
+            encodeRollbackMessage(originalMessageId, originalRemoteSender, originalAmount);
 
         rollbackMessageId =
             adapter.bridge{ value: msg.value }(chainId, remoteAdapter, rollbackMessageData, bridgeParams);
@@ -670,12 +670,12 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param amount The amount of shares to bridge
      */
-    function _encodeBridgeMessage(
+    function encodeBridgeMessage(
         bytes32 remoteSender,
         bytes32 remoteRecipient,
         uint256 amount
     )
-        internal
+        public
         pure
         returns (bytes memory)
     {
@@ -697,12 +697,12 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param amount The amount of shares to rollback
      */
-    function _encodeRollbackMessage(
+    function encodeRollbackMessage(
         bytes32 rollbackedMessageId,
         bytes32 remoteRecipient,
         uint256 amount
     )
-        internal
+        public
         pure
         returns (bytes memory)
     {
