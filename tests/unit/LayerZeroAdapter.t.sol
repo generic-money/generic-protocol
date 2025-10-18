@@ -4,11 +4,18 @@ pragma solidity 0.8.29;
 import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contracts/TestHelperOz5.sol";
 
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
+import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
 import { ExecutorOptions } from "@layerzerolabs/lz-evm-messagelib-v2/contracts/libs/ExecutorOptions.sol";
 import { PacketV1Codec } from "@layerzerolabs/lz-evm-protocol-v2/contracts/messagelib/libs/PacketV1Codec.sol";
+import {
+    MessagingFee,
+    MessagingParams,
+    ILayerZeroEndpointV2
+} from "@layerzerolabs/lz-evm-protocol-v2/contracts/interfaces/ILayerZeroEndpointV2.sol";
+import { IOAppCore } from "@layerzerolabs/oapp-evm/contracts/oapp/interfaces/IOAppCore.sol";
 import { Vm } from "forge-std/Vm.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { Packet } from "@layerzerolabs/lz-evm-protocol-v2/contracts/interfaces/ISendLib.sol";
@@ -87,8 +94,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         bytes memory message = abi.encode("ping");
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
 
-        bytes memory quotePayload = abi.encode(message, bytes32(0));
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, quotePayload, bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(message), bridgeOptions);
 
         vm.deal(address(coordinator), nativeFee);
         vm.prank(address(coordinator));
@@ -99,6 +105,35 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
 
         bytes memory packet = getNextInflightPacket(uint16(EID_L2), remoteAdapterId);
         this._assertPacketFields(packet, message, messageId, bridgeOptions);
+    }
+
+    function test_bridgeRevertsWhenPeerMismatch() public {
+        bytes32 originalPeer = l1Adapter.peers(EID_L2);
+        bytes32 badPeer = bytes32(uint256(uint160(makeAddr("badPeer"))));
+
+        vm.prank(owner);
+        l1Adapter.setPeer(EID_L2, badPeer);
+
+        bytes memory message = abi.encode("peer-mismatch");
+        bytes memory bridgeOptions = buildReceiveOptions(200_000);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(message), bridgeOptions);
+
+        vm.deal(address(coordinator), nativeFee);
+        vm.expectRevert(abi.encodeWithSelector(LayerZeroAdapter.PeersMismatch.selector, badPeer, remoteAdapterId));
+        vm.prank(address(coordinator));
+        l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, bridgeOptions);
+
+        vm.prank(owner);
+        l1Adapter.setPeer(EID_L2, originalPeer);
+    }
+
+    function test_bridgeRevertsWhenEndpointUnset() public {
+        uint256 unconfiguredChain = 999;
+        bytes memory message = abi.encode("missing-endpoint");
+
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(address(coordinator));
+        l1Adapter.bridge(unconfiguredChain, remoteAdapterId, message, bytes(""));
     }
 
     function test_lzReceiveSettlesInboundMessage() public {
@@ -148,8 +183,78 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         );
     }
 
-    function test_estimateBridgeFeeUsesLayerZeroQuote() public view {
-        // TODO: implement bridge fee estimation assertions.
+    function test_estimateBridgeFeeUsesLayerZeroQuote() public {
+        bytes memory payload = abi.encode("fee-baseline");
+        bytes memory options = bytes("");
+
+        MessagingParams memory params = MessagingParams({
+            dstEid: EID_L2, receiver: remoteAdapterId, message: payload, options: options, payInLzToken: false
+        });
+        MessagingFee memory fee = MessagingFee({ nativeFee: 0.25 ether, lzTokenFee: 0 });
+        bytes memory callData = abi.encodeWithSelector(ILayerZeroEndpointV2.quote.selector, params, address(l1Adapter));
+
+        vm.mockCall(endpoints[EID_L1], callData, abi.encode(fee));
+        vm.expectCall(endpoints[EID_L1], callData);
+
+        uint256 quoted = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, payload, options);
+        assertEq(quoted, fee.nativeFee, "fee mismatch");
+    }
+
+    function test_estimateBridgeFeeRespectsCustomOptions() public {
+        bytes memory payload = abi.encode("fee-options");
+        bytes memory options = buildReceiveOptions(350_000);
+
+        MessagingParams memory params = MessagingParams({
+            dstEid: EID_L2, receiver: remoteAdapterId, message: payload, options: options, payInLzToken: false
+        });
+        MessagingFee memory fee = MessagingFee({ nativeFee: 0.33 ether, lzTokenFee: 0 });
+        bytes memory callData = abi.encodeWithSelector(ILayerZeroEndpointV2.quote.selector, params, address(l1Adapter));
+
+        vm.mockCall(endpoints[EID_L1], callData, abi.encode(fee));
+        vm.expectCall(endpoints[EID_L1], callData);
+
+        uint256 quoted = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, payload, options);
+        assertEq(quoted, fee.nativeFee, "custom options fee mismatch");
+    }
+
+    function test_estimateBridgeFeeRevertsWithoutEndpoint() public {
+        bytes memory payload = abi.encode("missing-endpoint");
+        vm.expectRevert(abi.encodeWithSelector(IOAppCore.NoPeer.selector, uint32(0)));
+        l1Adapter.estimateBridgeFee(999, payload, bytes(""));
+    }
+
+    function test_setEndpointIdEmitsEventAndValidatesInput() public {
+        uint256 newChainId = 555;
+        uint32 newEndpointId = 42;
+
+        vm.expectEmit(true, true, false, false, address(l1Adapter));
+        emit LayerZeroAdapter.EndpointIdConfigured(newChainId, newEndpointId);
+        vm.prank(owner);
+        l1Adapter.setEndpointId(newChainId, newEndpointId);
+
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(owner);
+        l1Adapter.setEndpointId(0, newEndpointId);
+
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        vm.prank(owner);
+        l1Adapter.setEndpointId(newChainId, 0);
+    }
+
+    function test_transferOwnershipFollowsTwoStep() public {
+        address newOwner = makeAddr("newOwner");
+
+        vm.prank(owner);
+        l1Adapter.transferOwnership(newOwner);
+
+        assertEq(l1Adapter.owner(), owner, "owner changed prematurely");
+        assertEq(l1Adapter.pendingOwner(), newOwner, "pendingOwner not set");
+
+        vm.prank(newOwner);
+        l1Adapter.acceptOwnership();
+
+        assertEq(l1Adapter.owner(), newOwner, "ownership not accepted");
+        assertEq(l1Adapter.pendingOwner(), address(0), "pendingOwner not cleared");
     }
 
     function test_bridgeRoundTripEndToEnd() public {
@@ -165,8 +270,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         });
 
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
-        bytes memory quotePayload = abi.encode(abi.encode(bridgeMessage), bytes32(0));
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, quotePayload, bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(abi.encode(bridgeMessage)), bridgeOptions);
 
         vm.mockCall(
             shareToken,
@@ -279,6 +383,10 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         }
 
         assertTrue(found, "BridgedOut event not found");
+    }
+
+    function _quotePayload(bytes memory message) internal pure returns (bytes memory) {
+        return abi.encode(message, bytes32(0));
     }
 
     function _assertPacketFields(
