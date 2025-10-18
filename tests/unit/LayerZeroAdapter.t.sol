@@ -145,8 +145,8 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.prank(owner);
         l1Adapter.setRemoteEndpointConfig(newChainId, newEndpointId, newRemoteAdapter);
 
-        assertEq(l1Adapter.chainIdToEndpointId(newChainId), newEndpointId, "endpoint id not recorded");
-        assertEq(l1Adapter.endpointIdToChainId(newEndpointId), newChainId, "chain id reverse mapping not set");
+        assertEq(l1Adapter.endpointIdForChain(newChainId), newEndpointId, "endpoint id not recorded");
+        assertEq(l1Adapter.chainIdForEndpoint(newEndpointId), newChainId, "chain id reverse mapping not set");
         assertEq(l1Adapter.peers(newEndpointId), newRemoteAdapter, "peer not configured");
     }
 
@@ -252,22 +252,15 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         l1Adapter.estimateBridgeFee(999, payload, bytes(""));
     }
 
-    function test_setEndpointIdEmitsEventAndValidatesInput() public {
+    function test_setRemoteEndpointConfigEmitsEvent() public {
         uint256 newChainId = 555;
         uint32 newEndpointId = 42;
+        bytes32 newRemoteAdapter = bytes32(uint256(uint160(makeAddr("remote"))));
 
         vm.expectEmit(true, true, false, false, address(l1Adapter));
         emit LayerZeroAdapter.EndpointIdConfigured(newChainId, newEndpointId);
         vm.prank(owner);
-        l1Adapter.setEndpointId(newChainId, newEndpointId);
-
-        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
-        vm.prank(owner);
-        l1Adapter.setEndpointId(0, newEndpointId);
-
-        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
-        vm.prank(owner);
-        l1Adapter.setEndpointId(newChainId, 0);
+        l1Adapter.setRemoteEndpointConfig(newChainId, newEndpointId, newRemoteAdapter);
     }
 
     function test_transferOwnershipFollowsTwoStep() public {

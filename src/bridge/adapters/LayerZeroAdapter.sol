@@ -128,20 +128,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @param chainId The canonical chain identifier recognised by the coordinator.
      * @param endpointId The LayerZero endpoint id that should be used when bridging to that chain.
      */
-    function setEndpointId(uint256 chainId, uint32 endpointId) external onlyOwner {
-        _setEndpointId(chainId, endpointId);
-    }
-
-    function _setEndpointId(uint256 chainId, uint32 endpointId) internal {
-        require(chainId != 0, InvalidZeroAddress());
-        require(endpointId != 0, InvalidZeroAddress());
-
-        chainIdToEndpointId[chainId] = endpointId;
-        endpointIdToChainId[endpointId] = chainId;
-
-        emit EndpointIdConfigured(chainId, endpointId);
-    }
-
     /**
      * @notice Convenience helper to configure the endpoint id and LayerZero peer in a single call.
      * @param chainId Canonical chain identifier managed by the coordinator.
@@ -149,10 +135,25 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @param remoteAdapter Adapter identifier registered in the coordinator on the remote chain.
      */
     function setRemoteEndpointConfig(uint256 chainId, uint32 endpointId, bytes32 remoteAdapter) external onlyOwner {
+        require(chainId != 0, InvalidZeroAddress());
+        require(endpointId != 0, InvalidZeroAddress());
         require(remoteAdapter != bytes32(0), InvalidZeroAddress());
 
-        _setEndpointId(chainId, endpointId);
+        chainIdToEndpointId[chainId] = endpointId;
+        endpointIdToChainId[endpointId] = chainId;
+        emit EndpointIdConfigured(chainId, endpointId);
+
         setPeer(endpointId, remoteAdapter);
+    }
+
+    /// @notice Returns the endpoint id configured for a given chain id.
+    function endpointIdForChain(uint256 chainId) external view returns (uint32) {
+        return chainIdToEndpointId[chainId];
+    }
+
+    /// @notice Returns the chain id configured for a given endpoint id.
+    function chainIdForEndpoint(uint32 endpointId) external view returns (uint256) {
+        return endpointIdToChainId[endpointId];
     }
 
     /// @notice Resolves the ownership diamond created by inheriting both Ownable2Step (via BaseAdapter)
