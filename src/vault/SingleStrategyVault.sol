@@ -68,7 +68,12 @@ contract SingleStrategyVault is ControlledERC7575Vault {
      * @param strategy_ The ERC4626 vault for yield generation (cannot be zero address)
      * @param manager_ The address authorized to manage vault operations.
      */
-    constructor(IERC20 asset_, IController controller_, IERC4626 strategy_, address manager_)
+    constructor(
+        IERC20 asset_,
+        IController controller_,
+        IERC4626 strategy_,
+        address manager_
+    )
         ControlledERC7575Vault(asset_, controller_)
     {
         require(address(strategy_) != address(0), ZeroStrategy());

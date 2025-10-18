@@ -226,7 +226,15 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * @param owner The address that owns the shares being burned
      * @return shares The amount of shares burned (normalized to 18 decimals)
      */
-    function withdraw(uint256 assets, address receiver, address owner) external nonReentrant returns (uint256 shares) {
+    function withdraw(
+        uint256 assets,
+        address receiver,
+        address owner
+    )
+        external
+        nonReentrant
+        returns (uint256 shares)
+    {
         shares = _controller.withdraw(_upscaleDecimals(assets), msg.sender, owner);
         _withdraw(receiver, owner, assets, shares);
     }
@@ -249,7 +257,15 @@ contract ControlledERC7575Vault is ReentrancyGuardTransient, IERC7575Vault, ICon
      * @param owner The address that owns the shares being burned
      * @return assets The amount of assets withdrawn (in asset's native decimals)
      */
-    function redeem(uint256 shares, address receiver, address owner) external nonReentrant returns (uint256 assets) {
+    function redeem(
+        uint256 shares,
+        address receiver,
+        address owner
+    )
+        external
+        nonReentrant
+        returns (uint256 assets)
+    {
         assets = _downscaleDecimals(_controller.redeem(shares, msg.sender, owner), Math.Rounding.Floor);
         _withdraw(receiver, owner, assets, shares);
     }

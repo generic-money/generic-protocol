@@ -225,7 +225,12 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @dev Exists alongside the calldata version to handle intents stored in storage (bytes memory).
      *      Forwarding directly to `super._dispatchBridge` would fail due to calldata/memory mismatch.
      */
-    function _dispatchBridgeInternal(uint256 chainId, bytes32 remoteAdapter, bytes memory message, bytes32 messageId)
+    function _dispatchBridgeInternal(
+        uint256 chainId,
+        bytes32 remoteAdapter,
+        bytes memory message,
+        bytes32 messageId
+    )
         internal
     {
         IMessageService messageService = IMessageService(chainIdToMessageService[chainId]);
@@ -304,7 +309,13 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
      * @param placeholderChainId Placeholder destination chain identifier used during predeposit.
      * @param placeholderRemoteAdapter Placeholder remote adapter identifier paired with the chain id.
      */
-    function enableLocalWithdrawals(uint256 placeholderChainId, bytes32 placeholderRemoteAdapter) external onlyOwner {
+    function enableLocalWithdrawals(
+        uint256 placeholderChainId,
+        bytes32 placeholderRemoteAdapter
+    )
+        external
+        onlyOwner
+    {
         require(placeholderChainId != 0, InvalidChainConfig(placeholderChainId));
         require(placeholderRemoteAdapter != bytes32(0), InvalidChainAdapterKey(bytes32(0)));
 

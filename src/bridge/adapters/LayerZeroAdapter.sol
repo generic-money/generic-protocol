@@ -27,7 +27,11 @@ abstract contract LayerZeroAdapter is BaseAdapter {
         override
     { }
 
-    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
+    function estimateBridgeFee(
+        uint256 chainId,
+        bytes calldata message,
+        bytes calldata bridgeParams
+    )
         external
         view
         returns (uint256 nativeFee)

@@ -154,7 +154,13 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 0, "");
     }
 
-    function testFuzz_shouldCallBridgeOnLocalAdapter(uint256 fee, uint256 amount, bytes calldata bridgeParams) public {
+    function testFuzz_shouldCallBridgeOnLocalAdapter(
+        uint256 fee,
+        uint256 amount,
+        bytes calldata bridgeParams
+    )
+        public
+    {
         vm.assume(amount > 0);
 
         vm.mockCall(
@@ -381,7 +387,11 @@ contract BridgeCoordinator_SetRemoteBridgeAdapter_Test is BridgeCoordinatorTest 
         coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
     }
 
-    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(uint16 _bridgeType, uint256 _chainId, address _newAdapter)
+    function testFuzz_shouldSetNewAdapter_whenAdapterNotZero(
+        uint16 _bridgeType,
+        uint256 _chainId,
+        address _newAdapter
+    )
         public
     {
         vm.assume(_newAdapter != address(0));

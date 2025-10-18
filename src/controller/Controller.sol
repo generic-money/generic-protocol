@@ -317,7 +317,10 @@ contract Controller is
      * @param receiver The address that will receive the minted shares
      * @return shares The amount of shares minted to the receiver
      */
-    function deposit(uint256 normalizedAssets, address receiver)
+    function deposit(
+        uint256 normalizedAssets,
+        address receiver
+    )
         public
         onlyMainVault
         notPaused
@@ -344,7 +347,15 @@ contract Controller is
      * @param receiver The address that will receive the minted shares
      * @return normalizedAssets The amount of normalized assets required for minting
      */
-    function mint(uint256 shares, address receiver) public onlyMainVault notPaused returns (uint256 normalizedAssets) {
+    function mint(
+        uint256 shares,
+        address receiver
+    )
+        public
+        onlyMainVault
+        notPaused
+        returns (uint256 normalizedAssets)
+    {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -367,7 +378,11 @@ contract Controller is
      * @param owner The address that owns the shares to be burned
      * @return shares The amount of shares burned from the owner
      */
-    function withdraw(uint256 normalizedAssets, address spender, address owner)
+    function withdraw(
+        uint256 normalizedAssets,
+        address spender,
+        address owner
+    )
         public
         onlyVault
         notPaused
@@ -397,7 +412,11 @@ contract Controller is
      * @param owner The address that owns the shares to be burned
      * @return normalizedAssets The amount of normalized assets withdrawn
      */
-    function redeem(uint256 shares, address spender, address owner)
+    function redeem(
+        uint256 shares,
+        address spender,
+        address owner
+    )
         public
         onlyVault
         notPaused

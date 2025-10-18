@@ -86,7 +86,10 @@ contract ControlledERC7575Vault_TotalAssets_Test is ControlledERC7575VaultTest {
         assertEq(vault.totalAssets(), balance);
     }
 
-    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(uint256 balance, uint256 additional)
+    function testFuzz_shouldReturnTotalAssets_whenWithAdditionalOwnedAssets(
+        uint256 balance,
+        uint256 additional
+    )
         public
     {
         vm.assume(type(uint256).max - balance >= additional); // prevent overflow
