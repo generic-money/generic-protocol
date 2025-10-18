@@ -6,6 +6,7 @@ import { Test, Vm } from "forge-std/Test.sol";
 import { LineaPredepositBridgeAdapter } from "../../src/bridge/adapters/LineaPredepositBridgeAdapter.sol";
 import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { BridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../src/utils/Bytes32AddressLib.sol";
 
@@ -208,7 +209,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         internal
         returns (
             bytes32 messageId,
-            IBridgeCoordinator.Message memory payload,
+            BridgeCoordinator.BridgeMessage memory payload,
             bytes memory encodedMessage,
             bytes memory bridgeParams
         )
@@ -216,7 +217,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(admin);
         adapter.enableDeposits(chainId, remoteAdapter);
 
-        payload = IBridgeCoordinator.Message({
+        payload = BridgeCoordinator.BridgeMessage({
             omnichainSender: bytes32(uint256(uint160(makeAddr("intent-sender")))),
             omnichainRecipient: bytes32(uint256(uint160(makeAddr("intent-recipient")))),
             amount: 1_000_000
@@ -476,7 +477,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_settlesWhenEnabled() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload, bytes memory encodedMessage,) =
+        (bytes32 messageId, BridgeCoordinator.BridgeMessage memory payload, bytes memory encodedMessage,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
         encodedMessage;
 
@@ -504,7 +505,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(recordedChainId, L2_CHAIN_ID, "chain id mismatch");
         assertEq(recordedRemoteSender, REMOTE_ADAPTER, "remote sender mismatch");
         bytes memory expectedMessage = abi.encode(
-            IBridgeCoordinator.Message({
+            BridgeCoordinator.BridgeMessage({
                 omnichainSender: payload.omnichainSender,
                 omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
                 amount: payload.amount
@@ -623,7 +624,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenChainAdapterMismatch() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BridgeCoordinator.BridgeMessage memory payload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
 
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
@@ -640,7 +641,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenCallerNotSender() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BridgeCoordinator.BridgeMessage memory payload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
 
         address nonSender = makeAddr("non-sender");
@@ -656,7 +657,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsIfStateChanges() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BridgeCoordinator.BridgeMessage memory payload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
 
         vm.prank(admin);
@@ -673,7 +674,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWithCanonicalPairAfterAlias() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BridgeCoordinator.BridgeMessage memory payload,,) =
             _queueIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, false);
 
         vm.prank(admin);

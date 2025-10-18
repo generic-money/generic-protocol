@@ -174,7 +174,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
                 remoteChainId,
                 remoteAdapter,
                 abi.encode(
-                    IBridgeCoordinator.Message(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
+                    BridgeCoordinator.BridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
                 ),
                 bridgeParams
             )
@@ -203,7 +203,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
         vm.assume(amount > 0);
 
         vm.expectEmit();
-        emit IBridgeCoordinator.BridgedOut(bridgeType, remoteChainId, sender, remoteRecipient, amount, messageId);
+        emit BridgeCoordinator.BridgedOut(bridgeType, remoteChainId, sender, remoteRecipient, amount, messageId);
 
         vm.prank(sender);
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, amount, "");
@@ -211,7 +211,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
 }
 
 contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
-    bytes messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(uint256(uint160(recipient))), 500));
+    bytes messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, bytes32(uint256(uint160(recipient))), 500));
 
     function test_shouldRevert_whenCallerNotLocalAdapter_whenCallerNotInboundAdapter() public {
         address badCaller = makeAddr("badCaller");
@@ -250,7 +250,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenRecipientIsZero() public {
-        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, bytes32(0), 500));
+        messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, bytes32(0), 500));
 
         vm.expectRevert(BridgeCoordinator.InvalidRecipient.selector);
         vm.prank(localAdapter);
@@ -258,7 +258,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 
     function test_shouldRevert_whenAmountIsZero() public {
-        messageData = abi.encode(IBridgeCoordinator.Message(remoteSender, remoteRecipient, 0));
+        messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, remoteRecipient, 0));
 
         vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
         vm.prank(localAdapter);
@@ -270,7 +270,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         vm.assume(amount > 0);
 
         messageData = abi.encode(
-            IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
+            BridgeCoordinator.BridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
         );
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
@@ -281,7 +281,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
 
     function test_shouldEmit_BridgedIn() public {
         vm.expectEmit();
-        emit IBridgeCoordinator.BridgedIn(bridgeType, remoteChainId, remoteSender, recipient, 500, messageId);
+        emit BridgeCoordinator.BridgedIn(bridgeType, remoteChainId, remoteSender, recipient, 500, messageId);
 
         vm.prank(localAdapter);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);

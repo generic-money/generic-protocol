@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 import { LineaBridgeAdapter, BaseAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
-import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { BridgeCoordinator, IBridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
 import { ILineaBridgeAdapter } from "../../src/interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 
@@ -197,7 +197,7 @@ contract LineaBridgeAdapterTest is Test {
         _registerMessageService(L2_CHAIN_ID, messageService);
 
         bytes memory payload = abi.encode(
-            IBridgeCoordinator.Message({
+            BridgeCoordinator.BridgeMessage({
                 omnichainSender: bytes32(uint256(uint160(makeAddr("sender")))),
                 omnichainRecipient: bytes32(uint256(uint160(makeAddr("recipient")))),
                 amount: 42
@@ -240,7 +240,7 @@ contract LineaBridgeAdapterTest is Test {
         messageService.setSender(remoteSender);
 
         bytes memory messageData = abi.encode(
-            IBridgeCoordinator.Message({
+            BridgeCoordinator.BridgeMessage({
                 omnichainSender: bytes32(uint256(uint160(makeAddr("origin")))),
                 omnichainRecipient: bytes32(uint256(uint160(makeAddr("l2Recipient")))),
                 amount: 100
