@@ -301,7 +301,13 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The local bridge adapter address to remove from inbound-only list
      */
-    function removeInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external onlyRole(MANAGER_ROLE) {
+    function removeInboundOnlyLocalBridgeAdapter(
+        uint16 bridgeType,
+        address adapter
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
         delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
     }
 
@@ -313,7 +319,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param chainId The remote chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
      */
-    function removeInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function removeInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
         onlyRole(MANAGER_ROLE)
     {
@@ -337,7 +347,13 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol
      * @param chainId The remote chain ID
      */
-    function forceRemoveRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId) external onlyRole(EMERGENCY_ROLE) {
+    function forceRemoveRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId
+    )
+        external
+        onlyRole(EMERGENCY_ROLE)
+    {
         delete bridgeTypes[bridgeType].remote[chainId].adapter;
     }
 
@@ -348,7 +364,10 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The local bridge adapter address to remove from inbound-only list
      */
-    function forceRemoveInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter)
+    function forceRemoveInboundOnlyLocalBridgeAdapter(
+        uint16 bridgeType,
+        address adapter
+    )
         external
         onlyRole(EMERGENCY_ROLE)
     {
@@ -363,7 +382,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param chainId The remote chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
      */
-    function forceRemoveInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function forceRemoveInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
         onlyRole(EMERGENCY_ROLE)
     {
@@ -419,7 +442,11 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param adapter The remote bridge adapter address (encoded as bytes32) to check
      * @return True if the adapter is inbound-only, false otherwise
      */
-    function isInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function isInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
         view
         returns (bool)

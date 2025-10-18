@@ -87,7 +87,10 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum deposit amount based on capacity constraint, or type(uint256).max if no limit
      */
-    function _maxDepositByThisVaultMaxCapacity(VaultsOverview memory overview, uint256 vaultIndex)
+    function _maxDepositByThisVaultMaxCapacity(
+        VaultsOverview memory overview,
+        uint256 vaultIndex
+    )
         internal
         pure
         returns (uint256)
@@ -107,7 +110,10 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum deposit amount based on proportionality constraint
      */
-    function _maxDepositByThisVaultMaxProportionality(VaultsOverview memory overview, uint256 vaultIndex)
+    function _maxDepositByThisVaultMaxProportionality(
+        VaultsOverview memory overview,
+        uint256 vaultIndex
+    )
         internal
         pure
         returns (uint256)
@@ -135,7 +141,10 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param vaultIndex The index of the target vault in the overview arrays
      * @return The maximum deposit amount constrained by other vault's minimum proportionality
      */
-    function _maxDepositByOtherVaultMinProportionality(VaultsOverview memory overview, uint256 vaultIndex)
+    function _maxDepositByOtherVaultMinProportionality(
+        VaultsOverview memory overview,
+        uint256 vaultIndex
+    )
         internal
         pure
         returns (uint256)
@@ -162,7 +171,10 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param vaultIndex The index of the vault in the overview arrays
      * @return The maximum withdrawal amount based on minimum proportionality constraint
      */
-    function _maxWithdrawByThisVaultMinProportionality(VaultsOverview memory overview, uint256 vaultIndex)
+    function _maxWithdrawByThisVaultMinProportionality(
+        VaultsOverview memory overview,
+        uint256 vaultIndex
+    )
         internal
         pure
         returns (uint256)
@@ -190,7 +202,10 @@ abstract contract VaultLimitsLogic is BaseController, VaultManager {
      * @param vaultIndex The index of the target vault in the overview arrays
      * @return The maximum withdrawal amount constrained by other vault's maximum proportionality
      */
-    function _maxWithdrawByOtherVaultMaxProportionality(VaultsOverview memory overview, uint256 vaultIndex)
+    function _maxWithdrawByOtherVaultMaxProportionality(
+        VaultsOverview memory overview,
+        uint256 vaultIndex
+    )
         internal
         pure
         returns (uint256)

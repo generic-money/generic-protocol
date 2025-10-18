@@ -34,7 +34,12 @@ contract ControllerHarness is Controller {
         return _convertToShares(normalizedAssets, assetPrice, sharePrice, rounding);
     }
 
-    function exposed_convertToAssets(uint256 shares, uint256 assetPrice, uint256 sharePrice, Math.Rounding rounding)
+    function exposed_convertToAssets(
+        uint256 shares,
+        uint256 assetPrice,
+        uint256 sharePrice,
+        Math.Rounding rounding
+    )
         external
         pure
         returns (uint256)
@@ -54,7 +59,10 @@ contract ControllerHarness is Controller {
         return _maxWithdrawLimit(_vaultsOverview(false), vault);
     }
 
-    function exposed_maxDepositByThisVaultMaxCapacity(uint256 maxCapacity, uint256 vaultAssets)
+    function exposed_maxDepositByThisVaultMaxCapacity(
+        uint256 maxCapacity,
+        uint256 vaultAssets
+    )
         external
         pure
         returns (uint256)

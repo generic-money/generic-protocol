@@ -39,7 +39,13 @@ abstract contract PeripheryManager is BaseController {
      * @param yieldDistributor_ The yield distributor contract interface for yield distribution
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function __PeripheryManager_init(ISwapper swapper_, IYieldDistributor yieldDistributor_) internal onlyInitializing {
+    function __PeripheryManager_init(
+        ISwapper swapper_,
+        IYieldDistributor yieldDistributor_
+    )
+        internal
+        onlyInitializing
+    {
         require(address(swapper_) != address(0), Periphery_ZeroSwapper());
         require(address(yieldDistributor_) != address(0), Periphery_ZeroYieldDistributor());
         _swapper = swapper_;
