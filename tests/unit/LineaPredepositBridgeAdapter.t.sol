@@ -128,7 +128,15 @@ contract MockMessageService is IMessageService {
     bool public revertOnSend;
     string public revertReason;
 
-    function claimMessage(address, address, uint256, uint256, address payable, bytes calldata, uint256)
+    function claimMessage(
+        address,
+        address,
+        uint256,
+        uint256,
+        address payable,
+        bytes calldata,
+        uint256
+    )
         external
         pure
         override
@@ -192,7 +200,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
         coordinator.setRemoteBridgeAdapter(adapter.bridgeType(), L2_CHAIN_ID, REMOTE_ADAPTER);
     }
 
-    function _queueIntent(uint256 chainId, bytes32 remoteAdapter, bool sameChainWithdrawalEnabled)
+    function _queueIntent(
+        uint256 chainId,
+        bytes32 remoteAdapter,
+        bool sameChainWithdrawalEnabled
+    )
         internal
         returns (
             bytes32 messageId,

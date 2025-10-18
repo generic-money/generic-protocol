@@ -74,7 +74,11 @@ abstract contract PriceFeedManager is BaseController {
      * @param feed The Chainlink aggregator interface for the asset's price feed
      * @param heartbeat The maximum allowed time in seconds between price updates before data is considered stale
      */
-    function setPriceFeed(address asset, IChainlinkAggregatorLike feed, uint24 heartbeat)
+    function setPriceFeed(
+        address asset,
+        IChainlinkAggregatorLike feed,
+        uint24 heartbeat
+    )
         external
         onlyRole(PRICE_FEED_MANAGER_ROLE)
     {

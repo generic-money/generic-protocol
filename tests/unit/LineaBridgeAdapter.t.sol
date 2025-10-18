@@ -22,7 +22,18 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
 
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
 
-    function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable override returns (bytes32) {
+    function bridge(
+        uint16,
+        uint256,
+        bytes32,
+        uint256,
+        bytes calldata
+    )
+        external
+        payable
+        override
+        returns (bytes32)
+    {
         revert("bridge: not implemented");
     }
 
@@ -67,7 +78,15 @@ contract MockMessageService is IMessageService {
         senderValue = newSender;
     }
 
-    function claimMessage(address, address, uint256, uint256, address payable, bytes calldata, uint256)
+    function claimMessage(
+        address,
+        address,
+        uint256,
+        uint256,
+        address payable,
+        bytes calldata,
+        uint256
+    )
         external
         pure
         override

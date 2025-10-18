@@ -99,7 +99,12 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
     }
 
     /// @inheritdoc IBridgeAdapter
-    function bridge(uint256 chainId, bytes32 remoteAdapter, bytes calldata message, bytes calldata bridgeParams)
+    function bridge(
+        uint256 chainId,
+        bytes32 remoteAdapter,
+        bytes calldata message,
+        bytes calldata bridgeParams
+    )
         external
         payable
         returns (bytes32 messageId)

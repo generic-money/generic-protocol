@@ -116,7 +116,12 @@ contract USDSToDAIUniswapV3Swapper is UniswapV3Swapper {
      * @param swapperParams ABI-encoded SwapperParams struct containing the fee tier
      * @return amountOut The estimated amount of output tokens
      */
-    function getAmountOut(address assetIn, uint256 amountIn, address assetOut, bytes calldata swapperParams)
+    function getAmountOut(
+        address assetIn,
+        uint256 amountIn,
+        address assetOut,
+        bytes calldata swapperParams
+    )
         public
         override
         returns (uint256 amountOut)
