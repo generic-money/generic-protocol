@@ -22,7 +22,7 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
         bridgeTypes[bridgeType].remote[chainId].adapter = adapter;
     }
 
-    function workaround_setInboundOnlyLocalBridgeAdapter(
+    function workaround_setIsInboundOnlyLocalBridgeAdapter(
         uint16 bridgeType,
         address adapter,
         bool isInboundOnly
@@ -32,7 +32,7 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
         bridgeTypes[bridgeType].local.isInboundOnly[adapter] = isInboundOnly;
     }
 
-    function workaround_setInboundOnlyRemoteBridgeAdapter(
+    function workaround_setIsInboundOnlyRemoteBridgeAdapter(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 adapter,

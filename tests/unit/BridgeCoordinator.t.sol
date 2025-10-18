@@ -125,7 +125,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
 
     function test_shouldRevert_whenOnlyInboundLocalAdapter() public {
         coordinator.workaround_setOutboundLocalBridgeAdapter(bridgeType, address(0)); // remove local adapter
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
 
         vm.expectRevert(BridgeCoordinator.NoLocalBridgeAdapter.selector);
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
@@ -134,7 +134,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     function test_shouldRevert_whenOnlyInboundRemoteAdapter() public {
         // remove remote adapter
         coordinator.workaround_setOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
 
         vm.expectRevert(BridgeCoordinator.NoRemoteBridgeAdapter.selector);
         coordinator.bridge(bridgeType, remoteChainId, remoteRecipient, 1, "");
@@ -215,7 +215,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
 
     function test_shouldRevert_whenCallerNotLocalAdapter_whenCallerNotInboundAdapter() public {
         address badCaller = makeAddr("badCaller");
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, badCaller, false);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, badCaller, false);
 
         vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
         vm.prank(badCaller);
@@ -224,7 +224,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
 
     function test_shouldRevert_whenRemoteSenderNotRemoteAdapter_whenRemoteSenderNotInboundAdapter() public {
         bytes32 badRemoteAdapter = bytes32(uint256(uint160(makeAddr("badRemoteAdapter"))));
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, badRemoteAdapter, false);
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, badRemoteAdapter, false);
 
         vm.expectRevert(BridgeCoordinator.OnlyRemoteAdapter.selector);
         vm.prank(localAdapter);
@@ -233,7 +233,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
 
     function test_shouldPass_whenCallerIsInboundOnlyLocalAdapter() public {
         address inboundOnlyLocalAdapter = makeAddr("inboundOnlyLocalAdapter");
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, inboundOnlyLocalAdapter, true);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, inboundOnlyLocalAdapter, true);
 
         vm.prank(inboundOnlyLocalAdapter);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
@@ -241,7 +241,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
 
     function test_shouldPass_whenRemoteSenderIsInboundOnlyRemoteAdapter() public {
         bytes32 inboundOnlyRemoteAdapter = bytes32(uint256(uint160(makeAddr("inboundOnlyRemoteAdapter"))));
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(
             bridgeType, remoteChainId, inboundOnlyRemoteAdapter, true
         );
 
@@ -288,7 +288,7 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 }
 
-contract BridgeCoordinator_SetInboundOnlyLocalBridgeAdapter_Test is BridgeCoordinatorTest {
+contract BridgeCoordinator_SetIsInboundOnlyLocalBridgeAdapter_Test is BridgeCoordinatorTest {
     address newAdapter = makeAddr("newAdapter");
 
     function setUp() public override {
@@ -309,7 +309,7 @@ contract BridgeCoordinator_SetInboundOnlyLocalBridgeAdapter_Test is BridgeCoordi
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        coordinator.setInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
+        coordinator.setIsInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
     }
 
     function testFuzz_shouldRevert_whenCoordinatorMismatch_whenAdding(address notCoordinator) public {
@@ -321,7 +321,7 @@ contract BridgeCoordinator_SetInboundOnlyLocalBridgeAdapter_Test is BridgeCoordi
 
         vm.expectRevert(BridgeCoordinator.CoordinatorMismatch.selector);
         vm.prank(manager);
-        coordinator.setInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
+        coordinator.setIsInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
     }
 
     function testFuzz_shouldRevert_whenBridgeTypeMismatch_whenAdding(uint16 badBridgeType) public {
@@ -331,7 +331,7 @@ contract BridgeCoordinator_SetInboundOnlyLocalBridgeAdapter_Test is BridgeCoordi
 
         vm.expectRevert(BridgeCoordinator.BridgeTypeMismatch.selector);
         vm.prank(manager);
-        coordinator.setInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
+        coordinator.setIsInboundOnlyLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter), true);
     }
 
     function testFuzz_shouldSetNewAdapter(uint16 _bridgeType, address _newAdapter) public {
@@ -346,18 +346,18 @@ contract BridgeCoordinator_SetInboundOnlyLocalBridgeAdapter_Test is BridgeCoordi
         vm.mockCall(_newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(_bridgeType));
 
         vm.prank(manager);
-        coordinator.setInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), true);
+        coordinator.setIsInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), true);
 
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(_bridgeType, _newAdapter));
 
         vm.prank(manager);
-        coordinator.setInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), false);
+        coordinator.setIsInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), false);
 
         assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(_bridgeType, _newAdapter));
     }
 }
 
-contract BridgeCoordinator_SetInboundOnlyRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
+contract BridgeCoordinator_SetIsInboundOnlyRemoteBridgeAdapter_Test is BridgeCoordinatorTest {
     bytes32 newAdapter = bytes32(uint256(uint160(makeAddr("newAdapter"))));
 
     function test_shouldRevert_whenCallerNotManager() public {
@@ -367,7 +367,7 @@ contract BridgeCoordinator_SetInboundOnlyRemoteBridgeAdapter_Test is BridgeCoord
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        coordinator.setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
+        coordinator.setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
     }
 
     function testFuzz_shouldSetNewAdapter_whenAdding(
@@ -381,12 +381,12 @@ contract BridgeCoordinator_SetInboundOnlyRemoteBridgeAdapter_Test is BridgeCoord
         newAdapter = bytes32(uint256(uint160(_newAdapter)));
 
         vm.prank(manager);
-        coordinator.setInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, true);
+        coordinator.setIsInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, true);
 
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter));
 
         vm.prank(manager);
-        coordinator.setInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, false);
+        coordinator.setIsInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, false);
 
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter));
     }
@@ -398,7 +398,7 @@ contract BridgeCoordinator_SwapOutboundLocalBridgeAdapter_Test is BridgeCoordina
     function setUp() public override {
         super.setUp();
 
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter, true);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter, true);
     }
 
     function test_shouldRevert_whenCallerNotManager() public {
@@ -412,7 +412,7 @@ contract BridgeCoordinator_SwapOutboundLocalBridgeAdapter_Test is BridgeCoordina
     }
 
     function test_shouldRevert_whenAdapterNotInInboundList() public {
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter, false);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter, false);
 
         vm.expectRevert(BridgeCoordinator.AdapterNotInInboundList.selector);
         vm.prank(manager);
@@ -450,7 +450,7 @@ contract BridgeCoordinator_swapOutboundRemoteBridgeAdapter_Test is BridgeCoordin
     function setUp() public override {
         super.setUp();
 
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
     }
 
     function test_shouldRevert_whenCallerNotManager() public {
@@ -464,7 +464,7 @@ contract BridgeCoordinator_swapOutboundRemoteBridgeAdapter_Test is BridgeCoordin
     }
 
     function test_shouldRevert_whenAdapterNotInInboundList() public {
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, false);
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, false);
 
         vm.expectRevert(BridgeCoordinator.AdapterNotInInboundList.selector);
         vm.prank(manager);
@@ -550,7 +550,7 @@ contract BridgeCoordinator_ForceRemoveInboundOnlyLocalBridgeAdapter_Test is Brid
     }
 
     function test_shouldRemoveInboundOnlyLocalAdapter() public {
-        coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
+        coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
 
         vm.prank(emergency);
@@ -572,7 +572,7 @@ contract BridgeCoordinator_ForceRemoveInboundOnlyRemoteBridgeAdapter_Test is Bri
     }
 
     function test_shouldRemoveInboundOnlyRemoteAdapter() public {
-        coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
+        coordinator.workaround_setIsInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter, true);
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
 
         vm.prank(emergency);
