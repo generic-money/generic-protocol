@@ -5,6 +5,7 @@ import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contract
 
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
 import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
+import { BridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
@@ -155,6 +156,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         // Mock token release so SafeERC20 doesn’t revert, and assert it must
         // TODO Is this actually needed be called.
         vm.mockCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, recipient, amount), abi.encode(true));
+        vm.expectCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, recipient, amount));
 
         // Build a LayerZero packet sourced from the L2 adapter and destined for L1.
         Packet memory packet = Packet({
