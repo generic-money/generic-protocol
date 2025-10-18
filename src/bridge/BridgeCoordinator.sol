@@ -314,42 +314,6 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
     }
 
     /**
-     * @notice Removes a local bridge adapter from the inbound-only list, completely preventing its use
-     * @dev Only callable by MANAGER_ROLE. Use with caution as this will prevent any pending inbound operations from
-     * this adapter
-     * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The local bridge adapter address to remove from inbound-only list
-     */
-    function removeInboundOnlyLocalBridgeAdapter(
-        uint16 bridgeType,
-        address adapter
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
-    }
-
-    /**
-     * @notice Removes a remote bridge adapter from the inbound-only list, completely preventing its use
-     * @dev Only callable by MANAGER_ROLE. Use with caution as this will prevent any pending inbound operations from
-     * this adapter
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The remote chain ID
-     * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
-     */
-    function removeInboundOnlyRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId,
-        bytes32 adapter
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        delete bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
-    }
-
-    /**
      * @notice Emergency function to forcefully remove a local bridge adapter configuration
      * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any operations using this
      * adapter
