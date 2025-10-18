@@ -2,4 +2,9 @@
 @layerzerolabs/lz-evm-protocol-v2/=lib/layerzero-v2/packages/layerzero-v2/evm/protocol
 @layerzerolabs/lz-evm-messagelib-v2/=lib/layerzero-v2/packages/layerzero-v2/evm/messagelib
 
+@layerzerolabs/test-devtools-evm-foundry/=lib/devtools/packages/test-devtools-evm-foundry
+@layerzerolabs/lz-evm-v1-0.7/=lib/LayerZero-v1
+solidity-bytes-utils/=lib/devtools/lib/solidity-bytes-utils
+
 @openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/
+
