@@ -244,6 +244,10 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      */
     error AdapterNotInInboundList();
     /**
+     * @notice Thrown when there is no recorded failed message execution for a given message ID
+     */
+    error NoFailedMessageExecution();
+    /**
      * @notice Thrown when the rollback message data does not match a failed message
      */
     error InvalidMessageData();
@@ -318,7 +322,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
      * @param chainId The destination chain ID
      * @param originalRemoteSender The original sender address on the source chain (encoded as bytes32)
-     * @param originalRecipient The recipient address on this chain
+     * @param originalOmnichainRecipient The original recipient address on this chain (encoded as bytes32)
      * @param originalAmount The amount of shares to rollback
      * @param originalMessageId Unique identifier of the original cross-chain message
      * @param bridgeParams Protocol-specific parameters required by the bridge adapter
@@ -328,7 +332,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         uint16 bridgeType,
         uint256 chainId,
         bytes32 originalRemoteSender,
-        address originalRecipient,
+        bytes32 originalOmnichainRecipient,
         uint256 originalAmount,
         bytes32 originalMessageId,
         bytes calldata bridgeParams
@@ -345,9 +349,10 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
 
         {
             bytes memory bridgeMessageData =
-                encodeBridgeMessage(originalRemoteSender, encodeOmnichainAddress(originalRecipient), originalAmount);
-            bytes32 messageHash = _failedMessageHash(chainId, bridgeMessageData);
-            require(failedMessageExecutions[originalMessageId] == messageHash, InvalidMessageData());
+                encodeBridgeMessage(originalRemoteSender, originalOmnichainRecipient, originalAmount);
+            bytes32 failedMessageExecution = failedMessageExecutions[originalMessageId];
+            require(failedMessageExecution != bytes32(0), NoFailedMessageExecution());
+            require(failedMessageExecution == _failedMessageHash(chainId, bridgeMessageData), InvalidMessageData());
             delete failedMessageExecutions[originalMessageId];
         }
 
