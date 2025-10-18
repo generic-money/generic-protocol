@@ -95,7 +95,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         bytes memory message = abi.encode("ping");
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
 
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(message), bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, message, bridgeOptions);
 
         vm.deal(address(coordinator), nativeFee);
         vm.prank(address(coordinator));
@@ -117,7 +117,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
 
         bytes memory message = abi.encode("peer-mismatch");
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(message), bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, message, bridgeOptions);
 
         vm.deal(address(coordinator), nativeFee);
         vm.expectRevert(abi.encodeWithSelector(LayerZeroAdapter.PeersMismatch.selector, badPeer, remoteAdapterId));
@@ -145,8 +145,8 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.prank(owner);
         l1Adapter.setRemoteEndpointConfig(newChainId, newEndpointId, newRemoteAdapter);
 
-        assertEq(l1Adapter.endpointIdForChain(newChainId), newEndpointId, "endpoint id not recorded");
-        assertEq(l1Adapter.chainIdForEndpoint(newEndpointId), newChainId, "chain id reverse mapping not set");
+        assertEq(l1Adapter.chainIdToEndpointId(newChainId), newEndpointId, "endpoint id not recorded");
+        assertEq(l1Adapter.endpointIdToChainId(newEndpointId), newChainId, "chain id reverse mapping not set");
         assertEq(l1Adapter.peers(newEndpointId), newRemoteAdapter, "peer not configured");
     }
 
@@ -216,8 +216,10 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         bytes memory payload = abi.encode("fee-baseline");
         bytes memory options = bytes("");
 
+        bytes memory encodedPayload = abi.encode(payload, l1Adapter.getMessageId(CHAIN_ID_L2));
+
         MessagingParams memory params = MessagingParams({
-            dstEid: EID_L2, receiver: remoteAdapterId, message: payload, options: options, payInLzToken: false
+            dstEid: EID_L2, receiver: remoteAdapterId, message: encodedPayload, options: options, payInLzToken: false
         });
         MessagingFee memory fee = MessagingFee({ nativeFee: 0.25 ether, lzTokenFee: 0 });
         bytes memory callData = abi.encodeWithSelector(ILayerZeroEndpointV2.quote.selector, params, address(l1Adapter));
@@ -233,8 +235,10 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         bytes memory payload = abi.encode("fee-options");
         bytes memory options = buildReceiveOptions(350_000);
 
+        bytes memory encodedPayload = abi.encode(payload, l1Adapter.getMessageId(CHAIN_ID_L2));
+
         MessagingParams memory params = MessagingParams({
-            dstEid: EID_L2, receiver: remoteAdapterId, message: payload, options: options, payInLzToken: false
+            dstEid: EID_L2, receiver: remoteAdapterId, message: encodedPayload, options: options, payInLzToken: false
         });
         MessagingFee memory fee = MessagingFee({ nativeFee: 0.33 ether, lzTokenFee: 0 });
         bytes memory callData = abi.encodeWithSelector(ILayerZeroEndpointV2.quote.selector, params, address(l1Adapter));
@@ -292,7 +296,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         });
 
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, _quotePayload(abi.encode(bridgeMessage)), bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, abi.encode(bridgeMessage), bridgeOptions);
 
         vm.mockCall(
             shareToken,
@@ -405,10 +409,6 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         }
 
         assertTrue(found, "BridgedOut event not found");
-    }
-
-    function _quotePayload(bytes memory message) internal pure returns (bytes memory) {
-        return abi.encode(message, bytes32(0));
     }
 
     function _assertPacketFields(

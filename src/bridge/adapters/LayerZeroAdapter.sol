@@ -75,7 +75,9 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         require(dstEid != 0, InvalidZeroAddress());
 
         bytes32 configuredPeer = _getPeerOrRevert(dstEid);
-        require(configuredPeer == remoteAdapter, PeersMismatch(configuredPeer, remoteAdapter));
+        if (configuredPeer != remoteAdapter) {
+            revert PeersMismatch(configuredPeer, remoteAdapter);
+        }
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
@@ -112,9 +114,11 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         require(chainId != 0, InvalidZeroAddress());
         uint32 dstEid = chainIdToEndpointId[chainId];
 
+        bytes memory messagePayload = abi.encode(message, getMessageId(chainId));
+
         // If bridgeParams is 0x, combineOptions will set whatever is defined in OAppOptionsType3 for this specific
         // dstEid This allows us to define custom gas for each chain we want to call
-        return _quote(dstEid, message, combineOptions(dstEid, SEND, bridgeParams), false).nativeFee;
+        return _quote(dstEid, messagePayload, combineOptions(dstEid, SEND, bridgeParams), false).nativeFee;
     }
 
     /// @inheritdoc BaseAdapter
@@ -144,16 +148,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         emit EndpointIdConfigured(chainId, endpointId);
 
         setPeer(endpointId, remoteAdapter);
-    }
-
-    /// @notice Returns the endpoint id configured for a given chain id.
-    function endpointIdForChain(uint256 chainId) external view returns (uint32) {
-        return chainIdToEndpointId[chainId];
-    }
-
-    /// @notice Returns the chain id configured for a given endpoint id.
-    function chainIdForEndpoint(uint32 endpointId) external view returns (uint256) {
-        return endpointIdToChainId[endpointId];
     }
 
     /// @notice Resolves the ownership diamond created by inheriting both Ownable2Step (via BaseAdapter)
