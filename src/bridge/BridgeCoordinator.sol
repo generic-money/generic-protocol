@@ -243,6 +243,14 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @notice Thrown when attempting to swap inbound adapter that is not in the inbound-only list
      */
     error AdapterNotInInboundList();
+    /**
+     * @notice Thrown when the rollback message data does not match a failed message
+     */
+    error InvalidMessageData();
+    /**
+     * @notice Thrown when tryReleaseTokens is called by an external address
+     */
+    error CallerNotSelf();
 
     /**
      * @notice Constructor that disables initializers for the implementation contract
@@ -294,15 +302,64 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
         require(amount > 0, InvalidAmount());
 
-        Message memory message = Message({
-            omnichainSender: encodeOmnichainAddress(msg.sender), omnichainRecipient: remoteRecipient, amount: amount
-        });
+        bytes memory bridgeMessageData =
+            _encodeBridgeMessage(encodeOmnichainAddress(msg.sender), remoteRecipient, amount);
 
-        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, abi.encode(message), bridgeParams);
+        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, bridgeMessageData, bridgeParams);
 
         _restrictTokens(msg.sender, amount);
 
         emit BridgedOut(bridgeType, chainId, msg.sender, remoteRecipient, amount, messageId);
+    }
+
+    /**
+     * @notice Initiates a rollback of a failed inbound bridge operation
+     * @dev Validates the failed message and sends a rollback message to the source chain
+     * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
+     * @param chainId The destination chain ID
+     * @param originalRemoteSender The original sender address on the source chain (encoded as bytes32)
+     * @param originalRecipient The recipient address on this chain
+     * @param originalAmount The amount of shares to rollback
+     * @param originalMessageId Unique identifier of the original cross-chain message
+     * @param bridgeParams Protocol-specific parameters required by the bridge adapter
+     * @return rollbackMessageId Unique identifier for tracking the rollback cross-chain message
+     */
+    function rollback(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 originalRemoteSender,
+        address originalRecipient,
+        uint256 originalAmount,
+        bytes32 originalMessageId,
+        bytes calldata bridgeParams
+    )
+        external
+        payable
+        nonReentrant
+        returns (bytes32 rollbackMessageId)
+    {
+        IBridgeAdapter adapter = bridgeTypes[bridgeType].local.adapter;
+        bytes32 remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter;
+        require(address(adapter) != address(0), NoLocalBridgeAdapter());
+        require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
+
+        {
+            bytes memory bridgeMessageData =
+                _encodeBridgeMessage(originalRemoteSender, encodeOmnichainAddress(originalRecipient), originalAmount);
+            bytes32 messageHash = _failedMessageHash(chainId, bridgeMessageData);
+            require(failedMessageExecutions[originalMessageId] == messageHash, InvalidMessageData());
+            delete failedMessageExecutions[originalMessageId];
+        }
+
+        bytes memory rollbackMessageData =
+            _encodeRollbackMessage(originalMessageId, originalRemoteSender, originalAmount);
+
+        rollbackMessageId =
+            adapter.bridge{ value: msg.value }(chainId, remoteAdapter, rollbackMessageData, bridgeParams);
+
+        emit RollbackedOut(
+            bridgeType, chainId, originalRemoteSender, originalAmount, originalMessageId, rollbackMessageId
+        );
     }
 
     /**
@@ -330,14 +387,40 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         RemoteConfig storage remoteConfig = bridgeTypes[bridgeType].remote[chainId];
         require(remoteSender == remoteConfig.adapter || remoteConfig.isInboundOnly[remoteSender], OnlyRemoteAdapter());
 
+        address recipient;
+        uint256 amount;
+
         Message memory message = abi.decode(messageData, (Message));
-        address recipient = decodeOmnichainAddress(message.omnichainRecipient);
+        if (message.messageType == MessageType.ROLLBACK) {
+            RollbackMessage memory rollbackMessage = abi.decode(message.data, (RollbackMessage));
+            recipient = decodeOmnichainAddress(rollbackMessage.omnichainRecipient);
+            amount = rollbackMessage.amount;
+            emit RollbackedIn(bridgeType, chainId, recipient, amount, rollbackMessage.rollbackedMessageId, messageId);
+        } else {
+            BridgeMessage memory bridgeMessage = abi.decode(message.data, (BridgeMessage));
+            recipient = decodeOmnichainAddress(bridgeMessage.omnichainRecipient);
+            amount = bridgeMessage.amount;
+            emit BridgedIn(bridgeType, chainId, bridgeMessage.omnichainSender, recipient, amount, messageId);
+        }
+
+        try this.tryReleaseTokens(recipient, amount) { }
+        catch {
+            failedMessageExecutions[messageId] = _failedMessageHash(chainId, messageData);
+            emit MessageExecutionFailed(messageId);
+        }
+    }
+
+    /**
+     * @notice External function to attempt releasing tokens
+     * @dev Called via try/catch in settleInboundBridge to handle failures gracefully
+     * @param recipient The address from which shares are being restricted
+     * @param amount The amount of shares to restrict
+     */
+    function tryReleaseTokens(address recipient, uint256 amount) external {
+        require(msg.sender == address(this), CallerNotSelf());
         require(recipient != address(0), InvalidRecipient());
-        require(message.amount > 0, InvalidAmount());
-
-        _releaseTokens(recipient, message.amount);
-
-        emit BridgedIn(bridgeType, chainId, message.omnichainSender, recipient, message.amount, messageId);
+        require(amount > 0, InvalidAmount());
+        _releaseTokens(recipient, amount);
     }
 
     /**
@@ -579,6 +662,65 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      */
     function decodeOmnichainAddress(bytes32 oAddr) public pure returns (address) {
         return Bytes32AddressLib.toAddressFromLowBytes(oAddr);
+    }
+
+    /**
+     * @notice Encodes a BRIDGE type message for cross-chain transmission
+     * @param remoteSender The address initiating the bridge operation (encoded as bytes32)
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param amount The amount of shares to bridge
+     */
+    function _encodeBridgeMessage(
+        bytes32 remoteSender,
+        bytes32 remoteRecipient,
+        uint256 amount
+    )
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(
+            Message({
+                messageType: MessageType.BRIDGE,
+                data: abi.encode(
+                    BridgeMessage({
+                        omnichainSender: remoteSender, omnichainRecipient: remoteRecipient, amount: amount
+                    })
+                )
+            })
+        );
+    }
+
+    /**
+     * @notice Encodes a ROLLBACK type message for cross-chain transmission
+     * @param rollbackedMessageId The original message ID that is being rolled back
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param amount The amount of shares to rollback
+     */
+    function _encodeRollbackMessage(
+        bytes32 rollbackedMessageId,
+        bytes32 remoteRecipient,
+        uint256 amount
+    )
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(
+            Message({
+                messageType: MessageType.ROLLBACK,
+                data: abi.encode(
+                    RollbackMessage({
+                        rollbackedMessageId: rollbackedMessageId, omnichainRecipient: remoteRecipient, amount: amount
+                    })
+                )
+            })
+        );
+    }
+
+    function _failedMessageHash(uint256 chainId, bytes memory messageData) internal pure returns (bytes32) {
+        // forge-lint: disable-next-line(asm-keccak256)
+        return keccak256(abi.encode(chainId, messageData));
     }
 
     /**
