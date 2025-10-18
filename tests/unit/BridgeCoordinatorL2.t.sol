@@ -52,10 +52,8 @@ abstract contract BridgeCoordinatorL2Test is Test {
         vm.mockCall(share, abi.encodeWithSelector(IERC20Mintable.mint.selector), "");
         vm.mockCall(share, abi.encodeWithSelector(IERC20Mintable.burn.selector), "");
 
-        vm.startPrank(manager);
-        coordinator.setLocalBridgeAdapter(bridgeType, IBridgeAdapter(localAdapter));
-        coordinator.setRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
-        vm.stopPrank();
+        coordinator.workaround_setOutboundLocalBridgeAdapter(bridgeType, localAdapter);
+        coordinator.workaround_setOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter);
     }
 }
 

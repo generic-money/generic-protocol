@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { BridgeCoordinator } from "../../src/bridge/BridgeCoordinator.sol";
+import { BridgeCoordinator, IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
 
 contract BridgeCoordinatorHarness is BridgeCoordinator {
     function exposed_initializableStorageSlot() external pure returns (bytes32) {
         return _initializableStorageSlot();
     }
 
-    function workaround_setInboundOnlyLocalBridgeAdapter(
+    function workaround_setOutboundLocalBridgeAdapter(uint16 bridgeType, address adapter) external {
+        bridgeTypes[bridgeType].local.adapter = IBridgeAdapter(adapter);
+    }
+
+    function workaround_setOutboundRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
+        external
+    {
+        bridgeTypes[bridgeType].remote[chainId].adapter = adapter;
+    }
+
+    function workaround_setIsInboundOnlyLocalBridgeAdapter(
         uint16 bridgeType,
         address adapter,
         bool isInboundOnly
@@ -18,7 +32,7 @@ contract BridgeCoordinatorHarness is BridgeCoordinator {
         bridgeTypes[bridgeType].local.isInboundOnly[adapter] = isInboundOnly;
     }
 
-    function workaround_setInboundOnlyRemoteBridgeAdapter(
+    function workaround_setIsInboundOnlyRemoteBridgeAdapter(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 adapter,
