@@ -278,7 +278,10 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param chainId The destination chain ID
      * @param adapter The new remote bridge adapter address (encoded as bytes32)
      */
-    function swapOutboundRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyRole(MANAGER_ROLE) {
+    function swapOutboundRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+        external
+        onlyRole(MANAGER_ROLE)
+    {
         RemoteConfig storage config = bridgeTypes[bridgeType].remote[chainId];
         if (adapter != bytes32(0)) {
             require(config.isInboundOnly[adapter], AdapterNotInInboundList());
