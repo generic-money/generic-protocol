@@ -173,9 +173,7 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
                 IBridgeAdapter.bridge.selector,
                 remoteChainId,
                 remoteAdapter,
-                abi.encode(
-                    BridgeCoordinator.BridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount)
-                ),
+                coordinator.encodeBridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount),
                 bridgeParams
             )
         );
@@ -210,8 +208,8 @@ contract BridgeCoordinator_Bridge_Test is BridgeCoordinatorTest {
     }
 }
 
-contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
-    bytes messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, bytes32(uint256(uint160(recipient))), 500));
+abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
+    bytes messageData;
 
     function test_shouldRevert_whenCallerNotLocalAdapter_whenCallerNotInboundAdapter() public {
         address badCaller = makeAddr("badCaller");
@@ -248,30 +246,47 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
         vm.prank(localAdapter);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, inboundOnlyRemoteAdapter, messageData, messageId);
     }
+}
 
-    function test_shouldRevert_whenRecipientIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, bytes32(0), 500));
+contract BridgeCoordinator_SettleInboundBridge_BridgeMessage_Test is BridgeCoordinator_SettleInboundBridge_Test {
+    function setUp() public override {
+        super.setUp();
 
-        vm.expectRevert(BridgeCoordinator.InvalidRecipient.selector);
-        vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        messageData = coordinator.encodeBridgeMessage(remoteSender, bytes32(uint256(uint160(recipient))), 500);
     }
 
-    function test_shouldRevert_whenAmountIsZero() public {
-        messageData = abi.encode(BridgeCoordinator.BridgeMessage(remoteSender, remoteRecipient, 0));
+    function test_shouldStoreFailedMessage_whenRecipientIsZero() public {
+        messageData = coordinator.encodeBridgeMessage(remoteSender, bytes32(0), 500);
 
-        vm.expectRevert(BridgeCoordinator.InvalidAmount.selector);
+        vm.expectEmit();
+        emit BridgeCoordinator.MessageExecutionFailed(messageId);
+
         vm.prank(localAdapter);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+
+        bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
+        assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
+    }
+
+    function test_shouldStoreFailedMessage_whenAmountIsZero() public {
+        messageData = coordinator.encodeBridgeMessage(remoteSender, remoteRecipient, 0);
+
+        vm.expectEmit();
+        emit BridgeCoordinator.MessageExecutionFailed(messageId);
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+
+        bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
+        assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
     }
 
     function testFuzz_shouldUnlockTokens(address _recipient, uint256 amount) public {
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        messageData = abi.encode(
-            BridgeCoordinator.BridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
-        );
+        messageData =
+            coordinator.encodeBridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount);
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 
@@ -282,6 +297,65 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     function test_shouldEmit_BridgedIn() public {
         vm.expectEmit();
         emit BridgeCoordinator.BridgedIn(bridgeType, remoteChainId, remoteSender, recipient, 500, messageId);
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+}
+
+contract BridgeCoordinator_SettleInboundBridge_RollbackMessage_Test is BridgeCoordinator_SettleInboundBridge_Test {
+    bytes32 originalMessageId = keccak256("originalMessageId");
+
+    function setUp() public override {
+        super.setUp();
+
+        messageData =
+            coordinator.encodeRollbackMessage(originalMessageId, coordinator.encodeOmnichainAddress(recipient), 500);
+    }
+
+    function test_shouldStoreFailedMessage_whenRecipientIsZero() public {
+        messageData = coordinator.encodeRollbackMessage(originalMessageId, bytes32(0), 500);
+
+        vm.expectEmit();
+        emit BridgeCoordinator.MessageExecutionFailed(messageId);
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+
+        bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
+        assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
+    }
+
+    function test_shouldStoreFailedMessage_whenAmountIsZero() public {
+        messageData = coordinator.encodeRollbackMessage(originalMessageId, remoteRecipient, 0);
+
+        vm.expectEmit();
+        emit BridgeCoordinator.MessageExecutionFailed(messageId);
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+
+        bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
+        assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
+    }
+
+    function testFuzz_shouldUnlockTokens(address _recipient, uint256 amount) public {
+        vm.assume(_recipient != address(0));
+        vm.assume(amount > 0);
+
+        messageData = coordinator.encodeRollbackMessage(
+            originalMessageId, coordinator.encodeOmnichainAddress(_recipient), amount
+        );
+
+        vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
+
+        vm.prank(localAdapter);
+        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+    }
+
+    function test_shouldEmit_RollbackedIn() public {
+        vm.expectEmit();
+        emit BridgeCoordinator.RollbackedIn(bridgeType, remoteChainId, recipient, 500, originalMessageId, messageId);
 
         vm.prank(localAdapter);
         coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
