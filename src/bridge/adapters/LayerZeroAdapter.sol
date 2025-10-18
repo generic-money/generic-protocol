@@ -29,8 +29,10 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      */
     event MessageGuidRecorded(bytes32 indexed messageId, bytes32 indexed guid, uint256 indexed chainId, uint32 endpointId);
 
-    // TODO: Add nastec comments
-    error PeersMissmatch(bytes32 configuredPeer, bytes32 coordinatorAdapter);
+    /// @notice Thrown when the coordinator-provided remote adapter does not match the LayerZero peer configuration.
+    /// @param configuredPeer The peer address registered in LayerZero's endpoint for the destination.
+    /// @param coordinatorAdapter The adapter identifier supplied by the BridgeCoordinator call.
+    error PeersMismatch(bytes32 configuredPeer, bytes32 coordinatorAdapter);
 
     /**
      * @notice The unique identifier for the bridge protocol this adapter implements
@@ -72,7 +74,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         // TODO: Maybe there's a way to unify the peers with our Coordinator remoteAdapter
         bytes32 configuredPeer = _getPeerOrRevert(dstEid);
-        require(configuredPeer == remoteAdapter, PeersMissmatch(configuredPeer, remoteAdapter));
+        require(configuredPeer == remoteAdapter, PeersMismatch(configuredPeer, remoteAdapter));
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
