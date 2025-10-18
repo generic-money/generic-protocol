@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { LineaBridgeAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
+import { LineaBridgeAdapter, BaseAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { ILineaBridgeAdapter } from "../../src/interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
@@ -17,6 +17,10 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
     bytes public lastMessage;
     bytes32 public lastMessageId;
     uint256 public settleInboundCount;
+
+    receive() external payable { }
+
+    mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
 
     function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable override returns (bytes32) {
         revert("bridge: not implemented");
@@ -38,6 +42,15 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
         lastMessage = message;
         lastMessageId = messageId;
         settleInboundCount++;
+
+        bytes32 expectedRemote = remoteBridgeAdapters[bridgeType][chainId];
+        if (expectedRemote != bytes32(0)) {
+            require(remoteSender == expectedRemote, "Mock: remote adapter mismatch");
+        }
+    }
+
+    function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external {
+        remoteBridgeAdapters[bridgeType][chainId] = adapter;
     }
 }
 
@@ -90,11 +103,13 @@ contract LineaBridgeAdapterTest is Test {
         coordinator = new MockBridgeCoordinator();
         adapter = new LineaBridgeAdapter(IBridgeCoordinator(address(coordinator)), admin);
         messageService = new MockMessageService();
+
+        coordinator.setRemoteBridgeAdapter(BRIDGE_TYPE, L2_CHAIN_ID, REMOTE_ADAPTER);
     }
 
     function _registerMessageService(uint256 chainId, MockMessageService svc) internal {
         vm.prank(admin);
-        adapter.setMessageService(IMessageService(address(svc)), chainId);
+        adapter.setMessageService(address(svc), chainId);
     }
 
     function test_constructor_revertsWhenAdminZero() public {
@@ -108,34 +123,34 @@ contract LineaBridgeAdapterTest is Test {
 
     function test_setMessageService_revertsWhenCallerNotOwner() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
-        adapter.setMessageService(IMessageService(address(messageService)), L2_CHAIN_ID);
+        adapter.setMessageService(address(messageService), L2_CHAIN_ID);
     }
 
     function test_setMessageService_revertsOnZeroAddress() public {
         vm.prank(admin);
-        vm.expectRevert(LineaBridgeAdapter.InvalidZeroAddress.selector);
-        adapter.setMessageService(IMessageService(address(0)), L2_CHAIN_ID);
+        vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
+        adapter.setMessageService(address(0), L2_CHAIN_ID);
     }
 
     function test_setMessageService_updatesMappingsAndEmitsEvent() public {
         vm.expectEmit(true, true, true, true);
-        emit LineaBridgeAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(0), address(messageService));
+        emit BaseAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(0), address(messageService));
 
         vm.prank(admin);
-        adapter.setMessageService(IMessageService(address(messageService)), L2_CHAIN_ID);
+        adapter.setMessageService(address(messageService), L2_CHAIN_ID);
 
         assertEq(address(adapter.chainIdToMessageService(L2_CHAIN_ID)), address(messageService));
-        assertEq(adapter.messageServiceToChainId(IMessageService(address(messageService))), L2_CHAIN_ID);
+        assertEq(adapter.messageServiceToChainId(address(messageService)), L2_CHAIN_ID);
 
         MockMessageService replacement = new MockMessageService();
         vm.expectEmit(true, true, true, true);
-        emit LineaBridgeAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(messageService), address(replacement));
+        emit BaseAdapter.MessageServiceConfigured(L2_CHAIN_ID, address(messageService), address(replacement));
 
         vm.prank(admin);
-        adapter.setMessageService(IMessageService(address(replacement)), L2_CHAIN_ID);
+        adapter.setMessageService(address(replacement), L2_CHAIN_ID);
 
         assertEq(address(adapter.chainIdToMessageService(L2_CHAIN_ID)), address(replacement));
-        assertEq(adapter.messageServiceToChainId(IMessageService(address(replacement))), L2_CHAIN_ID);
+        assertEq(adapter.messageServiceToChainId(address(replacement)), L2_CHAIN_ID);
     }
 
     function test_setMessageService_revokesPreviousService() public {
@@ -143,19 +158,19 @@ contract LineaBridgeAdapterTest is Test {
 
         MockMessageService replacement = new MockMessageService();
         vm.prank(admin);
-        adapter.setMessageService(IMessageService(address(replacement)), L2_CHAIN_ID);
+        adapter.setMessageService(address(replacement), L2_CHAIN_ID);
 
         bytes memory messageData = abi.encodePacked(uint256(1));
         bytes32 messageId = keccak256(abi.encodePacked(uint256(1)));
 
-        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        vm.expectRevert(BaseAdapter.UnauthorizedCaller.selector);
         vm.prank(address(messageService));
         adapter.settleInboundBridge(messageData, messageId);
     }
 
     function test_bridge_revertsWhenCallerNotCoordinator() public {
         bytes memory payload = abi.encodePacked(uint256(123));
-        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        vm.expectRevert(BaseAdapter.UnauthorizedCaller.selector);
         adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
     }
 
@@ -194,7 +209,7 @@ contract LineaBridgeAdapterTest is Test {
         bytes memory messageData = abi.encodePacked(uint256(1));
         bytes32 messageId = bytes32(uint256(1));
 
-        vm.expectRevert(LineaBridgeAdapter.UnauthorizedCaller.selector);
+        vm.expectRevert(BaseAdapter.UnauthorizedCaller.selector);
         vm.prank(makeAddr("randomService"));
         adapter.settleInboundBridge(messageData, messageId);
     }
@@ -202,7 +217,7 @@ contract LineaBridgeAdapterTest is Test {
     function test_settleInboundBridge_notifiesCoordinator() public {
         _registerMessageService(L2_CHAIN_ID, messageService);
 
-        address remoteSender = makeAddr("remote");
+        address remoteSender = address(uint160(uint256(REMOTE_ADAPTER)));
         messageService.setSender(remoteSender);
 
         bytes memory messageData = abi.encode(
