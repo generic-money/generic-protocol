@@ -21,8 +21,8 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { Packet } from "@layerzerolabs/lz-evm-protocol-v2/contracts/interfaces/ISendLib.sol";
 
 contract LayerZeroAdapterHarness is LayerZeroAdapter {
-    constructor(IBridgeCoordinator coordinator, address owner, address endpoint, address delegate)
-        LayerZeroAdapter(coordinator, owner, endpoint, delegate)
+    constructor(IBridgeCoordinator coordinator, address owner, address endpoint)
+        LayerZeroAdapter(coordinator, owner, endpoint)
     { }
 
     function exposedLzReceive(
@@ -45,7 +45,6 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
     BridgeCoordinatorHarness internal coordinator;
 
     address internal owner = makeAddr("owner");
-    address internal delegate = makeAddr("delegate");
     address internal shareToken = makeAddr("shareToken");
 
     uint16 internal constant EID_L1 = 1;
@@ -67,10 +66,10 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         coordinator.initialize(shareToken, owner);
 
         l1Adapter =
-            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L1], delegate);
+            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L1]);
 
         l2Adapter =
-            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L2], delegate);
+            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L2]);
 
         remoteAdapterId = bytes32(uint256(uint160(address(l2Adapter))));
 

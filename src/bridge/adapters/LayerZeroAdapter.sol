@@ -55,9 +55,9 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      */
     mapping(uint32 eid => uint256 chainId) public endpointIdToChainId;
 
-    constructor(IBridgeCoordinator _coordinator, address owner, address endpoint, address delegate)
+    constructor(IBridgeCoordinator _coordinator, address owner, address endpoint)
         BaseAdapter(_coordinator, owner)
-        OApp(endpoint, delegate)
+        OApp(endpoint, owner)
     { }
 
     /// @inheritdoc BaseAdapter
@@ -82,15 +82,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), payable(msg.sender));
     }
-
-    // ──────────────────────────────────────────────────────────────────────────────
-    // 2. Receive business logic
-    //
-    // Override _lzReceive to decode the incoming bytes and apply your logic.
-    // The base OAppReceiver.lzReceive ensures:
-    //   • Only the LayerZero Endpoint can call this method
-    //   • The sender is a registered peer (peers[srcEid] == origin.sender)
-    // ──────────────────────────────────────────────────────────────────────────────
 
     /// @notice Invoked by OAppReceiver when EndpointV2.lzReceive is called
     /// @dev   _origin    Metadata (source chain, sender address, nonce)
