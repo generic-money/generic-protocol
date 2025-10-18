@@ -389,7 +389,7 @@ contract BridgeCoordinator_SwapOutboundLocalBridgeAdapter_Test is BridgeCoordina
         coordinator.workaround_setInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter, true);
     }
 
-    function test_shouldRevert_whenCallerNotOwner() public {
+    function test_shouldRevert_whenCallerNotManager() public {
         address caller = makeAddr("notManager");
 
         vm.expectRevert(
@@ -424,7 +424,7 @@ contract BridgeCoordinator_SwapOutboundLocalBridgeAdapter_Test is BridgeCoordina
         assertEq(address(coordinator.localBridgeAdapter(bridgeType)), localAdapter);
         assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.swapOutboundLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
 
         assertEq(address(coordinator.localBridgeAdapter(bridgeType)), address(0));
@@ -441,8 +441,8 @@ contract BridgeCoordinator_swapOutboundRemoteBridgeAdapter_Test is BridgeCoordin
         coordinator.workaround_setInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter, true);
     }
 
-    function test_shouldRevert_whenCallerNotOwner() public {
-        address caller = makeAddr("notOwner");
+    function test_shouldRevert_whenCallerNotManager() public {
+        address caller = makeAddr("notManager");
 
         vm.expectRevert(
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
@@ -464,7 +464,7 @@ contract BridgeCoordinator_swapOutboundRemoteBridgeAdapter_Test is BridgeCoordin
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.swapOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
 
         assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), newAdapter);
@@ -476,7 +476,7 @@ contract BridgeCoordinator_swapOutboundRemoteBridgeAdapter_Test is BridgeCoordin
         assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), remoteAdapter);
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
 
-        vm.prank(owner);
+        vm.prank(manager);
         coordinator.swapOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));
 
         assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), bytes32(0));
