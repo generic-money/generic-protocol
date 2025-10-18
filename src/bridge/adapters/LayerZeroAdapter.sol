@@ -75,9 +75,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         require(dstEid != 0, InvalidZeroAddress());
 
         bytes32 configuredPeer = _getPeerOrRevert(dstEid);
-        if (configuredPeer != remoteAdapter) {
-            revert PeersMismatch(configuredPeer, remoteAdapter);
-        }
+        require(configuredPeer == remoteAdapter, PeersMismatch(configuredPeer, remoteAdapter));
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
@@ -157,6 +155,9 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         Ownable2Step.transferOwnership(newOwner);
     }
 
+    /// @notice Resolves the ownership diamond created by inheriting both Ownable2Step (via BaseAdapter)
+    ///         and Ownable (via OAppOptionsType3). The overrides forward control to Ownable2Step so the
+    ///         coordinator keeps its two-step ownership semantics while remaining compatible with OApp.
     function _transferOwnership(address newOwner) internal override(Ownable2Step, Ownable) {
         Ownable2Step._transferOwnership(newOwner);
     }

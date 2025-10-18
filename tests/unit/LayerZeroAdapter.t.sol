@@ -65,11 +65,9 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.store(address(coordinator), coordinator.exposed_initializableStorageSlot(), bytes32(0));
         coordinator.initialize(shareToken, owner);
 
-        l1Adapter =
-            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L1]);
+        l1Adapter = new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L1]);
 
-        l2Adapter =
-            new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L2]);
+        l2Adapter = new LayerZeroAdapterHarness(IBridgeCoordinator(address(coordinator)), owner, endpoints[EID_L2]);
 
         remoteAdapterId = bytes32(uint256(uint160(address(l2Adapter))));
 
@@ -77,11 +75,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         coordinator.setLocalBridgeAdapter(BRIDGE_TYPE, l1Adapter);
         coordinator.setRemoteBridgeAdapter(BRIDGE_TYPE, CHAIN_ID_L2, remoteAdapterId);
         l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, EID_L2, remoteAdapterId);
-        l2Adapter.setRemoteEndpointConfig(
-            CHAIN_ID_L2,
-            EID_L1,
-            bytes32(uint256(uint160(address(l1Adapter))))
-        );
+        l2Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, EID_L1, bytes32(uint256(uint160(address(l1Adapter)))));
         vm.stopPrank();
     }
 
