@@ -1,4 +1,7 @@
 {
+  "lib/LayerZero-v1": {
+    "rev": "a1fb11a3b9c0ac449291816e71eacede4e36613e"
+  },
   "lib/LayerZero-v2": {
     "rev": "3801b9929281261b907eb3482a82364ad00d7868"
   },
