@@ -125,12 +125,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     }
 
     /**
-     * @notice Registers the LayerZero endpoint identifier for a specific chain.
-     * @dev Minimal helper to unblock adapter wiring; additional validation can be layered later.
-     * @param chainId The canonical chain identifier recognised by the coordinator.
-     * @param endpointId The LayerZero endpoint id that should be used when bridging to that chain.
-     */
-    /**
      * @notice Convenience helper to configure the endpoint id and LayerZero peer in a single call.
      * @param chainId Canonical chain identifier managed by the coordinator.
      * @param endpointId LayerZero endpoint id used to reach the remote chain.
