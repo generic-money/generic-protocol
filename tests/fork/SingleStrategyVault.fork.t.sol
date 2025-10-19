@@ -79,7 +79,8 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         vm.stopPrank();
 
         assertEq(USDC.balanceOf(address(vault)), unallocatedDeposit);
-        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, maxErrorDelta); // strategy rounds down
+        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, maxErrorDelta); // strategy rounds
+            // down
 
         vm.expectCall(
             address(USDC_STRATEGY),
