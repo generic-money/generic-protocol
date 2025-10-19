@@ -121,6 +121,10 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @notice Thrown when attempting to swap inbound adapter that is not in the inbound-only list
      */
     error AdapterNotInInboundList();
+    /**
+     * @notice Thrown when a native withdrawal fails
+     */
+    error NativeWithdrawFailed();
 
     /**
      * @notice Constructor that disables initializers for the implementation contract
@@ -439,6 +443,17 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         returns (bool)
     {
         return bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
+    }
+
+    /**
+     * @notice Withdraws native currency held by the coordinator.
+     * @param to Recipient address that will receive the withdrawn ETH.
+     * @param amount Amount of native currency to transfer.
+     */
+    function withdrawNative(address to, uint256 amount) external onlyRole(MANAGER_ROLE) {
+        if (to == address(0)) revert InvalidRecipient();
+        (bool success,) = payable(to).call{ value: amount }("");
+        if (!success) revert NativeWithdrawFailed();
     }
 
     /**

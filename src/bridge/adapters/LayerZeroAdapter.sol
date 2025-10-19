@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
+import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { OApp, Origin, MessagingFee } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { OAppOptionsType3 } from "@layerzerolabs/oapp-evm/contracts/oapp/libs/OAppOptionsType3.sol";
 import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
@@ -79,8 +80,22 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
+        // We can only refund when the message provides the omnichainSender
+        address refundAddress = _resolveRefundAddress(message);
 
-        _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), payable(msg.sender));
+        _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), refundAddress);
+    }
+
+    /// @notice Determines the recipient for leftover native currency refunds from LayerZero.
+    /// @param message ABI-encoded bridge payload supplied by the coordinator.
+    /// @return Address that should receive the refund; falls back to `msg.sender` if decoding yields zero.
+    function _resolveRefundAddress(bytes calldata message) internal view returns (address) {
+      // If message is malformed we can't refund
+        if (message.length < 96) return msg.sender;
+
+        IBridgeCoordinator.Message memory decoded = abi.decode(message, (IBridgeCoordinator.Message));
+        address refundAddress = Bytes32AddressLib.toAddressFromLowBytes(decoded.omnichainSender);
+        return refundAddress == address(0) ? msg.sender : refundAddress;
     }
 
     /// @notice Invoked by OAppReceiver when EndpointV2.lzReceive is called
