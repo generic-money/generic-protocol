@@ -23,14 +23,18 @@ contract BridgeCoordinator is BaseBridgeCoordinator, AdapterManager, EmergencyMa
      * @param destChainId The destination chain ID
      * @param messageId Unique identifier for tracking the cross-chain message
      */
-    event MessageOut(uint16 bridgeType, uint256 destChainId, bytes32 indexed messageId, bytes messageData);
+    event MessageOut(
+        uint16 indexed bridgeType, uint256 indexed destChainId, bytes32 indexed messageId, bytes messageData
+    );
     /**
      * @notice Emitted when a cross-chain message is received
      * @param bridgeType The type of bridge protocol used for the operation
      * @param srcChainId The source chain ID
      * @param messageId Unique identifier for tracking the cross-chain message
      */
-    event MessageIn(uint16 bridgeType, uint256 srcChainId, bytes32 indexed messageId, bytes messageData);
+    event MessageIn(
+        uint16 indexed bridgeType, uint256 indexed srcChainId, bytes32 indexed messageId, bytes messageData
+    );
     /**
      * @notice Emitted when execution of an inbound message fails
      * @param messageId Unique identifier for tracking the failed message
