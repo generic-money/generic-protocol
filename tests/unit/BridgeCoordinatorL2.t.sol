@@ -36,7 +36,7 @@ abstract contract BridgeCoordinatorL2Test is Test {
         _resetInitializableStorageSlot();
         coordinator.initialize(share, admin);
 
-        managerRole = coordinator.MANAGER_ROLE();
+        managerRole = coordinator.ADAPTER_MANAGER_ROLE();
         vm.prank(admin);
         coordinator.grantRole(managerRole, manager);
 
