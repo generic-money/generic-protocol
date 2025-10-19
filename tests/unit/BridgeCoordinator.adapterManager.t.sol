@@ -79,10 +79,16 @@ contract BridgeCoordinator_AdapterManager_SetIsInboundOnlyLocalBridgeAdapter_Tes
         );
         vm.mockCall(_newAdapter, abi.encodeWithSelector(IBridgeAdapter.bridgeType.selector), abi.encode(_bridgeType));
 
+        vm.expectEmit();
+        emit AdapterManager.LocalInboundOnlyBridgeAdapterUpdated(_bridgeType, _newAdapter, true);
+
         vm.prank(manager);
         coordinator.setIsInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), true);
 
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(_bridgeType, _newAdapter));
+
+        vm.expectEmit();
+        emit AdapterManager.LocalInboundOnlyBridgeAdapterUpdated(_bridgeType, _newAdapter, false);
 
         vm.prank(manager);
         coordinator.setIsInboundOnlyLocalBridgeAdapter(_bridgeType, IBridgeAdapter(_newAdapter), false);
@@ -116,10 +122,16 @@ contract BridgeCoordinator_AdapterManager_SetIsInboundOnlyRemoteBridgeAdapter_Te
         vm.assume(_newAdapter != address(0));
         newAdapter = bytes32(uint256(uint160(_newAdapter)));
 
+        vm.expectEmit();
+        emit AdapterManager.RemoteInboundOnlyBridgeAdapterUpdated(_bridgeType, _chainId, newAdapter, true);
+
         vm.prank(manager);
         coordinator.setIsInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, true);
 
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter));
+
+        vm.expectEmit();
+        emit AdapterManager.RemoteInboundOnlyBridgeAdapterUpdated(_bridgeType, _chainId, newAdapter, false);
 
         vm.prank(manager);
         coordinator.setIsInboundOnlyRemoteBridgeAdapter(_bridgeType, _chainId, newAdapter, false);
@@ -160,6 +172,13 @@ contract BridgeCoordinator_AdapterManager_SwapOutboundLocalBridgeAdapter_Test is
         assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
         assertTrue(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, newAdapter));
 
+        vm.expectEmit();
+        emit AdapterManager.LocalInboundOnlyBridgeAdapterUpdated(bridgeType, newAdapter, false);
+        vm.expectEmit();
+        emit AdapterManager.LocalInboundOnlyBridgeAdapterUpdated(bridgeType, localAdapter, true);
+        vm.expectEmit();
+        emit AdapterManager.LocalOutboundBridgeAdapterUpdated(bridgeType, newAdapter);
+
         vm.prank(manager);
         coordinator.swapOutboundLocalBridgeAdapter(bridgeType, IBridgeAdapter(newAdapter));
 
@@ -171,6 +190,11 @@ contract BridgeCoordinator_AdapterManager_SwapOutboundLocalBridgeAdapter_Test is
     function test_shouldRemoveAdapter() public {
         assertEq(address(coordinator.localBridgeAdapter(bridgeType)), localAdapter);
         assertFalse(coordinator.isInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter));
+
+        vm.expectEmit();
+        emit AdapterManager.LocalInboundOnlyBridgeAdapterUpdated(bridgeType, localAdapter, true);
+        vm.expectEmit();
+        emit AdapterManager.LocalOutboundBridgeAdapterUpdated(bridgeType, address(0));
 
         vm.prank(manager);
         coordinator.swapOutboundLocalBridgeAdapter(bridgeType, IBridgeAdapter(address(0)));
@@ -214,6 +238,13 @@ contract BridgeCoordinator_AdapterManager_SwapOutboundRemoteBridgeAdapter_Test i
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
         assertTrue(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter));
 
+        vm.expectEmit();
+        emit AdapterManager.RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, remoteChainId, newAdapter, false);
+        vm.expectEmit();
+        emit AdapterManager.RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, remoteChainId, remoteAdapter, true);
+        vm.expectEmit();
+        emit AdapterManager.RemoteOutboundBridgeAdapterUpdated(bridgeType, remoteChainId, newAdapter);
+
         vm.prank(manager);
         coordinator.swapOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, newAdapter);
 
@@ -225,6 +256,11 @@ contract BridgeCoordinator_AdapterManager_SwapOutboundRemoteBridgeAdapter_Test i
     function test_shouldRemoveAdapter() public {
         assertEq(coordinator.remoteBridgeAdapter(bridgeType, remoteChainId), remoteAdapter);
         assertFalse(coordinator.isInboundOnlyRemoteBridgeAdapter(bridgeType, remoteChainId, remoteAdapter));
+
+        vm.expectEmit();
+        emit AdapterManager.RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, remoteChainId, remoteAdapter, true);
+        vm.expectEmit();
+        emit AdapterManager.RemoteOutboundBridgeAdapterUpdated(bridgeType, remoteChainId, bytes32(0));
 
         vm.prank(manager);
         coordinator.swapOutboundRemoteBridgeAdapter(bridgeType, remoteChainId, bytes32(0));

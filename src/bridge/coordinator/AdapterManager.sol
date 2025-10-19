@@ -10,6 +10,39 @@ abstract contract AdapterManager is BaseBridgeCoordinator {
     bytes32 public constant ADAPTER_MANAGER_ROLE = keccak256("ADAPTER_MANAGER_ROLE");
 
     /**
+     * @notice Emitted when a local bridge adapter's inbound-only status is updated
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The local bridge adapter address
+     * @param isInboundOnly Whether the adapter is inbound-only (true) or not (false)
+     */
+    event LocalInboundOnlyBridgeAdapterUpdated(uint16 indexed bridgeType, address indexed adapter, bool isInboundOnly);
+    /**
+     * @notice Emitted when a remote bridge adapter's inbound-only status is updated
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The remote chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32)
+     * @param isInboundOnly Whether the adapter is inbound-only (true) or not (false)
+     */
+    event RemoteInboundOnlyBridgeAdapterUpdated(
+        uint16 indexed bridgeType, uint256 indexed chainId, bytes32 indexed adapter, bool isInboundOnly
+    );
+    /**
+     * @notice Emitted when the outbound local bridge adapter is updated
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The new local bridge adapter address
+     */
+    event LocalOutboundBridgeAdapterUpdated(uint16 indexed bridgeType, address indexed adapter);
+    /**
+     * @notice Emitted when the outbound remote bridge adapter is updated
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The remote chain ID
+     * @param adapter The new remote bridge adapter address (encoded as bytes32)
+     */
+    event RemoteOutboundBridgeAdapterUpdated(
+        uint16 indexed bridgeType, uint256 indexed chainId, bytes32 indexed adapter
+    );
+
+    /**
      * @notice Thrown when bridge adapter's coordinator doesn't match this contract
      */
     error CoordinatorMismatch();
@@ -45,6 +78,7 @@ abstract contract AdapterManager is BaseBridgeCoordinator {
             require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
         }
         bridgeTypes[bridgeType].local.isInboundOnly[address(adapter)] = isInboundOnly;
+        emit LocalInboundOnlyBridgeAdapterUpdated(bridgeType, address(adapter), isInboundOnly);
     }
 
     /**
@@ -66,6 +100,7 @@ abstract contract AdapterManager is BaseBridgeCoordinator {
         onlyRole(ADAPTER_MANAGER_ROLE)
     {
         bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter] = isInboundOnly;
+        emit RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, chainId, adapter, isInboundOnly);
     }
 
     /**
@@ -85,12 +120,15 @@ abstract contract AdapterManager is BaseBridgeCoordinator {
         if (address(adapter) != address(0)) {
             require(config.isInboundOnly[address(adapter)], AdapterNotInInboundList());
             config.isInboundOnly[address(adapter)] = false;
+            emit LocalInboundOnlyBridgeAdapterUpdated(bridgeType, address(adapter), false);
         }
         address oldAdapter = address(config.adapter);
         if (oldAdapter != address(0)) {
             config.isInboundOnly[oldAdapter] = true;
+            emit LocalInboundOnlyBridgeAdapterUpdated(bridgeType, oldAdapter, true);
         }
         config.adapter = adapter;
+        emit LocalOutboundBridgeAdapterUpdated(bridgeType, address(adapter));
     }
 
     /**
@@ -113,11 +151,14 @@ abstract contract AdapterManager is BaseBridgeCoordinator {
         if (adapter != bytes32(0)) {
             require(config.isInboundOnly[adapter], AdapterNotInInboundList());
             config.isInboundOnly[adapter] = false;
+            emit RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, chainId, adapter, false);
         }
         bytes32 oldAdapter = config.adapter;
         if (oldAdapter != bytes32(0)) {
             config.isInboundOnly[oldAdapter] = true;
+            emit RemoteInboundOnlyBridgeAdapterUpdated(bridgeType, chainId, oldAdapter, true);
         }
         config.adapter = adapter;
+        emit RemoteOutboundBridgeAdapterUpdated(bridgeType, chainId, adapter);
     }
 }
