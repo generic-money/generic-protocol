@@ -152,7 +152,10 @@ contract Controller_VaultLimitsLogic_MaxDeposit_Test is Controller_VaultLimitsLo
         assertEq(controller.exposed_maxDepositLimit(thisVault), type(uint256).max);
     }
 
-    function testFuzz_shouldNotRevertWithAnyValidInputs(uint16 thisMaxProportionality, uint16 otherMinProportionality)
+    function testFuzz_shouldNotRevertWithAnyValidInputs(
+        uint16 thisMaxProportionality,
+        uint16 otherMinProportionality
+    )
         public
     {
         thisMaxProportionality = uint16(bound(thisMaxProportionality, 0, MAX_BPS));
@@ -244,7 +247,10 @@ contract Controller_VaultLimitsLogic_MaxWithdraw_Test is Controller_VaultLimitsL
         assertEq(controller.exposed_maxWithdrawLimit(thisVault), 200e18);
     }
 
-    function testFuzz_shouldNotReturnMoreThanVaultAssets(uint16 thisMinProportionality, uint16 otherMaxProportionality)
+    function testFuzz_shouldNotReturnMoreThanVaultAssets(
+        uint16 thisMinProportionality,
+        uint16 otherMaxProportionality
+    )
         public
     {
         thisMinProportionality = uint16(bound(thisMinProportionality, 0, MAX_BPS));
@@ -467,7 +473,14 @@ contract Controller_VaultLimitsLogic_VaultAssetsDeltaToHitProportionality_Test i
         );
     }
 
-    function testFuzz_shouldReturnCorrectChange(uint16 limit, uint256 _vaultAssets, uint256 _totalAssets) public view {
+    function testFuzz_shouldReturnCorrectChange(
+        uint16 limit,
+        uint256 _vaultAssets,
+        uint256 _totalAssets
+    )
+        public
+        view
+    {
         limit = uint16(bound(limit, 1, 9999));
         _totalAssets = bound(_totalAssets, 1, type(uint256).max / 1e10);
         _vaultAssets = bound(_vaultAssets, 0, _totalAssets - 1);
@@ -542,7 +555,14 @@ contract Controller_VaultLimitsLogic_TotalAssetsDeltaToHitProportionality_Test i
         );
     }
 
-    function testFuzz_shouldReturnCorrectChange(uint16 limit, uint256 _vaultAssets, uint256 _totalAssets) public view {
+    function testFuzz_shouldReturnCorrectChange(
+        uint16 limit,
+        uint256 _vaultAssets,
+        uint256 _totalAssets
+    )
+        public
+        view
+    {
         limit = uint16(bound(limit, 1, 9999));
         _totalAssets = bound(_totalAssets, 1, type(uint256).max / 1e10);
         _vaultAssets = bound(_vaultAssets, 1, _totalAssets);

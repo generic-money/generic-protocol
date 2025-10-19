@@ -66,7 +66,12 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @param swapperData Additional data required by the swapper for the token swap
      * @return assets The amount of vault assets received from selling the rewards
      */
-    function sellRewards(address vault, address rewardAsset, uint256 minAmountOut, bytes calldata swapperData)
+    function sellRewards(
+        address vault,
+        address rewardAsset,
+        uint256 minAmountOut,
+        bytes calldata swapperData
+    )
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)
@@ -90,7 +95,10 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @param rewardAsset The address of the reward token to claim
      * @return rewards The amount of reward tokens claimed and transferred
      */
-    function claimRewards(address vault, address rewardAsset)
+    function claimRewards(
+        address vault,
+        address rewardAsset
+    )
         external
         nonReentrant
         onlyRole(REWARDS_MANAGER_ROLE)
@@ -112,7 +120,14 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @return rewards The amount of reward tokens available in the vault
      * @return vaultAsset The address of the vault's primary asset (for cache purposes)
      */
-    function _rewards(address vault, address rewardAsset) internal view returns (uint256 rewards, address vaultAsset) {
+    function _rewards(
+        address vault,
+        address rewardAsset
+    )
+        internal
+        view
+        returns (uint256 rewards, address vaultAsset)
+    {
         require(isVault(vault), Reward_InvalidVault());
         require(isRewardAsset[rewardAsset], Reward_NotRewardAsset());
         vaultAsset = IControlledVault(vault).asset();

@@ -375,7 +375,12 @@ contract Controller_PreviewDeposit_Test is ControllerTest {
         controller.previewDeposit(1000e18);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -384,7 +389,12 @@ contract Controller_PreviewDeposit_Test is ControllerTest {
         assertEq(controller.previewDeposit(normalizedAssets), normalizedAssets);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 0.01e8, 1e8 - 1);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -558,7 +568,10 @@ contract Controller_PreviewRedeem_Test is ControllerTest {
         controller.previewRedeem(1000e18);
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, type(uint256).max / 1e20);
@@ -570,7 +583,10 @@ contract Controller_PreviewRedeem_Test is ControllerTest {
         assertEq(controller.previewRedeem(shares), shares);
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceLessThanOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceLessThanOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, type(uint256).max / 1e20);
@@ -587,7 +603,10 @@ contract Controller_PreviewRedeem_Test is ControllerTest {
         // allow 1 wei difference due to rounding
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, type(uint256).max / 1e20);
@@ -601,7 +620,10 @@ contract Controller_PreviewRedeem_Test is ControllerTest {
         // allow 1 wei difference due to rounding
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceLessThanOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceLessThanOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, type(uint256).max / 1e20);
@@ -682,7 +704,12 @@ contract Controller_Deposit_Test is ControllerTest {
         controller.deposit(1000e18, receiver);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -691,7 +718,12 @@ contract Controller_Deposit_Test is ControllerTest {
         assertEq(controller.deposit(normalizedAssets, receiver), normalizedAssets);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 0.01e8, 1e8 - 1);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -1015,7 +1047,10 @@ contract Controller_Redeem_Test is ControllerTest {
         controller.redeem(100e18, spender, owner);
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, 100e18);
@@ -1027,7 +1062,10 @@ contract Controller_Redeem_Test is ControllerTest {
         assertEq(controller.redeem(shares, spender, owner), shares);
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceLessThanOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceBelowMin_whenSharePriceLessThanOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, 100e18);
@@ -1044,7 +1082,10 @@ contract Controller_Redeem_Test is ControllerTest {
         // allow 1 wei difference due to rounding
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, 100e18);
@@ -1058,7 +1099,10 @@ contract Controller_Redeem_Test is ControllerTest {
         // allow 1 wei difference due to rounding
     }
 
-    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceLessThanOne(uint256 price, uint256 shares)
+    function testFuzz_shouldReturnAssets_whenAssetPriceAboveMin_whenSharePriceLessThanOne(
+        uint256 price,
+        uint256 shares
+    )
         public
     {
         shares = bound(shares, 0, 100e18);

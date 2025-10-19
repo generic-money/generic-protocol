@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import { Bytes32AddressLib } from "../utils/Bytes32AddressLib.sol";
 
-import { Ownable2StepUpgradeable } from "@openzeppelin/contracts-upgradeable/access/Ownable2StepUpgradeable.sol";
+import { AccessControlUpgradeable } from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import {
     ReentrancyGuardTransientUpgradeable
 } from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
@@ -18,8 +18,17 @@ import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
  * @dev Base implementation that handles routing between bridge adapters and manages cross-chain operations.
  * Inheriting contracts should override _restrictTokens and _releaseTokens for custom token logic.
  */
-contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientUpgradeable, IBridgeCoordinator {
+contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable, IBridgeCoordinator {
     using SafeERC20 for IERC20;
+
+    /**
+     * @notice The role that manages bridge configuration
+     */
+    bytes32 public constant MANAGER_ROLE = keccak256("MANAGER_ROLE");
+    /**
+     * @notice The role that manages emergency actions
+     */
+    bytes32 public constant EMERGENCY_ROLE = keccak256("EMERGENCY_ROLE");
 
     /**
      * @notice The address of the share token that this coordinator manages
@@ -69,9 +78,9 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      */
     error ZeroShareToken();
     /**
-     * @notice Thrown when owner address is zero during initialization
+     * @notice Thrown when admin address is zero during initialization
      */
-    error ZeroOwner();
+    error ZeroAdmin();
     /**
      * @notice Thrown when no local bridge adapter is configured for the specified bridge type
      */
@@ -108,6 +117,10 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
      * @notice Thrown when bridge adapter's type doesn't match the expected type
      */
     error BridgeTypeMismatch();
+    /**
+     * @notice Thrown when attempting to swap inbound adapter that is not in the inbound-only list
+     */
+    error AdapterNotInInboundList();
 
     /**
      * @notice Constructor that disables initializers for the implementation contract
@@ -118,16 +131,16 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
-     * @notice Initializes the BridgeCoordinator with share token and owner
+     * @notice Initializes the BridgeCoordinator with share token and admin
      * @dev Can only be called once due to initializer modifier
      * @param _shareToken The address of the share token to be managed by this coordinator
-     * @param _owner The address that will own this coordinator contract
+     * @param _admin The address to be granted DEFAULT_ADMIN_ROLE for managing the coordinator
      */
-    function initialize(address _shareToken, address _owner) external initializer {
+    function initialize(address _shareToken, address _admin) external initializer {
         require(_shareToken != address(0), ZeroShareToken());
-        require(_owner != address(0), ZeroOwner());
+        require(_admin != address(0), ZeroAdmin());
         shareToken = _shareToken;
-        _transferOwnership(_owner);
+        _grantRole(DEFAULT_ADMIN_ROLE, _admin);
     }
 
     /**
@@ -172,7 +185,8 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
 
     /**
      * @notice Settles an inbound bridge operation by releasing shares to the recipient
-     * @dev Called by bridge adapters when receiving cross-chain messages to complete bridge-in operations
+     * @dev Called by bridge adapters (either current or inbound-only) when receiving cross-chain messages.
+     * Validates that both the calling adapter and remote sender are authorized for the bridge type and chain
      * @param bridgeType The identifier for the bridge protocol that received the message
      * @param chainId The source chain ID where the bridge operation originated
      * @param remoteSender The original sender address on the source chain (encoded as bytes32)
@@ -205,18 +219,69 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
-     * @notice Sets or updates the local bridge adapter for a specific bridge type
-     * @dev Only callable by owner. Validates adapter configuration if non-zero address provided
+     * @notice Sets a local bridge adapter into inbound-only list for a specific bridge type
+     * @dev Only callable by MANAGER_ROLE. Validates adapter configuration if non-zero address provided.
+     * When replacing an existing adapter, the old adapter is marked as inbound-only to prevent disruption of pending
+     * operations
      * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The bridge adapter contract address (can be zero to remove)
+     * @param adapter The local bridge adapter address to mark as inbound-only
+     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list
+     * (false)
      */
-    function setLocalBridgeAdapter(uint16 bridgeType, IBridgeAdapter adapter) external onlyOwner {
-        if (address(adapter) != address(0)) {
+    function setIsInboundOnlyLocalBridgeAdapter(
+        uint16 bridgeType,
+        IBridgeAdapter adapter,
+        bool isInboundOnly
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
+        if (isInboundOnly) {
             require(adapter.bridgeCoordinator() == address(this), CoordinatorMismatch());
             require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
         }
+        bridgeTypes[bridgeType].local.isInboundOnly[address(adapter)] = isInboundOnly;
+    }
 
+    /**
+     * @notice Sets a remote bridge adapter into inbound-only list for a specific bridge type and chain
+     * @dev Only callable by MANAGER_ROLE.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The destination chain ID
+     * @param adapter The remote bridge adapter address (encoded as bytes32) to mark as inbound-only
+     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list
+     * (false)
+     */
+    function setIsInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter,
+        bool isInboundOnly
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
+        bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter] = isInboundOnly;
+    }
+
+    /**
+     * @notice Swaps an existing inbound-only adapter for the outbound local bridge adapter for a specific bridge type
+     * @dev Only callable by MANAGER_ROLE. Previous adapter is marked as inbound-only.
+     * @param bridgeType The identifier for the bridge protocol
+     * @param adapter The new local bridge adapter contract
+     */
+    function swapOutboundLocalBridgeAdapter(
+        uint16 bridgeType,
+        IBridgeAdapter adapter
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
         LocalConfig storage config = bridgeTypes[bridgeType].local;
+        if (address(adapter) != address(0)) {
+            require(config.isInboundOnly[address(adapter)], AdapterNotInInboundList());
+            config.isInboundOnly[address(adapter)] = false;
+        }
         address oldAdapter = address(config.adapter);
         if (oldAdapter != address(0)) {
             config.isInboundOnly[oldAdapter] = true;
@@ -225,14 +290,26 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
-     * @notice Sets the remote bridge adapter address for a specific bridge type and chain
-     * @dev Only callable by owner. Used to configure cross-chain routing
+     * @notice Swaps an existing inbound-only adapter for the outbound remote bridge adapter for a specific bridge type
+     * and chain
+     * @dev Only callable by MANAGER_ROLE. Previous adapter is marked as inbound-only.
      * @param bridgeType The identifier for the bridge protocol
      * @param chainId The destination chain ID
-     * @param adapter The remote adapter address encoded as bytes32
+     * @param adapter The new remote bridge adapter address (encoded as bytes32)
      */
-    function setRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter) external onlyOwner {
+    function swapOutboundRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
+        external
+        onlyRole(MANAGER_ROLE)
+    {
         RemoteConfig storage config = bridgeTypes[bridgeType].remote[chainId];
+        if (adapter != bytes32(0)) {
+            require(config.isInboundOnly[adapter], AdapterNotInInboundList());
+            config.isInboundOnly[adapter] = false;
+        }
         bytes32 oldAdapter = config.adapter;
         if (oldAdapter != bytes32(0)) {
             config.isInboundOnly[oldAdapter] = true;
@@ -241,25 +318,64 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     }
 
     /**
-     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
-     * @dev Only callable by owner.
+     * @notice Emergency function to forcefully remove a local bridge adapter configuration
+     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any operations using this
+     * adapter
+     * @param bridgeType The identifier for the bridge protocol
+     */
+    function forceRemoveLocalBridgeAdapter(uint16 bridgeType) external onlyRole(EMERGENCY_ROLE) {
+        delete bridgeTypes[bridgeType].local.adapter;
+    }
+
+    /**
+     * @notice Emergency function to forcefully remove a remote bridge adapter configuration
+     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any operations using this
+     * adapter
+     * @param bridgeType The identifier for the bridge protocol
+     * @param chainId The remote chain ID
+     */
+    function forceRemoveRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId
+    )
+        external
+        onlyRole(EMERGENCY_ROLE)
+    {
+        delete bridgeTypes[bridgeType].remote[chainId].adapter;
+    }
+
+    /**
+     * @notice Emergency function to forcefully remove a local bridge adapter from the inbound-only list
+     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any pending inbound
+     * operations from this adapter
      * @param bridgeType The identifier for the bridge protocol
      * @param adapter The local bridge adapter address to remove from inbound-only list
      */
-    function removeInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external onlyOwner {
+    function forceRemoveInboundOnlyLocalBridgeAdapter(
+        uint16 bridgeType,
+        address adapter
+    )
+        external
+        onlyRole(EMERGENCY_ROLE)
+    {
         delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
     }
 
     /**
-     * @notice Completely removes the adapter so it cannot be used for inbound or outbound messages.
-     * @dev Only callable by owner.
+     * @notice Emergency function to forcefully remove a remote bridge adapter from the inbound-only list
+     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any pending inbound
+     * operations from this adapter
      * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID
+     * @param chainId The remote chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
      */
-    function removeInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function forceRemoveInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
-        onlyOwner
+        onlyRole(EMERGENCY_ROLE)
     {
         delete bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
     }
@@ -299,7 +415,7 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     /**
      * @notice Returns the remote bridge adapter address for a specific bridge type and chain
      * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID
+     * @param chainId The remote chain ID
      * @return The remote bridge adapter address encoded as bytes32
      */
     function remoteBridgeAdapter(uint16 bridgeType, uint256 chainId) external view returns (bytes32) {
@@ -309,11 +425,15 @@ contract BridgeCoordinator is Ownable2StepUpgradeable, ReentrancyGuardTransientU
     /**
      * @notice Checks if a remote bridge adapter is marked as inbound-only for a specific bridge type and chain
      * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID
+     * @param chainId The remote chain ID
      * @param adapter The remote bridge adapter address (encoded as bytes32) to check
      * @return True if the adapter is inbound-only, false otherwise
      */
-    function isInboundOnlyRemoteBridgeAdapter(uint16 bridgeType, uint256 chainId, bytes32 adapter)
+    function isInboundOnlyRemoteBridgeAdapter(
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 adapter
+    )
         external
         view
         returns (bool)

@@ -96,7 +96,12 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @param rounding The rounding mode to use for division
      * @return The equivalent amount of shares
      */
-    function _convertToShares(uint256 normalizedAssets, uint256 assetPrice, uint256 sharePrice, Math.Rounding rounding)
+    function _convertToShares(
+        uint256 normalizedAssets,
+        uint256 assetPrice,
+        uint256 sharePrice,
+        Math.Rounding rounding
+    )
         internal
         pure
         returns (uint256)
@@ -112,7 +117,12 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @param rounding The rounding mode to use for division
      * @return The equivalent amount of normalized assets
      */
-    function _convertToAssets(uint256 shares, uint256 assetPrice, uint256 sharePrice, Math.Rounding rounding)
+    function _convertToAssets(
+        uint256 shares,
+        uint256 assetPrice,
+        uint256 sharePrice,
+        Math.Rounding rounding
+    )
         internal
         pure
         returns (uint256)

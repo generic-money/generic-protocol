@@ -23,7 +23,11 @@ contract MetaShare is IMetaShare, ERC20Mintable {
      * @param name ERC20 token name
      * @param symbol ERC20 token symbol
      */
-    constructor(address controller, string memory name, string memory symbol)
+    constructor(
+        address controller,
+        string memory name,
+        string memory symbol
+    )
         ERC20Mintable(controller, name, symbol)
     { }
 

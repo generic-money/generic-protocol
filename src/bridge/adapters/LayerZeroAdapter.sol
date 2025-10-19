@@ -104,7 +104,11 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     }
 
     /// @inheritdoc IBridgeAdapter
-    function estimateBridgeFee(uint256 chainId, bytes calldata message, bytes calldata bridgeParams)
+    function estimateBridgeFee(
+        uint256 chainId,
+        bytes calldata message,
+        bytes calldata bridgeParams
+    )
         external
         view
         returns (uint256 nativeFee)
