@@ -148,6 +148,38 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         assertEq(l1Adapter.peers(newEndpointId), newRemoteAdapter, "peer not configured");
     }
 
+    function test_setRemoteEndpointConfigClearsPreviousEndpointMapping() public {
+        uint32 originalEndpointId = l1Adapter.chainIdToEndpointId(CHAIN_ID_L2);
+        uint32 replacementEndpointId = EID_L1;
+
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, replacementEndpointId, remoteAdapterId);
+
+        assertEq(l1Adapter.chainIdToEndpointId(CHAIN_ID_L2), replacementEndpointId, "new endpoint not recorded");
+        assertEq(
+            l1Adapter.endpointIdToChainId(replacementEndpointId), CHAIN_ID_L2, "reverse mapping not updated for new id"
+        );
+        assertEq(l1Adapter.endpointIdToChainId(originalEndpointId), 0, "stale endpoint mapping not cleared");
+    }
+
+    function test_setRemoteEndpointConfigClearsPreviousChainMappingWhenReusingEndpoint() public {
+        uint256 otherChainId = 888;
+        uint32 sharedEndpointId = l1Adapter.chainIdToEndpointId(CHAIN_ID_L2);
+        bytes32 otherRemoteAdapter = bytes32(uint256(uint160(makeAddr("otherRemote"))));
+
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(otherChainId, sharedEndpointId, otherRemoteAdapter);
+
+        assertEq(l1Adapter.chainIdToEndpointId(otherChainId), sharedEndpointId, "other chain not configured");
+
+        vm.prank(owner);
+        l1Adapter.setRemoteEndpointConfig(CHAIN_ID_L2, sharedEndpointId, remoteAdapterId);
+
+        assertEq(l1Adapter.chainIdToEndpointId(CHAIN_ID_L2), sharedEndpointId, "chain not reconfigured");
+        assertEq(l1Adapter.endpointIdToChainId(sharedEndpointId), CHAIN_ID_L2, "reverse mapping not reassigned");
+        assertEq(l1Adapter.chainIdToEndpointId(otherChainId), 0, "stale chain mapping not cleared");
+    }
+
     function test_setRemoteEndpointConfigRevertsOnZeroInputs() public {
         vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
         vm.prank(owner);

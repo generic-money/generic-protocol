@@ -166,6 +166,16 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         require(endpointId != 0, InvalidZeroAddress());
         require(remoteAdapter != bytes32(0), InvalidZeroAddress());
 
+        uint32 previousEndpointId = chainIdToEndpointId[chainId];
+        if (previousEndpointId != 0 && previousEndpointId != endpointId) {
+            delete endpointIdToChainId[previousEndpointId];
+        }
+
+        uint256 previousChainId = endpointIdToChainId[endpointId];
+        if (previousChainId != 0 && previousChainId != chainId) {
+            delete chainIdToEndpointId[previousChainId];
+        }
+
         chainIdToEndpointId[chainId] = endpointId;
         endpointIdToChainId[endpointId] = chainId;
         emit EndpointIdConfigured(chainId, endpointId);
