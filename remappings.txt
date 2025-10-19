@@ -4,7 +4,7 @@
 
 @layerzerolabs/test-devtools-evm-foundry/=lib/devtools/packages/test-devtools-evm-foundry
 @layerzerolabs/lz-evm-v1-0.7/=lib/LayerZero-v1
-solidity-bytes-utils/=lib/devtools/lib/solidity-bytes-utils
+solidity-bytes-utils/=lib/solidity-bytes-utils
 
 @openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/
 
