@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { BridgeCoordinator } from "./BridgeCoordinator.sol";
+import { BridgeCoordinator } from "./coordinator/BridgeCoordinator.sol";
 import { PredepositCoordinator } from "./coordinator/PredepositCoordinator.sol";
 
 /**

@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { AdapterManager, IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
+import { AdapterManager, IBridgeAdapter } from "../../src/bridge/coordinator/BridgeCoordinator.sol";
 
 import { BridgeCoordinatorTest } from "./BridgeCoordinator.t.sol";
 

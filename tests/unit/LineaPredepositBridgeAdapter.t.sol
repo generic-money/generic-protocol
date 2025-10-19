@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { Test, Vm } from "forge-std/Test.sol";
 
 import { LineaPredepositBridgeAdapter } from "../../src/bridge/adapters/LineaPredepositBridgeAdapter.sol";
-import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
+import { BaseAdapter } from "../../src/bridge/adapters/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { BaseBridgeCoordinator } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";

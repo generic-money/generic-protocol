@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contracts/TestHelperOz5.sol";
 
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
-import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
+import { BaseAdapter } from "../../src/bridge/adapters/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
 import { BaseBridgeCoordinator } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";

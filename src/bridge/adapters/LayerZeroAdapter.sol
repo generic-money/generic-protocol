@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { OApp, Origin, MessagingFee } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { OAppOptionsType3 } from "@layerzerolabs/oapp-evm/contracts/oapp/libs/OAppOptionsType3.sol";
-import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
+import { BaseAdapter, IBridgeCoordinator } from "./BaseAdapter.sol";
 import { BaseBridgeCoordinator } from "../coordinator/BaseBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";

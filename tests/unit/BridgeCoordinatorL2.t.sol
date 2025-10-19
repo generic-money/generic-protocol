@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
+import { IBridgeAdapter } from "../../src/bridge/coordinator/BridgeCoordinator.sol";
 import { IERC20Mintable } from "../../src/bridge/BridgeCoordinatorL2.sol";
 
 import { BridgeCoordinatorL2Harness } from "../harness/BridgeCoordinatorL2Harness.sol";
