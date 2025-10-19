@@ -103,7 +103,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
 
         vm.expectRevert(BridgeCoordinator.OnlyLocalAdapter.selector);
         vm.prank(badCaller);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
     function test_shouldRevert_whenRemoteSenderNotRemoteAdapter_whenRemoteSenderNotInboundAdapter() public {
@@ -112,7 +112,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
 
         vm.expectRevert(BridgeCoordinator.OnlyRemoteAdapter.selector);
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, badRemoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, badRemoteAdapter, messageData, messageId);
     }
 
     function test_shouldPass_whenCallerIsInboundOnlyLocalAdapter() public {
@@ -120,7 +120,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
         coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(bridgeType, inboundOnlyLocalAdapter, true);
 
         vm.prank(inboundOnlyLocalAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
     function test_shouldPass_whenRemoteSenderIsInboundOnlyRemoteAdapter() public {
@@ -130,7 +130,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
         );
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, inboundOnlyRemoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, inboundOnlyRemoteAdapter, messageData, messageId);
     }
 
     function test_shouldEmit_MessageIn() public {
@@ -138,7 +138,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
         emit BridgeCoordinator.MessageIn(bridgeType, remoteChainId, messageId, messageData);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
     function test_shouldStoreFailedMessage_whenUnsupportedMessageType() public {
@@ -149,7 +149,7 @@ abstract contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinato
         emit BridgeCoordinator.MessageExecutionFailed(messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
 
         bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
         assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);

@@ -206,7 +206,7 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
 
         delete bridgingIntents[messageId];
 
-        coordinator.settleInboundBridge(
+        coordinator.settleInboundMessage(
             bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(rollbackMessage), messageId
         );
     }

@@ -56,7 +56,7 @@ contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
         require(chainId != 0, UnauthorizedCaller());
 
         bytes32 remoteSender = Bytes32AddressLib.toBytes32WithLowAddress(messageService.sender());
-        coordinator.settleInboundBridge(BRIDGE_TYPE, chainId, remoteSender, messageData, messageId);
+        coordinator.settleInboundMessage(BRIDGE_TYPE, chainId, remoteSender, messageData, messageId);
     }
 
     /// @inheritdoc IBridgeAdapter

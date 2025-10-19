@@ -184,7 +184,7 @@ contract BridgeCoordinator_SettleInboundBridge_RollbackMessage_Test is
         emit BridgeCoordinator.MessageExecutionFailed(messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
 
         bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
         assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
@@ -197,7 +197,7 @@ contract BridgeCoordinator_SettleInboundBridge_RollbackMessage_Test is
         emit BridgeCoordinator.MessageExecutionFailed(messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
 
         bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
         assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
@@ -214,7 +214,7 @@ contract BridgeCoordinator_SettleInboundBridge_RollbackMessage_Test is
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
     function test_shouldEmit_RollbackedIn() public {
@@ -222,6 +222,6 @@ contract BridgeCoordinator_SettleInboundBridge_RollbackMessage_Test is
         emit RollbackMessageCoordinator.RollbackedIn(recipient, 500, originalMessageId, messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 }

@@ -79,6 +79,6 @@ contract BridgeCoordinatorL2_SettleInboundBridge_Test is BridgeCoordinatorL2Test
         vm.expectCall(share, abi.encodeWithSelector(IERC20Mintable.mint.selector, _recipient, amount));
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 }

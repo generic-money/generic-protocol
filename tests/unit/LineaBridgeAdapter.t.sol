@@ -26,7 +26,7 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
         revert("bridge: not implemented");
     }
 
-    function settleInboundBridge(
+    function settleInboundMessage(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteSender,

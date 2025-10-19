@@ -137,7 +137,7 @@ contract BridgeCoordinator_SettleInboundBridge_BridgeMessage_Test is
         emit BridgeCoordinator.MessageExecutionFailed(messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
 
         bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
         assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
@@ -150,7 +150,7 @@ contract BridgeCoordinator_SettleInboundBridge_BridgeMessage_Test is
         emit BridgeCoordinator.MessageExecutionFailed(messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
 
         bytes32 failedMessageHash = keccak256(abi.encode(remoteChainId, messageData));
         assertEq(coordinator.failedMessageExecutions(messageId), failedMessageHash);
@@ -166,7 +166,7 @@ contract BridgeCoordinator_SettleInboundBridge_BridgeMessage_Test is
         vm.expectCall(share, abi.encodeWithSelector(IERC20.transfer.selector, _recipient, amount));
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 
     function test_shouldEmit_BridgedIn() public {
@@ -174,6 +174,6 @@ contract BridgeCoordinator_SettleInboundBridge_BridgeMessage_Test is
         emit BridgeMessageCoordinator.BridgedIn(remoteSender, recipient, 500, messageId);
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 }

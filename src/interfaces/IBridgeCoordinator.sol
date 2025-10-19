@@ -16,7 +16,7 @@ interface IBridgeCoordinator {
      * @param message The encoded bridge message containing recipient and amount data
      * @param messageId Unique identifier for tracking the cross-chain message
      */
-    function settleInboundBridge(
+    function settleInboundMessage(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteSender,
