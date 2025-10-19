@@ -2,7 +2,7 @@
 pragma solidity 0.8.29;
 
 import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
-import { BridgeCoordinator } from "../../bridge/BridgeCoordinator.sol";
+import { BaseBridgeCoordinator } from "../../bridge/coordinator/BaseBridgeCoordinator.sol";
 import { IMessageService } from "../../interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { LineaBridgeAdapter } from "./LineaBridgeAdapter.sol";
@@ -184,19 +184,19 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
         ChainState state = chainState[chainAdapterKey];
         require(state == ChainState.LocalWithdrawals, LocalWithdrawalsDisabled(placeholderChainId));
 
-        BridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (BridgeCoordinator.Message));
-        require(queuedMessage.messageType == BridgeCoordinator.MessageType.BRIDGE, InvalidMessageType());
-        BridgeCoordinator.BridgeMessage memory bridgeMessage =
-            abi.decode(queuedMessage.data, (BridgeCoordinator.BridgeMessage));
+        BaseBridgeCoordinator.Message memory queuedMessage = abi.decode(intent.message, (BaseBridgeCoordinator.Message));
+        require(queuedMessage.messageType == BaseBridgeCoordinator.MessageType.BRIDGE, InvalidMessageType());
+        BaseBridgeCoordinator.BridgeMessage memory bridgeMessage =
+            abi.decode(queuedMessage.data, (BaseBridgeCoordinator.BridgeMessage));
         require(
             bridgeMessage.omnichainSender == Bytes32AddressLib.toBytes32WithLowAddress(msg.sender),
             InvalidSender(bridgeMessage.omnichainSender, msg.sender)
         );
 
-        BridgeCoordinator.Message memory rollbackMessage = BridgeCoordinator.Message({
-            messageType: BridgeCoordinator.MessageType.ROLLBACK,
+        BaseBridgeCoordinator.Message memory rollbackMessage = BaseBridgeCoordinator.Message({
+            messageType: BaseBridgeCoordinator.MessageType.ROLLBACK,
             data: abi.encode(
-                BridgeCoordinator.RollbackMessage({
+                BaseBridgeCoordinator.RollbackMessage({
                     rollbackedMessageId: messageId,
                     omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
                     amount: bridgeMessage.amount
