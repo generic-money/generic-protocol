@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.29;
+
+import { BaseBridgeCoordinator } from "./BaseBridgeCoordinator.sol";
+import { BridgeMessageCoordinator } from "./BridgeMessageCoordinator.sol";
+
+/**
+ * @title PredepositCoordinator
+ * @notice Abstract contract that coordinates predeposit operations for bridge transactions
+ * @dev This contract extends BaseBridgeCoordinator and BridgeMessageCoordinator to handle
+ * predeposit functionality, allowing users to deposit assets before bridge operations
+ * are fully operational for the destination chain.
+ */
+abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageCoordinator {
+    /**
+     * @notice The role that manages predeposit state
+     */
+    bytes32 public constant PREDEPOSIT_MANAGER_ROLE = keccak256("PREDEPOSIT_MANAGER_ROLE");
+    /**
+     * @dev keccak256(abi.encode(uint256(keccak256("generic.storage.PredepositCoordinator")) - 1)) &
+     * ~bytes32(uint256(0xff))
+     */
+    bytes32 private constant PREDEPOSIT_COORDINATOR_STORAGE_SLOT =
+        0xc21018d819991b3ffe7c98205610e4fd64c7a07a5010749045af9b9d7860c300;
+
+    /**
+     * @notice The various states a predeposit can be in
+     */
+    enum PredepositState {
+        DISABLE,
+        ENABLE,
+        DISPATCH,
+        WITHDRAW
+    }
+
+    /**
+     * @notice Struct representing a blockchain configuration for predeposit operations
+     * @param state The current state of predeposits for this chain
+     * @param chainId The chain ID of the destination chain
+     * @param predeposits Mapping of sender addresses to remote recipient addresses to predeposit amounts
+     */
+    struct PredepositChain {
+        PredepositState state;
+        uint256 chainId;
+        mapping(address sender => mapping(bytes32 remoteRecipient => uint256 amount)) predeposits;
+    }
+
+    /// @custom:storage-location erc7201:generic.storage.PredepositCoordinator
+    struct PredepositCoordinatorStorage {
+        mapping(bytes32 nickname => PredepositChain) chain;
+    }
+
+    function _getPredepositCoordinatorStorage() private pure returns (PredepositCoordinatorStorage storage $) {
+        assembly {
+            $.slot := PREDEPOSIT_COORDINATOR_STORAGE_SLOT
+        }
+    }
+
+    /**
+     * @dev Emitted when users predeposit tokens for future bridging
+     * @param chainNickname The nickname of the destination chain
+     * @param sender The address that initiated the predeposit
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param amount The amount of tokens predeposited
+     */
+    event Predeposited(
+        bytes32 indexed chainNickname, address indexed sender, bytes32 indexed remoteRecipient, uint256 amount
+    );
+    /**
+     * @notice Emitted when a predeposit has been successfully bridged out to another chain
+     * @param chainNickname The identifier/nickname of the destination chain where the predeposit was bridged
+     * @param messageId The unique identifier for the cross-chain bridge message
+     */
+    event PredepositBridgedOut(bytes32 indexed chainNickname, bytes32 indexed messageId);
+    /**
+     * @notice Emitted when a predeposit has been withdrawn back by the original sender
+     * @param chainNickname The nickname of the chain where the predeposit was committed to
+     * @param sender The address that initiated the predeposit
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param recipient The address on this chain to receive the withdrawn tokens
+     * @param amount The amount of tokens withdrawn
+     */
+    event PredepositWithdrawn(
+        bytes32 indexed chainNickname,
+        address indexed sender,
+        bytes32 indexed remoteRecipient,
+        address recipient,
+        uint256 amount
+    );
+
+    /**
+     * @notice Thrown when predeposits are not enabled for the specified chain nickname
+     */
+    error Predeposit_NotEnabled();
+    /**
+     * @notice Thrown when dispatching predeposits is not enabled for the specified chain nickname
+     */
+    error Predeposit_DispatchNotEnabled();
+    /**
+     * @notice Thrown when withdrawals are not enabled for the specified chain nickname
+     */
+    error Predeposit_WithdrawalsNotEnabled();
+    /**
+     * @notice Thrown when the chain ID for the specified chain nickname is already set
+     */
+    error Predeposit_ChainIdAlreadySet();
+    /**
+     * @notice Thrown when the remote recipient parameter is zero
+     */
+    error Predeposit_InvalidRemoteRecipient();
+    /**
+     * @notice Thrown when the bridge amount is zero
+     */
+    error Predeposit_InvalidAmount();
+    /**
+     * @notice Thrown when the predeposit state transition is invalid
+     */
+    error Predeposit_InvalidStateTransition();
+    /**
+     * @notice Thrown when the chain ID for the specified chain nickname is zero
+     */
+    error Predeposit_ChainIdZero();
+
+    // ========================================
+    // PREDEPOSIT LIFECYCLE
+    // ========================================
+
+    /**
+     * @notice Predeposits shares for bridging to another chain
+     * @dev Restricts shares on this chain to be bridged later via bridgePredeposit
+     * @param chainNickname The nickname of the destination chain
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param amount The amount of shares to predeposit
+     */
+    function predeposit(bytes32 chainNickname, bytes32 remoteRecipient, uint256 amount) external nonReentrant {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.ENABLE, Predeposit_NotEnabled());
+        require(remoteRecipient != bytes32(0), Predeposit_InvalidRemoteRecipient());
+        require(amount > 0, Predeposit_InvalidAmount());
+
+        chain.predeposits[msg.sender][remoteRecipient] += amount;
+        _restrictTokens(msg.sender, amount);
+        emit Predeposited(chainNickname, msg.sender, remoteRecipient, amount);
+    }
+
+    /**
+     * @notice Bridges predeposited shares to another chain using the specified bridge protocol
+     * @dev Sends a message to release predeposited shares on destination chain
+     * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
+     * @param chainNickname The nickname of the destination chain
+     * @param sender The original sender address on this chain
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param bridgeParams Protocol-specific parameters required by the bridge adapter
+     * @return messageId Unique identifier for tracking the cross-chain message
+     */
+    function bridgePredeposit(
+        uint16 bridgeType,
+        bytes32 chainNickname,
+        address sender,
+        bytes32 remoteRecipient,
+        bytes calldata bridgeParams
+    )
+        external
+        payable
+        nonReentrant
+        returns (bytes32 messageId)
+    {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.DISPATCH, Predeposit_DispatchNotEnabled());
+        uint256 chainId = chain.chainId;
+        require(chainId != 0, Predeposit_ChainIdZero());
+
+        uint256 amount = chain.predeposits[sender][remoteRecipient];
+        require(amount > 0, Predeposit_InvalidAmount());
+        delete chain.predeposits[sender][remoteRecipient];
+
+        bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(sender), remoteRecipient, amount);
+        messageId = _dispatchMessage(bridgeType, chainId, bridgeMessageData, bridgeParams);
+
+        emit BridgedOut(sender, remoteRecipient, amount, messageId);
+        emit PredepositBridgedOut(chainNickname, messageId);
+    }
+
+    /**
+     * @notice Withdraws predeposited shares that were not bridged
+     * @dev Releases shares back to the original sender
+     * @param chainNickname The nickname of the chain where the predeposit was made
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param recipient The address on this chain to receive the withdrawn shares
+     */
+    function withdrawPredeposit(
+        bytes32 chainNickname,
+        bytes32 remoteRecipient,
+        address recipient
+    )
+        external
+        nonReentrant
+    {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.WITHDRAW, Predeposit_WithdrawalsNotEnabled());
+        uint256 amount = chain.predeposits[msg.sender][remoteRecipient];
+        require(amount > 0, Predeposit_InvalidAmount());
+
+        delete chain.predeposits[msg.sender][remoteRecipient];
+        _releaseTokens(recipient, amount);
+        emit PredepositWithdrawn(chainNickname, msg.sender, remoteRecipient, recipient, amount);
+    }
+
+    // ========================================
+    // CHAIN STATE TRANSITION
+    // ========================================
+
+    /**
+     * @notice Enables predeposits for the specified chain nickname
+     * @param chainNickname The nickname of the chain to enable predeposits for
+     */
+    function enablePredeposits(bytes32 chainNickname) external onlyRole(PREDEPOSIT_MANAGER_ROLE) {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.DISABLE, Predeposit_InvalidStateTransition());
+        chain.state = PredepositState.ENABLE;
+    }
+
+    /**
+     * @notice Enables dispatching predeposits for the specified chain nickname
+     * @dev Should be called only after chain adapters are registered in BridgeCoordinator
+     * @param chainNickname The nickname of the chain to enable predeposits dispatch for
+     * @param chainId The chain ID of the destination chain
+     */
+    function enablePredepositsDispatch(
+        bytes32 chainNickname,
+        uint256 chainId
+    )
+        external
+        onlyRole(PREDEPOSIT_MANAGER_ROLE)
+    {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.ENABLE, Predeposit_InvalidStateTransition());
+        require(chain.chainId == 0, Predeposit_ChainIdAlreadySet());
+        require(chainId != 0, Predeposit_ChainIdZero());
+        chain.state = PredepositState.DISPATCH;
+        chain.chainId = chainId;
+    }
+
+    /**
+     * @notice Enables withdrawals of predeposits for the specified chain nickname
+     * @param chainNickname The nickname of the chain to enable predeposits withdrawals for
+     */
+    function enablePredepositsWithdraw(bytes32 chainNickname) external onlyRole(PREDEPOSIT_MANAGER_ROLE) {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.ENABLE, Predeposit_InvalidStateTransition());
+        chain.state = PredepositState.WITHDRAW;
+    }
+
+    /**
+     * @notice Sets the chain ID for the specified chain nickname
+     * @dev Can be used to override chain ID or set it after enabling dispatch
+     * @param chainNickname The nickname of the chain to set the ID for
+     * @param chainId The chain ID of the destination chain
+     */
+    function setChainIdToNickname(
+        bytes32 chainNickname,
+        uint256 chainId
+    )
+        external
+        onlyRole(PREDEPOSIT_MANAGER_ROLE)
+    {
+        PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
+        require(chain.state == PredepositState.DISPATCH, Predeposit_DispatchNotEnabled());
+        require(chainId != 0, Predeposit_ChainIdZero());
+        chain.chainId = chainId;
+    }
+}
