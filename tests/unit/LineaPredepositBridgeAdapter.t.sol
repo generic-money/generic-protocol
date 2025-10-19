@@ -495,10 +495,10 @@ contract LineaPredepositBridgeAdapterTest is Test {
 
         bytes memory expectedMessage = abi.encode(
             BaseBridgeCoordinator.Message({
-                messageType: BaseBridgeCoordinator.MessageType.ROLLBACK,
+                messageType: BaseBridgeCoordinator.MessageType.BRIDGE,
                 data: abi.encode(
-                    BaseBridgeCoordinator.RollbackMessage({
-                        rollbackedMessageId: messageId,
+                    BaseBridgeCoordinator.BridgeMessage({
+                        omnichainSender: bytes32(0),
                         omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
                         amount: payload.amount
                     })

@@ -73,13 +73,12 @@ abstract contract BaseBridgeCoordinator is
      * @notice Enum representing the type of cross-chain message
      */
     enum MessageType {
-        BRIDGE,
-        ROLLBACK
+        BRIDGE
     }
 
     /**
      * @notice Structure representing a cross-chain bridge message
-     * @param messageType The type of the message (BRIDGE or ROLLBACK)
+     * @param messageType The type of the message (BRIDGE)
      * @param data The payload of the message
      */
     struct Message {
@@ -95,18 +94,6 @@ abstract contract BaseBridgeCoordinator is
      */
     struct BridgeMessage {
         bytes32 omnichainSender;
-        bytes32 omnichainRecipient;
-        uint256 amount;
-    }
-
-    /**
-     * @notice Structure representing the data for a rollback operation
-     * @param rollbackedMessageId The original message ID that is being rollbacked
-     * @param omnichainRecipient The recipient address on the destination chain (as bytes32)
-     * @param amount The amount of tokens to rollback
-     */
-    struct RollbackMessage {
-        bytes32 rollbackedMessageId;
         bytes32 omnichainRecipient;
         uint256 amount;
     }

@@ -193,21 +193,14 @@ contract LineaPredepositBridgeAdapter is LineaBridgeAdapter {
             InvalidSender(bridgeMessage.omnichainSender, msg.sender)
         );
 
-        BaseBridgeCoordinator.Message memory rollbackMessage = BaseBridgeCoordinator.Message({
-            messageType: BaseBridgeCoordinator.MessageType.ROLLBACK,
-            data: abi.encode(
-                BaseBridgeCoordinator.RollbackMessage({
-                    rollbackedMessageId: messageId,
-                    omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
-                    amount: bridgeMessage.amount
-                })
-            )
-        });
+        bridgeMessage.omnichainSender = bytes32(0);
+        bridgeMessage.omnichainRecipient = Bytes32AddressLib.toBytes32WithLowAddress(receiver);
+        queuedMessage.data = abi.encode(bridgeMessage);
 
         delete bridgingIntents[messageId];
 
         coordinator.settleInboundMessage(
-            bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(rollbackMessage), messageId
+            bridgeType(), placeholderChainId, placeholderRemoteAdapter, abi.encode(queuedMessage), messageId
         );
     }
 

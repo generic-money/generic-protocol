@@ -7,7 +7,6 @@ import { BaseBridgeCoordinator, IBridgeAdapter } from "./coordinator/BaseBridgeC
 import { AdapterManager } from "./coordinator/AdapterManager.sol";
 import { EmergencyManager } from "./coordinator/EmergencyManager.sol";
 import { BridgeMessageCoordinator } from "./coordinator/BridgeMessageCoordinator.sol";
-import { RollbackMessageCoordinator } from "./coordinator/RollbackMessageCoordinator.sol";
 
 /**
  * @title BridgeCoordinator
@@ -15,13 +14,7 @@ import { RollbackMessageCoordinator } from "./coordinator/RollbackMessageCoordin
  * @dev Base implementation that handles routing between bridge adapters and manages cross-chain operations.
  * Inheriting contracts should override _restrictTokens and _releaseTokens for custom token logic.
  */
-contract BridgeCoordinator is
-    BaseBridgeCoordinator,
-    AdapterManager,
-    EmergencyManager,
-    BridgeMessageCoordinator,
-    RollbackMessageCoordinator
-{
+contract BridgeCoordinator is BaseBridgeCoordinator, AdapterManager, EmergencyManager, BridgeMessageCoordinator {
     using SafeERC20 for IERC20;
 
     /**
@@ -173,8 +166,6 @@ contract BridgeCoordinator is
         Message memory message = abi.decode(messageData, (Message));
         if (message.messageType == MessageType.BRIDGE) {
             _settleInboundBridgeMessage(message.data, messageId);
-        } else if (message.messageType == MessageType.ROLLBACK) {
-            _settleInboundRollbackMessage(message.data, messageId);
         } else {
             revert UnsupportedMessageType(uint8(message.messageType));
         }
