@@ -269,4 +269,48 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chainId != 0, Predeposit_ChainIdZero());
         chain.chainId = chainId;
     }
+
+    // ========================================
+    // GETTERS
+    // ========================================
+
+    /**
+     * @notice Gets the predeposit state for the specified chain nickname
+     * @param chainNickname The nickname of the chain to get the predeposit state for
+     * @return The current PredepositState of the specified chain nickname
+     */
+    function getChainPredepositState(bytes32 chainNickname) external view returns (PredepositState) {
+        PredepositCoordinatorStorage storage $ = _getPredepositCoordinatorStorage();
+        return $.chain[chainNickname].state;
+    }
+
+    /**
+     * @notice Gets the chain ID assigned to the specified chain nickname
+     * @param chainNickname The nickname of the chain to get the ID for
+     * @return The chain ID assigned to the specified chain nickname, or zero if not set
+     */
+    function getChainIdForNickname(bytes32 chainNickname) external view returns (uint256) {
+        PredepositCoordinatorStorage storage $ = _getPredepositCoordinatorStorage();
+        return $.chain[chainNickname].chainId;
+    }
+
+    /**
+     * @notice Gets the predeposited amount for a given sender and remote recipient on a specified chain nickname
+     * @param chainNickname The nickname of the chain to get the predeposit for
+     * @param sender The address that initiated the predeposit
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @return The amount of shares predeposited by the sender for the remote recipient
+     */
+    function getPredeposit(
+        bytes32 chainNickname,
+        address sender,
+        bytes32 remoteRecipient
+    )
+        external
+        view
+        returns (uint256)
+    {
+        PredepositCoordinatorStorage storage $ = _getPredepositCoordinatorStorage();
+        return $.chain[chainNickname].predeposits[sender][remoteRecipient];
+    }
 }
