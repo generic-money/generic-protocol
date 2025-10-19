@@ -50,7 +50,7 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
      * @notice Initiates a rollback of a failed inbound bridge operation
      * @dev Validates the failed message and sends a rollback message to the source chain
      * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
-     * @param chainId The destination chain ID
+     * @param originalChainId The chain id of the failed message
      * @param originalMessageData The original bridge message data that failed execution
      * @param originalMessageId Unique identifier of the original cross-chain message
      * @param bridgeParams Protocol-specific parameters required by the bridge adapter
@@ -58,7 +58,7 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
      */
     function rollback(
         uint16 bridgeType,
-        uint256 chainId,
+        uint256 originalChainId,
         bytes calldata originalMessageData,
         bytes32 originalMessageId,
         bytes calldata bridgeParams
@@ -71,7 +71,7 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
         bytes32 failedMessageExecution = failedMessageExecutions[originalMessageId];
         require(failedMessageExecution != bytes32(0), RollbackMessage_NoFailedMessageExecution());
         require(
-            failedMessageExecution == _failedMessageHash(chainId, originalMessageData),
+            failedMessageExecution == _failedMessageHash(originalChainId, originalMessageData),
             RollbackMessage_InvalidFailedMessageData()
         );
         delete failedMessageExecutions[originalMessageId];
@@ -83,7 +83,7 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
         bytes memory rollbackMessageData =
             encodeRollbackMessage(originalMessageId, bridgeMessage.omnichainSender, bridgeMessage.amount);
 
-        rollbackMessageId = _dispatchMessage(bridgeType, chainId, rollbackMessageData, bridgeParams);
+        rollbackMessageId = _dispatchMessage(bridgeType, originalChainId, rollbackMessageData, bridgeParams);
 
         emit RollbackedOut(bridgeMessage.omnichainSender, bridgeMessage.amount, originalMessageId, rollbackMessageId);
     }
