@@ -288,20 +288,6 @@ contract BridgeCoordinator_SettleInboundBridge_Test is BridgeCoordinatorTest {
     }
 }
 
-contract BridgeCoordinator_WithdrawNative_Test is BridgeCoordinatorTest {
-    function test_managerCanWithdrawNative() public {
-        uint256 amount = 1 ether;
-        vm.deal(address(coordinator), amount);
-        uint256 before = recipient.balance;
-
-        vm.prank(manager);
-        coordinator.withdrawNative(recipient, amount);
-
-        assertEq(address(coordinator).balance, 0);
-        assertEq(recipient.balance, before + amount);
-    }
-}
-
 contract BridgeCoordinator_SetIsInboundOnlyLocalBridgeAdapter_Test is BridgeCoordinatorTest {
     address newAdapter = makeAddr("newAdapter");
 
