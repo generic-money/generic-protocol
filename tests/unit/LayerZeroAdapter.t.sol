@@ -6,6 +6,7 @@ import { TestHelperOz5 } from "@layerzerolabs/test-devtools-evm-foundry/contract
 import { LayerZeroAdapter } from "../../src/bridge/adapters/LayerZeroAdapter.sol";
 import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { BaseBridgeCoordinator } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 import { Origin } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
 import { ExecutorOptions } from "@layerzerolabs/lz-evm-messagelib-v2/contracts/libs/ExecutorOptions.sol";
@@ -90,7 +91,11 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
     }
 
     function test_bridgeDispatchesOutboundPacket() public {
-        bytes memory message = abi.encode("ping");
+        bytes memory message = abi.encode(
+            BaseBridgeCoordinator.Message({
+                messageType: BaseBridgeCoordinator.MessageType.BRIDGE, data: abi.encode("ping")
+            })
+        );
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
 
         uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, message, bridgeOptions);
@@ -200,10 +205,13 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         uint256 amount = 42 ether;
 
         // Encode the bridge message exactly as BridgeCoordinator expects.
-        IBridgeCoordinator.Message memory decodedMessage = IBridgeCoordinator.Message({
+        BaseBridgeCoordinator.BridgeMessage memory bridgeMessage = BaseBridgeCoordinator.BridgeMessage({
             omnichainSender: coordinator.encodeOmnichainAddress(remoteUser),
             omnichainRecipient: coordinator.encodeOmnichainAddress(recipient),
             amount: amount
+        });
+        BaseBridgeCoordinator.Message memory decodedMessage = BaseBridgeCoordinator.Message({
+            messageType: BaseBridgeCoordinator.MessageType.BRIDGE, data: abi.encode(bridgeMessage)
         });
 
         bytes memory messageData = abi.encode(decodedMessage);
@@ -234,7 +242,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.recordLogs();
         // Process the queued packet; this will call _lzReceive on l1Adapter.
         verifyPackets(EID_L1, address(l1Adapter));
-        _assertBridgedInEvent(vm.getRecordedLogs(), decodedMessage.omnichainSender, recipient, amount, messageId);
+        _assertMessageInEvent(vm.getRecordedLogs(), messageId, abi.encode(decodedMessage));
 
         // Queue should now be empty for this destination.
         assertFalse(
@@ -319,14 +327,17 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         uint256 amount = 77 ether;
 
         bytes32 remoteRecipient = coordinator.encodeOmnichainAddress(remoteRecipientAddress);
-        IBridgeCoordinator.Message memory bridgeMessage = IBridgeCoordinator.Message({
+        BaseBridgeCoordinator.BridgeMessage memory bridgeMessage = BaseBridgeCoordinator.BridgeMessage({
             omnichainSender: coordinator.encodeOmnichainAddress(user),
             omnichainRecipient: remoteRecipient,
             amount: amount
         });
+        BaseBridgeCoordinator.Message memory message = BaseBridgeCoordinator.Message({
+            messageType: BaseBridgeCoordinator.MessageType.BRIDGE, data: abi.encode(bridgeMessage)
+        });
 
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
-        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, abi.encode(bridgeMessage), bridgeOptions);
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, abi.encode(message), bridgeOptions);
 
         vm.mockCall(
             shareToken,
@@ -351,11 +362,11 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.stopPrank();
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        _assertBridgedOutEvent(logs, user, remoteRecipient, amount, messageId);
+        _assertMessageOutEvent(logs, messageId, abi.encode(message));
 
         assertTrue(hasPendingPackets(EID_L2, remoteAdapterId), "outbound packet missing");
         bytes memory packet = getNextInflightPacket(EID_L2, remoteAdapterId);
-        this._assertPacketFields(packet, abi.encode(bridgeMessage), messageId, bridgeOptions);
+        this._assertPacketFields(packet, abi.encode(message), messageId, bridgeOptions);
 
         vm.startPrank(owner);
         coordinator.workaround_setIsInboundOnlyLocalBridgeAdapter(BRIDGE_TYPE, address(l2Adapter), true);
@@ -366,24 +377,22 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.recordLogs();
         verifyPackets(EID_L2, address(l2Adapter));
         logs = vm.getRecordedLogs();
-        _assertBridgedInEvent(logs, bridgeMessage.omnichainSender, remoteRecipientAddress, amount, messageId);
+        _assertMessageInEvent(logs, messageId, abi.encode(message));
 
         assertFalse(hasPendingPackets(EID_L2, remoteAdapterId), "packet queue not drained");
     }
 
-    function _assertBridgedInEvent(
+    function _assertMessageInEvent(
         Vm.Log[] memory entries,
-        bytes32 expectedRemoteSender,
-        address expectedRecipient,
-        uint256 expectedAmount,
-        bytes32 expectedMessageId
+        bytes32 expectedMessageId,
+        bytes memory expectedMessage
     )
         internal
         view
     {
-        bytes32 bridgedInTopic = keccak256("BridgedIn(uint16,uint256,bytes32,address,uint256,bytes32)");
+        bytes32 bridgedInTopic = keccak256("MessageIn(uint16,uint256,bytes32,bytes)");
+        bytes32 expectedBridgeType = bytes32(uint256(BRIDGE_TYPE));
         bytes32 expectedSrcChain = bytes32(uint256(CHAIN_ID_L2));
-        bytes32 expectedRecipientTopic = bytes32(uint256(uint160(expectedRecipient)));
 
         bool found;
         for (uint256 i = 0; i < entries.length; ++i) {
@@ -391,34 +400,27 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
             if (entry.emitter != address(coordinator) || entry.topics[0] != bridgedInTopic) continue;
 
             found = true;
-            assertEq(entry.topics[1], expectedSrcChain, "srcChainId topic mismatch");
-            assertEq(entry.topics[2], expectedRemoteSender, "remote sender topic mismatch");
-            assertEq(entry.topics[3], expectedRecipientTopic, "recipient topic mismatch");
-
-            (uint16 loggedType, uint256 loggedAmount, bytes32 loggedMessageId) =
-                abi.decode(entry.data, (uint16, uint256, bytes32));
-            assertEq(loggedType, BRIDGE_TYPE, "bridge type data mismatch");
-            assertEq(loggedAmount, expectedAmount, "amount data mismatch");
-            assertEq(loggedMessageId, expectedMessageId, "messageId data mismatch");
+            assertEq(entry.topics[1], expectedBridgeType, "bridge type data mismatch");
+            assertEq(entry.topics[2], expectedSrcChain, "srcChainId topic mismatch");
+            assertEq(entry.topics[3], expectedMessageId, "messageId data mismatch");
+            assertEq(abi.decode(entry.data, (bytes)), expectedMessage, "message data mismatch");
             break;
         }
 
         assertTrue(found, "BridgedIn event not found");
     }
 
-    function _assertBridgedOutEvent(
+    function _assertMessageOutEvent(
         Vm.Log[] memory entries,
-        address expectedSender,
-        bytes32 expectedRemoteRecipient,
-        uint256 expectedAmount,
-        bytes32 expectedMessageId
+        bytes32 expectedMessageId,
+        bytes memory expectedMessage
     )
         internal
         view
     {
-        bytes32 bridgedOutTopic = keccak256("BridgedOut(uint16,uint256,address,bytes32,uint256,bytes32)");
+        bytes32 bridgedOutTopic = keccak256("MessageOut(uint16,uint256,bytes32,bytes)");
+        bytes32 expectedBridgeType = bytes32(uint256(BRIDGE_TYPE));
         bytes32 expectedDestChain = bytes32(uint256(CHAIN_ID_L2));
-        bytes32 expectedSenderTopic = bytes32(uint256(uint160(expectedSender)));
 
         bool found;
         for (uint256 i = 0; i < entries.length; ++i) {
@@ -426,15 +428,10 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
             if (entry.emitter != address(coordinator) || entry.topics[0] != bridgedOutTopic) continue;
 
             found = true;
-            assertEq(entry.topics[1], expectedDestChain, "destChainId topic mismatch");
-            assertEq(entry.topics[2], expectedSenderTopic, "sender topic mismatch");
-            assertEq(entry.topics[3], expectedRemoteRecipient, "remote recipient topic mismatch");
-
-            (uint16 loggedType, uint256 loggedAmount, bytes32 loggedMessageId) =
-                abi.decode(entry.data, (uint16, uint256, bytes32));
-            assertEq(loggedType, BRIDGE_TYPE, "bridge type data mismatch");
-            assertEq(loggedAmount, expectedAmount, "amount data mismatch");
-            assertEq(loggedMessageId, expectedMessageId, "messageId data mismatch");
+            assertEq(entry.topics[1], expectedBridgeType, "bridge type data mismatch");
+            assertEq(entry.topics[2], expectedDestChain, "destChainId topic mismatch");
+            assertEq(entry.topics[3], expectedMessageId, "messageId data mismatch");
+            assertEq(abi.decode(entry.data, (bytes)), expectedMessage, "message data mismatch");
             break;
         }
 
