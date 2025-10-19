@@ -87,6 +87,18 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         address recipient,
         uint256 amount
     );
+    /**
+     * @notice Emitted when the predeposit state for a chain nickname changes
+     * @param chainNickname The nickname of the chain whose predeposit state changed
+     * @param newState The new state of predeposits for the chain
+     */
+    event PredepositStateChanged(bytes32 indexed chainNickname, PredepositState newState);
+    /**
+     * @notice Emitted when a chain ID is assigned to a chain nickname
+     * @param chainNickname The nickname of the chain
+     * @param chainId The chain ID assigned to the nickname
+     */
+    event ChainIdAssignedToNickname(bytes32 indexed chainNickname, uint256 chainId);
 
     /**
      * @notice Thrown when predeposits are not enabled for the specified chain nickname
@@ -218,6 +230,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.DISABLED, Predeposit_InvalidStateTransition());
         chain.state = PredepositState.ENABLED;
+        emit PredepositStateChanged(chainNickname, PredepositState.ENABLED);
     }
 
     /**
@@ -239,6 +252,8 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chainId != 0, Predeposit_ChainIdZero());
         chain.state = PredepositState.DISPATCHED;
         chain.chainId = chainId;
+        emit PredepositStateChanged(chainNickname, PredepositState.DISPATCHED);
+        emit ChainIdAssignedToNickname(chainNickname, chainId);
     }
 
     /**
@@ -249,6 +264,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.ENABLED, Predeposit_InvalidStateTransition());
         chain.state = PredepositState.WITHDRAWN;
+        emit PredepositStateChanged(chainNickname, PredepositState.WITHDRAWN);
     }
 
     /**
@@ -268,6 +284,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chain.state == PredepositState.DISPATCHED, Predeposit_DispatchNotEnabled());
         require(chainId != 0, Predeposit_ChainIdZero());
         chain.chainId = chainId;
+        emit ChainIdAssignedToNickname(chainNickname, chainId);
     }
 
     // ========================================
