@@ -65,6 +65,11 @@ abstract contract BaseBridgeCoordinator is
     mapping(bytes32 messageId => bytes32 messageHash) public failedMessageExecutions;
 
     /**
+     * @notice Reserved storage space to allow for layout changes in the future.
+     */
+    uint256[50] private __gap;
+
+    /**
      * @notice Enum representing the type of cross-chain message
      */
     enum MessageType {
