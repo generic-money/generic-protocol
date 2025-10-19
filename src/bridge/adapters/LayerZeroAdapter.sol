@@ -84,7 +84,6 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
-        // We can only refund when the message provides the omnichainSender
         address refundAddress = _resolveRefundAddress(message);
 
         _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), refundAddress);
@@ -92,14 +91,10 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
     /// @notice Determines the recipient for leftover native currency refunds from LayerZero.
     /// @param message ABI-encoded bridge payload supplied by the coordinator.
-    /// @return Address that should receive the refund; falls back to `msg.sender` if decoding yields zero.
+    /// @return Address that should receive the refund (orginal msg sender)
     function _resolveRefundAddress(bytes calldata message) internal view returns (address) {
-        // If message is malformed we can't refund
-        if (message.length < 96) return msg.sender;
-
         IBridgeCoordinator.Message memory decoded = abi.decode(message, (IBridgeCoordinator.Message));
-        address refundAddress = Bytes32AddressLib.toAddressFromLowBytes(decoded.omnichainSender);
-        return refundAddress == address(0) ? msg.sender : refundAddress;
+        return Bytes32AddressLib.toAddressFromLowBytes(decoded.omnichainSender);
     }
 
     /// @notice Invoked by OAppReceiver when EndpointV2.lzReceive is called
