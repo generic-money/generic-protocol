@@ -41,6 +41,10 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
      * @notice Thrown when the rollback message data does not match a failed message
      */
     error RollbackMessage_InvalidFailedMessageData();
+    /**
+     * @notice Thrown when the original message is not of type BRIDGE
+     */
+    error RollbackMessage_InvalidMessageType();
 
     /**
      * @notice Initiates a rollback of a failed inbound bridge operation
@@ -66,10 +70,15 @@ abstract contract RollbackMessageCoordinator is BaseBridgeCoordinator {
     {
         bytes32 failedMessageExecution = failedMessageExecutions[originalMessageId];
         require(failedMessageExecution != bytes32(0), RollbackMessage_NoFailedMessageExecution());
-        require(failedMessageExecution == _failedMessageHash(chainId, originalMessageData), RollbackMessage_InvalidFailedMessageData());
+        require(
+            failedMessageExecution == _failedMessageHash(chainId, originalMessageData),
+            RollbackMessage_InvalidFailedMessageData()
+        );
         delete failedMessageExecutions[originalMessageId];
 
-        BridgeMessage memory bridgeMessage = abi.decode(originalMessageData, (BridgeMessage));
+        Message memory originalMessage = abi.decode(originalMessageData, (Message));
+        require(originalMessage.messageType == MessageType.BRIDGE, RollbackMessage_InvalidMessageType());
+        BridgeMessage memory bridgeMessage = abi.decode(originalMessage.data, (BridgeMessage));
 
         bytes memory rollbackMessageData =
             encodeRollbackMessage(originalMessageId, bridgeMessage.omnichainSender, bridgeMessage.amount);
