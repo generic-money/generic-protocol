@@ -27,10 +27,10 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      * @notice The various states a predeposit can be in
      */
     enum PredepositState {
-        DISABLE,
-        ENABLE,
-        DISPATCH,
-        WITHDRAW
+        DISABLED,
+        ENABLED,
+        DISPATCHED,
+        WITHDRAWN
     }
 
     /**
@@ -134,7 +134,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     function predeposit(bytes32 chainNickname, bytes32 remoteRecipient, uint256 amount) external nonReentrant {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.ENABLE, Predeposit_NotEnabled());
+        require(chain.state == PredepositState.ENABLED, Predeposit_NotEnabled());
         require(remoteRecipient != bytes32(0), Predeposit_InvalidRemoteRecipient());
         require(amount > 0, Predeposit_InvalidAmount());
 
@@ -166,7 +166,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         returns (bytes32 messageId)
     {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.DISPATCH, Predeposit_DispatchNotEnabled());
+        require(chain.state == PredepositState.DISPATCHED, Predeposit_DispatchNotEnabled());
         uint256 chainId = chain.chainId;
         require(chainId != 0, Predeposit_ChainIdZero());
 
@@ -197,7 +197,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         nonReentrant
     {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.WITHDRAW, Predeposit_WithdrawalsNotEnabled());
+        require(chain.state == PredepositState.WITHDRAWN, Predeposit_WithdrawalsNotEnabled());
         uint256 amount = chain.predeposits[msg.sender][remoteRecipient];
         require(amount > 0, Predeposit_InvalidAmount());
 
@@ -216,8 +216,8 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     function enablePredeposits(bytes32 chainNickname) external onlyRole(PREDEPOSIT_MANAGER_ROLE) {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.DISABLE, Predeposit_InvalidStateTransition());
-        chain.state = PredepositState.ENABLE;
+        require(chain.state == PredepositState.DISABLED, Predeposit_InvalidStateTransition());
+        chain.state = PredepositState.ENABLED;
     }
 
     /**
@@ -234,10 +234,10 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         onlyRole(PREDEPOSIT_MANAGER_ROLE)
     {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.ENABLE, Predeposit_InvalidStateTransition());
+        require(chain.state == PredepositState.ENABLED, Predeposit_InvalidStateTransition());
         require(chain.chainId == 0, Predeposit_ChainIdAlreadySet());
         require(chainId != 0, Predeposit_ChainIdZero());
-        chain.state = PredepositState.DISPATCH;
+        chain.state = PredepositState.DISPATCHED;
         chain.chainId = chainId;
     }
 
@@ -247,8 +247,8 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     function enablePredepositsWithdraw(bytes32 chainNickname) external onlyRole(PREDEPOSIT_MANAGER_ROLE) {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.ENABLE, Predeposit_InvalidStateTransition());
-        chain.state = PredepositState.WITHDRAW;
+        require(chain.state == PredepositState.ENABLED, Predeposit_InvalidStateTransition());
+        chain.state = PredepositState.WITHDRAWN;
     }
 
     /**
@@ -265,7 +265,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         onlyRole(PREDEPOSIT_MANAGER_ROLE)
     {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
-        require(chain.state == PredepositState.DISPATCH, Predeposit_DispatchNotEnabled());
+        require(chain.state == PredepositState.DISPATCHED, Predeposit_DispatchNotEnabled());
         require(chainId != 0, Predeposit_ChainIdZero());
         chain.chainId = chainId;
     }
