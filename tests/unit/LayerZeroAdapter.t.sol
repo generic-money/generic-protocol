@@ -21,7 +21,11 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { Packet } from "@layerzerolabs/lz-evm-protocol-v2/contracts/interfaces/ISendLib.sol";
 
 contract LayerZeroAdapterHarness is LayerZeroAdapter {
-    constructor(IBridgeCoordinator coordinator, address owner, address endpoint)
+    constructor(
+        IBridgeCoordinator coordinator,
+        address owner,
+        address endpoint
+    )
         LayerZeroAdapter(coordinator, owner, endpoint)
     { }
 

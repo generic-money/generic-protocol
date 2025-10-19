@@ -56,7 +56,11 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      */
     mapping(uint32 eid => uint256 chainId) public endpointIdToChainId;
 
-    constructor(IBridgeCoordinator _coordinator, address owner, address endpoint)
+    constructor(
+        IBridgeCoordinator _coordinator,
+        address owner,
+        address endpoint
+    )
         BaseAdapter(_coordinator, owner)
         OApp(endpoint, owner)
     { }
@@ -90,7 +94,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     /// @param message ABI-encoded bridge payload supplied by the coordinator.
     /// @return Address that should receive the refund; falls back to `msg.sender` if decoding yields zero.
     function _resolveRefundAddress(bytes calldata message) internal view returns (address) {
-      // If message is malformed we can't refund
+        // If message is malformed we can't refund
         if (message.length < 96) return msg.sender;
 
         IBridgeCoordinator.Message memory decoded = abi.decode(message, (IBridgeCoordinator.Message));
@@ -104,7 +108,13 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     /// @param payload    ABI-encoded bridge payload forwarded from the remote adapter.
     /// @dev   executor   Executor address that delivered the message (unused here).
     /// @dev   extraData  Additional data from the executor (unused here).
-    function _lzReceive(Origin calldata origin, bytes32 guid, bytes calldata payload, address, bytes calldata)
+    function _lzReceive(
+        Origin calldata origin,
+        bytes32 guid,
+        bytes calldata payload,
+        address,
+        bytes calldata
+    )
         internal
         override
     {
@@ -149,7 +159,14 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
      * @param endpointId LayerZero endpoint id used to reach the remote chain.
      * @param remoteAdapter Adapter identifier registered in the coordinator on the remote chain.
      */
-    function setRemoteEndpointConfig(uint256 chainId, uint32 endpointId, bytes32 remoteAdapter) external onlyOwner {
+    function setRemoteEndpointConfig(
+        uint256 chainId,
+        uint32 endpointId,
+        bytes32 remoteAdapter
+    )
+        external
+        onlyOwner
+    {
         require(chainId != 0, InvalidZeroAddress());
         require(endpointId != 0, InvalidZeroAddress());
         require(remoteAdapter != bytes32(0), InvalidZeroAddress());

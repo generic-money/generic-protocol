@@ -121,6 +121,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @notice Thrown when attempting to swap inbound adapter that is not in the inbound-only list
      */
     error AdapterNotInInboundList();
+
     /**
      * @notice Constructor that disables initializers for the implementation contract
      * @dev Prevents the implementation contract from being initialized directly
