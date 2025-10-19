@@ -177,11 +177,28 @@ abstract contract BaseBridgeCoordinator is
         return Bytes32AddressLib.toAddressFromLowBytes(oAddr);
     }
 
+    /**
+     * @notice Computes the hash for a failed message execution
+     * @dev Used to track failed inbound message settlements. The hash is not used as a unique identifier. Rather,
+     * it allows verification that a provided failed message data corresponds to the original message.
+     * @param chainId The source chain ID where the bridge operation originated
+     * @param messageData The encoded bridge message data
+     * @return The computed hash of the failed message
+     */
     function _failedMessageHash(uint256 chainId, bytes memory messageData) internal pure returns (bytes32) {
         // forge-lint: disable-next-line(asm-keccak256)
         return keccak256(abi.encode(chainId, messageData));
     }
 
+    /**
+     * @notice Dispatches a cross-chain message via the specified bridge adapter
+     * @dev Internal function that routes the message to the appropriate bridge adapter
+     * @param bridgeType The identifier for the bridge protocol to use
+     * @param chainId The destination chain ID
+     * @param messageData The encoded bridge message data to be sent
+     * @param bridgeParams Protocol-specific parameters required by the bridge adapter
+     * @return messageId Unique identifier for tracking the cross-chain message
+     */
     function _dispatchMessage(
         uint16 bridgeType,
         uint256 chainId,
