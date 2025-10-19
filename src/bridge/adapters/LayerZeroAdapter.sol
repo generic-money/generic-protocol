@@ -92,7 +92,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     /// @notice Determines the recipient for leftover native currency refunds from LayerZero.
     /// @param message ABI-encoded bridge payload supplied by the coordinator.
     /// @return Address that should receive the refund (orginal msg sender)
-    function _resolveRefundAddress(bytes calldata message) internal view returns (address) {
+    function _resolveRefundAddress(bytes calldata message) internal pure returns (address) {
         IBridgeCoordinator.Message memory decoded = abi.decode(message, (IBridgeCoordinator.Message));
         return Bytes32AddressLib.toAddressFromLowBytes(decoded.omnichainSender);
     }
