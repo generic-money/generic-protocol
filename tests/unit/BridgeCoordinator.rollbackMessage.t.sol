@@ -106,7 +106,9 @@ contract BridgeCoordinator_RollbackMessage_Rollback_Test is BridgeCoordinator_Ro
         uint256 amount,
         uint256 fee,
         bytes memory bridgeParams
-    ) public {
+    )
+        public
+    {
         vm.assume(msgId != bytes32(0));
         fee = bound(fee, 0, 10 ether);
         deal(address(this), fee);
@@ -115,8 +117,7 @@ contract BridgeCoordinator_RollbackMessage_Rollback_Test is BridgeCoordinator_Ro
         originalRemoteSender = coordinator.encodeOmnichainAddress(sender); // can be zero address
         originalAmount = amount; // can be 0
 
-        originalMessageData =
-            coordinator.encodeBridgeMessage(originalRemoteSender, remoteRecipient, originalAmount);
+        originalMessageData = coordinator.encodeBridgeMessage(originalRemoteSender, remoteRecipient, originalAmount);
         failedMessagesHash = keccak256(abi.encode(remoteChainId, originalMessageData));
         coordinator.workaround_setFailedMessageExecution(originalMessageId, failedMessagesHash);
 
