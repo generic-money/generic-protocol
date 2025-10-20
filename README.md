@@ -1,214 +1,167 @@
-# Foundry Template [![Open in Gitpod][gitpod-badge]][gitpod] [![Github Actions][gha-badge]][gha] [![Foundry][foundry-badge]][foundry] [![License: MIT][license-badge]][license]
+# Generic Protocol
 
-[gitpod]: https://gitpod.io/#https://github.com/PaulRBerg/foundry-template
-[gitpod-badge]: https://img.shields.io/badge/Gitpod-Open%20in%20Gitpod-FFB45B?logo=gitpod
-[gha]: https://github.com/PaulRBerg/foundry-template/actions
-[gha-badge]: https://github.com/PaulRBerg/foundry-template/actions/workflows/ci.yml/badge.svg
-[foundry]: https://getfoundry.sh/
-[foundry-badge]: https://img.shields.io/badge/Built%20with-Foundry-FFDB1C.svg
-[license]: https://opensource.org/licenses/MIT
-[license-badge]: https://img.shields.io/badge/License-MIT-blue.svg
+A fully collateralized, omnichain stablecoin protocol built on Ethereum with multi-asset vault infrastructure implementing the ERC7575 standard.
 
-A Foundry-based template for developing Solidity smart contracts, with sensible defaults.
+## Overview
 
-## What's Inside
+Generic Protocol introduces **GUSD** (Generic USD), a stablecoin backed by multiple isolated vaults holding USDC, USDT, and USDS. The protocol enforces hard caps, deterministic mint/redeem bands, and circuit breakers while harvesting yield from whitelisted Layer 1 strategies. All yield is rebated by minting additional GUSD and bridging it proportionally across chains, maintaining canonical supply discipline.
 
-- [Forge](https://github.com/foundry-rs/foundry/blob/master/forge): compile, test, fuzz, format, and deploy smart
-  contracts
-- [Bun]: Foundry defaults to git submodules, but this template uses Node.js packages for managing dependencies
-- [Forge Std](https://github.com/foundry-rs/forge-std): collection of helpful contracts and utilities for testing
-- [Prettier](https://github.com/prettier/prettier): code formatter for non-Solidity files
-- [Solhint](https://github.com/protofire/solhint): linter for Solidity code
+### Key Features
+
+- **ERC7575 Multi-Asset Vaults**: Implements the latest ERC7575 standard for advanced vault operations
+- **Omnichain Architecture**: Canonical supply on Ethereum L1 with cross-chain mirroring to rollups and other networks
+- **Isolated Collateral Vaults**: Separate ERC4626 vaults for USDC, USDT, and USDS with hard caps
+- **Yield Generation**: Integration with whitelisted L1 strategies (Morpho, Aave, Sky Protocol)
+- **Automatic Decimal Normalization**: All assets normalized to 18 decimals for consistent calculations
+- **Circuit Breakers**: Built-in safety mechanisms and emergency pause functionality
+- **Controller-based Management**: Centralized controller for vault operations, rebalancing, and pricing
+
+## Architecture
+
+### Core Components
+
+```
+┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
+│   Controller    │    │   GenericUSD     │    │   MetaVault     │
+│                 │    │     (GUSD)       │    │  (USDC/USDT/    │
+│ • Price Feeds   │◄──►│                  │◄──►│    USDS)        │
+│ • Vault Mgmt    │    │ • ERC20 Token    │    │                 │
+│ • Rebalancing   │    │ • Share Logic    │    │ • ERC4626       │
+│ • Yield Dist.   │    │ • Mint/Burn      │    │ • Strategy      │
+│ • Emergency     │    │                  │    │ • Caps & Limits │
+└─────────────────┘    └──────────────────┘    └─────────────────┘
+```
+
+### Module Structure
+
+- **`src/vault/`**: Vault primitives (`ControlledERC7575Vault`, `SingleStrategyVault`, `MetaVault`)
+- **`src/share/`**: Share logic with ERC4626 supply accounting (`MetaShare.sol`)
+- **`src/controller/`**: Central controller with modular managers for different protocol aspects
+- **`src/interfaces/`**: Protocol-wide interfaces (`IController`, `IERC7575Vault`, `IERC7575Share`)
+- **`src/utils/`**: Helper utilities for cross-asset math and decimal handling
+- **`src/bridge/`**: Cross-chain bridge integration for omnichain functionality
 
 ## Getting Started
 
-Click the [`Use this template`](https://github.com/PaulRBerg/foundry-template/generate) button at the top of the page to
-create a new repository with this repo as the initial state.
+### Prerequisites
 
-Or, if you prefer to install the template manually:
+- [Foundry](https://book.getfoundry.sh/getting-started/installation)
 
-```sh
-$ forge init --template PaulRBerg/foundry-template my-project
-$ cd my-project
-$ bun install # install Solhint, Prettier, and other Node.js deps
+### Installation
+
+1. Clone the repository:
+```bash
+git clone https://github.com/MetaFi-Labs/generic-protocol.git
+cd generic-protocol
 ```
 
-If this is your first time with Foundry, check out the
-[installation](https://github.com/foundry-rs/foundry#installation) instructions.
-
-## Features
-
-This template builds upon the frameworks and libraries mentioned above, so please consult their respective documentation
-for details about their specific features.
-
-For example, if you're interested in exploring Foundry in more detail, you should look at the
-[Foundry Book](https://book.getfoundry.sh). In particular, you may be interested in reading the
-[Writing Tests](https://book.getfoundry.sh/forge/writing-tests.html) tutorial.
-
-### Sensible Defaults
-
-This template comes with a set of sensible default configurations for you to use. These defaults can be found in the
-following files:
-
-```text
-├── .editorconfig
-├── .gitignore
-├── .prettierignore
-├── .prettierrc.yml
-├── .solhint.json
-├── foundry.toml
-└── remappings.txt
+2. Initialize submodules:
+```bash
+git submodule update --init --recursive
 ```
 
-### VSCode Integration
+3. Install dependencies:
+```bash
+forge install
+```
 
-This template is IDE agnostic, but for the best user experience, you may want to use it in VSCode alongside Nomic
-Foundation's [Solidity extension](https://marketplace.visualstudio.com/items?itemName=NomicFoundation.hardhat-solidity).
-
-For guidance on how to integrate a Foundry project in VSCode, please refer to this
-[guide](https://book.getfoundry.sh/config/vscode).
-
-### GitHub Actions
-
-This template comes with GitHub Actions pre-configured. Your contracts will be linted and tested on every push and pull
-request made to the `main` branch.
-
-You can edit the CI script in [.github/workflows/ci.yml](./.github/workflows/ci.yml).
-
-## Installing Dependencies
-
-Foundry typically uses git submodules to manage dependencies, but this template uses Node.js packages because
-[submodules don't scale](https://twitter.com/PaulRBerg/status/1736695487057531328).
-
-This is how to install dependencies:
-
-1. Install the dependency using your preferred package manager, e.g. `bun install dependency-name`
-   - Use this syntax to install from GitHub: `bun install github:username/repo-name`
-2. Add a remapping for the dependency in [remappings.txt](./remappings.txt), e.g.
-   `dependency-name=node_modules/dependency-name`
-
-Note that OpenZeppelin Contracts is pre-installed, so you can follow that as an example.
-
-## Writing Tests
-
-To write a new test contract, you start by importing `Test` from `forge-std`, and then you inherit it in your test
-contract. Forge Std comes with a pre-instantiated [cheatcodes](https://book.getfoundry.sh/cheatcodes/) environment
-accessible via the `vm` property. If you would like to view the logs in the terminal output, you can add the `-vvv` flag
-and use [console.log](https://book.getfoundry.sh/faq?highlight=console.log#how-do-i-use-consolelog).
-
-This template comes with an example test contract [Foo.t.sol](./tests/Foo.t.sol)
-
-## Usage
-
-This is a list of the most frequently needed commands.
+4. Set up environment variables:
+```bash
+cp .env.example .env
+# Edit .env with your configuration
+```
 
 ### Build
 
-Build the contracts:
-
-```sh
-$ forge build
-```
-
-### Clean
-
-Delete the build artifacts and cache directories:
-
-```sh
-$ forge clean
-```
-
-### Compile
-
 Compile the contracts:
-
-```sh
-$ forge build
+```bash
+forge build
 ```
 
-### Coverage
+### Testing
 
-Get a test coverage report:
-
-```sh
-$ forge coverage
+Run the full test suite:
+```bash
+forge test
 ```
 
-### Deploy
-
-Deploy to Anvil:
-
-```sh
-$ forge script script/Deploy.s.sol --broadcast --fork-url http://localhost:8545
+Run with gas reporting:
+```bash
+forge test --gas-report
 ```
 
-For this script to work, you need to have a `MNEMONIC` environment variable set to a valid
-[BIP39 mnemonic](https://iancoleman.io/bip39/).
-
-For instructions on how to deploy to a testnet or mainnet, check out the
-[Solidity Scripting](https://book.getfoundry.sh/tutorials/solidity-scripting.html) tutorial.
-
-### Format
-
-Format the contracts:
-
-```sh
-$ forge fmt
+Run with fork testing (requires `ETH_RPC_URL`):
+```bash
+forge test --fork-url $ETH_RPC_URL
 ```
 
-### Gas Usage
-
-Get a gas report:
-
-```sh
-$ forge test --gas-report
+Generate coverage report:
+```bash
+forge coverage
 ```
 
-### Lint
+## Protocol Design
 
-Lint the contracts:
+### Invariants
 
-```sh
-$ bun run lint
-```
+The protocol maintains these core invariants:
 
-### Test
+- **Redemption Integrity**: Every GUSD is fully backed; redemptions always pay current redemption value (≤ $1)
+- **No Over-Par Issuance**: Deposits valued at min(oracle_price, $1.00) ensuring no inflation
+- **Bounded Exposure**: Vault hard caps limit blast radius of single collateral failure
+- **Canonical Supply**: All minting/burning occurs on Ethereum L1; L2s hold mirrored balances only
 
-Run the tests:
+### Vault System
 
-```sh
-$ forge test
-```
+Each collateral type (USDC, USDT, USDS) has:
+- **Isolated Vault**: Separate ERC4626 vault with independent risk profile
+- **Hard Caps**: Maximum exposure limits as percentage of total collateral
+- **Strategy Integration**: Whitelisted yield strategies on Ethereum mainnet
+- **Decimal Normalization**: All amounts converted to 18-decimal precision
 
-### Test Coverage
+### Controller Architecture
 
-Generate test coverage and output result to the terminal:
+The `Controller` contract uses a modular design with specialized managers:
 
-```sh
-$ bun run test:coverage
-```
+- **VaultManager**: Vault registration and lifecycle management
+- **PriceFeedManager**: Oracle integration and price validation
+- **RebalancingManager**: Cross-vault asset rebalancing with slippage protection
+- **YieldManager**: Yield harvesting and distribution coordination
+- **EmergencyManager**: Circuit breakers and pause functionality
+- **ConfigManager**: Protocol parameters and fee management
 
-### Test Coverage Report
+## Testing Strategy
 
-Generate test coverage with lcov report (you'll have to open the `./coverage/index.html` file in your browser, to do so
-simply copy paste the path):
+### Test Categories
 
-```sh
-$ bun run test:coverage:report
-```
+- **Unit Tests**: Individual contract functionality (`tests/unit/`)
+- **Integration Tests**: Cross-contract interactions (`tests/integration/`)
+- **Invariant Tests**: Property-based testing (`tests/invariant/`)
+- **Fork Tests**: Mainnet state testing (`tests/fork/`)
 
-> [!NOTE]
->
-> This command requires you to have [`lcov`](https://github.com/linux-test-project/lcov) installed on your machine. On
-> macOS, you can install it with Homebrew: `brew install lcov`.
+### Key Test Areas
 
-## Related Efforts
+- Decimal edge cases and precision handling
+- Circuit breaker activation scenarios
+- Mint/redeem price band validation
+- Multi-asset vault interactions
+- Emergency pause semantics
 
-- [foundry-rs/forge-template](https://github.com/foundry-rs/forge-template)
-- [abigger87/femplate](https://github.com/abigger87/femplate)
-- [cleanunicorn/ethereum-smartcontract-template](https://github.com/cleanunicorn/ethereum-smartcontract-template)
-- [FrankieIsLost/forge-template](https://github.com/FrankieIsLost/forge-template)
+## Documentation
+
+- **Whitepaper**: [`specs/whitepaper-v1.0.md`](specs/whitepaper-v1.0.md)
+- **Contract Specifications**: [`specs/contracts/`](specs/contracts/)
 
 ## License
 
-This project is licensed under MIT.
+This project is licensed under the Business Source License 1.1 (BUSL-1.1).
+
+## Links
+
+- **Repository**: [github.com/MetaFi-Labs/generic-protocol](https://github.com/MetaFi-Labs/generic-protocol)
+- **Documentation**: [docs.generic.money](https://docs.generic.money) *(coming soon)*
+- **Website**: [generic.money](https://generic.money) *(coming soon)*
+
+---
+
+*Built with ❤️ by the MetaFi Labs team*
