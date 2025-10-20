@@ -119,11 +119,11 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     /**
      * @notice Thrown when the remote recipient parameter is zero
      */
-    error Predeposit_InvalidRemoteRecipient();
+    error Predeposit_ZeroRemoteRecipient();
     /**
      * @notice Thrown when the bridge amount is zero
      */
-    error Predeposit_InvalidAmount();
+    error Predeposit_ZeroAmount();
     /**
      * @notice Thrown when the predeposit state transition is invalid
      */
@@ -147,8 +147,8 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     function predeposit(bytes32 chainNickname, bytes32 remoteRecipient, uint256 amount) external nonReentrant {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.ENABLED, Predeposit_NotEnabled());
-        require(remoteRecipient != bytes32(0), Predeposit_InvalidRemoteRecipient());
-        require(amount > 0, Predeposit_InvalidAmount());
+        require(remoteRecipient != bytes32(0), Predeposit_ZeroRemoteRecipient());
+        require(amount > 0, Predeposit_ZeroAmount());
 
         chain.predeposits[msg.sender][remoteRecipient] += amount;
         _restrictTokens(msg.sender, amount);
@@ -183,7 +183,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chainId != 0, Predeposit_ChainIdZero());
 
         uint256 amount = chain.predeposits[sender][remoteRecipient];
-        require(amount > 0, Predeposit_InvalidAmount());
+        require(amount > 0, Predeposit_ZeroAmount());
         delete chain.predeposits[sender][remoteRecipient];
 
         bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(sender), remoteRecipient, amount);
@@ -211,7 +211,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.WITHDRAWN, Predeposit_WithdrawalsNotEnabled());
         uint256 amount = chain.predeposits[msg.sender][remoteRecipient];
-        require(amount > 0, Predeposit_InvalidAmount());
+        require(amount > 0, Predeposit_ZeroAmount());
 
         delete chain.predeposits[msg.sender][remoteRecipient];
         _releaseTokens(recipient, amount);
