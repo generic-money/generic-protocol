@@ -45,11 +45,20 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         mapping(address sender => mapping(bytes32 remoteRecipient => uint256 amount)) predeposits;
     }
 
+    /**
+     * @dev The coordinator is expected to be an upgradeable proxy contract, and any future
+     * updates to the storage layout must respect the original storage structure to maintain
+     * compatibility and prevent storage collisions. When adding new storage variables,
+     * append them to the end of this struct to preserve existing storage slots.
+     */
     /// @custom:storage-location erc7201:generic.storage.PredepositCoordinator
     struct PredepositCoordinatorStorage {
         mapping(bytes32 nickname => PredepositChain) chain;
     }
 
+    /**
+     * @dev Returns the storage pointer for PredepositCoordinator
+     */
     function _getPredepositCoordinatorStorage() private pure returns (PredepositCoordinatorStorage storage $) {
         assembly {
             $.slot := PREDEPOSIT_COORDINATOR_STORAGE_SLOT
