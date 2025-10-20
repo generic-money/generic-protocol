@@ -12,8 +12,9 @@ interface IBridgeAdapter {
     // Core bridging function
     function bridge(
         uint256 chainId,
-        bytes32 receiver,
+        bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams
     ) external payable returns (bytes32 messageId);
 
@@ -38,17 +39,19 @@ interface IBridgeAdapter {
 ```solidity
 function bridge(
     uint256 chainId,
-    bytes32 receiver,
+    bytes32 remoteAdapter,
     bytes calldata message,
+    address refundAddress,
     bytes calldata bridgeParams
 ) external payable returns (bytes32 messageId);
 ```
-Sends a message to a specified chain through the bridge protocol. The adapter handles protocol-specific message encoding and transmission. Parameters:
-- `chainId`: The destination chain ID where the message should be sent
-- `receiver`: The address (as bytes32) that will receive the message on the destination chain
-- `message`: The encoded message data to be transmitted
-- `bridgeParams`: Protocol-specific parameters required for the bridge operation
-- Returns: A unique identifier for tracking the bridged message
+Dispatches an outbound message through the underlying bridge implementation. The adapter handles protocol-specific message encoding and transmission. Parameters:
+- `chainId`: Destination chain identifier recognised by the adapter implementation
+- `remoteAdapter`: Encoded address or identifier of the remote adapter endpoint that will receive the message
+- `message`: Payload forwarded to the remote coordinator for settlement
+- `refundAddress`: Address to refund any excess fees or failed transactions
+- `bridgeParams`: Adapter-specific parameters used to quote and configure the bridge call
+- Returns: Identifier returned by the bridge transport for reconciliation
 
 ### estimateBridgeFee()
 ```solidity
@@ -58,11 +61,11 @@ function estimateBridgeFee(
     bytes calldata bridgeParams
 ) external view returns (uint256 nativeFee);
 ```
-Estimates the native token fee required to bridge a message to the specified chain. Used by the coordinator to calculate costs before executing bridge operations. Parameters:
-- `chainId`: The destination chain ID for fee estimation
-- `message`: The message data that would be bridged (affects fee calculation)
-- `bridgeParams`: Protocol-specific parameters that may affect fee calculation
-- Returns: The estimated fee in native tokens (wei) required for the bridge operation
+Quotes the native fee required to execute a bridge call. Used by the coordinator to calculate costs before executing bridge operations. Parameters:
+- `chainId`: Destination chain identifier recognised by the adapter implementation
+- `message`: Payload that will be forwarded to the remote coordinator for settlement (affects fee calculation)
+- `bridgeParams`: Adapter-specific parameters used to configure the bridge call (may affect fee calculation)
+- Returns: Amount of native currency that must be supplied alongside the call
 
 ### bridgeType()
 ```solidity
@@ -76,7 +79,43 @@ function bridgeCoordinator() external view returns (address);
 ```
 Returns the address of the bridge coordinator this adapter is connected to. This ensures all adapters maintain a reference to their coordinator for callbacks.
 
-## 4. Implementation Requirements
+## 4. Implementation Architecture
+
+### BaseAdapter Pattern
+The protocol provides a `BaseAdapter` abstract contract that implements common functionality for all bridge adapters:
+
+- **Access Control**: Ensures only the coordinator can call bridge functions
+- **Message ID Generation**: Creates unique message identifiers
+- **Nonce Tracking**: Maintains a counter for bridge transactions to ensure unique message IDs
+- **Message Service Management**: Maps chain IDs to message service contracts and provides configuration functions
+
+Concrete implementations must:
+1. Extend `BaseAdapter`
+2. Implement `_dispatchBridge()` for protocol-specific message sending and fee refunding
+3. Implement `estimateBridgeFee()` for fee calculation
+4. Define a unique `BRIDGE_TYPE` constant
+
+### Example Implementation Structure
+```solidity
+contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
+    uint16 private constant BRIDGE_TYPE = 2;
+
+    function _dispatchBridge(...) internal override {
+        // Protocol-specific bridge logic
+        // Handle fee refunding
+    }
+
+    function estimateBridgeFee(...) public pure returns (uint256) {
+        // Protocol-specific fee calculation
+    }
+
+    function bridgeType() public pure override returns (uint16) {
+        return BRIDGE_TYPE;
+    }
+}
+```
+
+## 5. Implementation Requirements
 
 ### Core Requirements
 - Adapters handle message passing, not token management
@@ -84,14 +123,20 @@ Returns the address of the bridge coordinator this adapter is connected to. This
 - Should validate message parameters and revert with clear error messages for invalid inputs
 - Must return a unique `messageId` for tracking cross-chain messages
 - Should handle protocol-specific encoding/decoding of messages and parameters
+- Must implement proper refund logic for excess fees sent to the `refundAddress`
+- Only the configured coordinator should be able to call the `bridge()` function (enforced via access control)
 
 ### Integration Requirements
 - `bridgeType()` must return a consistent uint16 identifier for the protocol
 - `bridgeCoordinator()` must return the address of the coordinator that deployed/configured the adapter
 - Adapters should be stateless regarding routing decisions - the coordinator controls which chains are supported
 - Fee estimation should be accurate to prevent transaction failures due to insufficient fees
+- Implementations typically extend `BaseAdapter` which provides common functionality like nonce tracking, message service management, and coordinator reference
 
 ### Security Considerations
 - Only the configured coordinator should be able to call `bridge()` function
-- Adapters should validate that `receiver` addresses are properly formatted for the destination chain
+- Adapters should validate that `remoteAdapter` addresses are properly formatted for the destination chain
 - Protocol-specific validation should be performed on `bridgeParams` to prevent malicious usage
+- Excess fee refunding must be handled securely with proper error handling
+- Message service endpoints must be properly whitelisted and validated to prevent unauthorized inbound messages
+- Implementations should check for sufficient fees before attempting bridge operations
