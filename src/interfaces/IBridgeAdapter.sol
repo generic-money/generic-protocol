@@ -12,6 +12,7 @@ interface IBridgeAdapter {
      * @param chainId Destination chain identifier recognised by the adapter implementation.
      * @param remoteAdapter Encoded address or identifier of the remote adapter endpoint.
      * @param message Payload forwarded to the remote coordinator for settlement.
+     * @param refundAddress Address to refund any excess fees or failed transactions.
      * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
      * @return messageId Identifier returned by the bridge transport for reconciliation.
      */
@@ -19,6 +20,7 @@ interface IBridgeAdapter {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams
     )
         external

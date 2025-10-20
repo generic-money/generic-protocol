@@ -68,6 +68,9 @@ contract BridgeCoordinator_BridgeMessage_Bridge_Test is BridgeCoordinator_Bridge
 
         deal(sender, fee);
 
+        bytes memory bridgeMessageData =
+            coordinator.encodeBridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount);
+
         vm.expectCall(
             localAdapter,
             fee,
@@ -75,7 +78,8 @@ contract BridgeCoordinator_BridgeMessage_Bridge_Test is BridgeCoordinator_Bridge
                 IBridgeAdapter.bridge.selector,
                 remoteChainId,
                 remoteAdapter,
-                coordinator.encodeBridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount),
+                bridgeMessageData,
+                sender, // caller as refund address
                 bridgeParams
             )
         );
@@ -231,7 +235,9 @@ contract BridgeCoordinator_BridgeMessage_Rollback_Test is BridgeCoordinator_Brid
         vm.assume(msgId != bytes32(0));
         vm.assume(sender != address(0));
         fee = bound(fee, 0, 10 ether);
-        deal(address(this), fee);
+
+        address caller = makeAddr("caller");
+        deal(caller, fee);
 
         originalMessageId = msgId;
         originalRemoteSender = coordinator.encodeOmnichainAddress(sender);
@@ -248,10 +254,16 @@ contract BridgeCoordinator_BridgeMessage_Rollback_Test is BridgeCoordinator_Brid
             localAdapter,
             fee,
             abi.encodeWithSelector(
-                IBridgeAdapter.bridge.selector, remoteChainId, remoteAdapter, rollbackMessageData, bridgeParams
+                IBridgeAdapter.bridge.selector,
+                remoteChainId,
+                remoteAdapter,
+                rollbackMessageData,
+                caller, // caller as refund address
+                bridgeParams
             )
         );
 
+        vm.prank(caller);
         coordinator.rollback{
             value: fee
         }(bridgeType, remoteChainId, originalMessageData, originalMessageId, bridgeParams);

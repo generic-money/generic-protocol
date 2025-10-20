@@ -170,9 +170,13 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
         coordinator.bridgePredeposit(bridgeType + 1, chainNickname, sender, remoteRecipient, bridgeParams);
     }
 
-    function testFuzz_shouldDispatchPredeposit(uint256 amount) public {
+    function testFuzz_shouldDispatchPredeposit(uint256 fee, uint256 amount) public {
         vm.assume(amount > 0);
+        fee = bound(fee, 0, 1 ether);
         coordinator.workaround_setPredeposit(chainNickname, sender, remoteRecipient, amount);
+
+        address caller = makeAddr("caller");
+        deal(caller, fee);
 
         bytes memory expectedBridgeMessageData =
             coordinator.encodeBridgeMessage(coordinator.encodeOmnichainAddress(sender), remoteRecipient, amount);
@@ -184,12 +188,19 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
 
         vm.expectCall(
             localAdapter,
+            fee,
             abi.encodeWithSelector(
-                IBridgeAdapter.bridge.selector, remoteChainId, remoteAdapter, expectedBridgeMessageData, bridgeParams
+                IBridgeAdapter.bridge.selector,
+                remoteChainId,
+                remoteAdapter,
+                expectedBridgeMessageData,
+                caller, // caller as refund address
+                bridgeParams
             )
         );
 
-        coordinator.bridgePredeposit(bridgeType, chainNickname, sender, remoteRecipient, bridgeParams);
+        vm.prank(caller);
+        coordinator.bridgePredeposit{ value: fee }(bridgeType, chainNickname, sender, remoteRecipient, bridgeParams);
 
         uint256 remainingPredeposit = coordinator.getPredeposit(chainNickname, sender, remoteRecipient);
         assertEq(remainingPredeposit, 0);

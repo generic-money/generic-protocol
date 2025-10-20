@@ -119,7 +119,7 @@ contract BridgeCoordinator is BaseBridgeCoordinator, AdapterManager, EmergencyMa
         require(address(adapter) != address(0), NoLocalBridgeAdapter());
         require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
 
-        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
+        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, msg.sender, bridgeParams);
 
         emit MessageOut(bridgeType, chainId, messageId, messageData);
     }

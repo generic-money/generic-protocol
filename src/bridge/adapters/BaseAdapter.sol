@@ -103,6 +103,7 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams
     )
         external
@@ -116,7 +117,7 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
             ++nonce;
         }
 
-        _dispatchBridge(chainId, remoteAdapter, message, bridgeParams, messageId);
+        _dispatchBridge(chainId, remoteAdapter, message, refundAddress, bridgeParams, messageId);
     }
 
     /**
@@ -124,6 +125,7 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
      * @param chainId Destination chain identifier recognised by the adapter implementation.
      * @param remoteAdapter Encoded address or identifier of the remote adapter endpoint.
      * @param message Payload forwarded to the remote coordinator for settlement.
+     * @param refundAddress Address to refund any excess fees or failed transactions.
      * @param bridgeParams Adapter-specific parameters used to quote and configure the bridge call.
      * @param messageId The internal only message id for the transaction
      */
@@ -131,6 +133,7 @@ abstract contract BaseAdapter is IBridgeAdapter, Ownable2Step {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams,
         bytes32 messageId
     )
