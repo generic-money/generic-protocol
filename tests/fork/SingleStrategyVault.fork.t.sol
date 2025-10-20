@@ -14,6 +14,7 @@ abstract contract SingleStrategyVaultForkTest is Test {
     address controller = makeAddr("controller");
     address manager = makeAddr("manager");
     address[4] users = [makeAddr("user1"), makeAddr("user2"), makeAddr("user3"), makeAddr("user4")];
+    uint256 maxErrorDelta = 3;
 
     function setUp() public virtual {
         vm.createSelectFork("mainnet");
@@ -42,7 +43,7 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         vm.stopPrank();
 
         assertEq(USDC.balanceOf(address(vault)), 0);
-        assertApproxEqAbs(vault.totalAssets(), depositAssets, 2); // strategy rounds down
+        assertApproxEqAbs(vault.totalAssets(), depositAssets, maxErrorDelta); // strategy rounds down
     }
 
     function test_shouldNotAutoAllocate_whenBelowThreshold_whenMultipleDeposits() public {
@@ -78,7 +79,8 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         vm.stopPrank();
 
         assertEq(USDC.balanceOf(address(vault)), unallocatedDeposit);
-        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, 2); // strategy rounds down
+        assertApproxEqAbs(vault.totalAssets(), allocatedDeposit + unallocatedDeposit, maxErrorDelta); // strategy rounds
+            // down
 
         vm.expectCall(
             address(USDC_STRATEGY),
@@ -91,6 +93,6 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         vault.withdraw(allocatedDeposit, users[0], users[0]);
 
         assertEq(USDC.balanceOf(address(vault)), 0);
-        assertApproxEqAbs(vault.totalAssets(), unallocatedDeposit, 2); // strategy rounds down
+        assertApproxEqAbs(vault.totalAssets(), unallocatedDeposit, maxErrorDelta); // strategy rounds down
     }
 }

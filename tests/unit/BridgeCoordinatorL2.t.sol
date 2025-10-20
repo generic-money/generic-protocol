@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { IBridgeCoordinator, IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
+import { IBridgeAdapter } from "../../src/bridge/BridgeCoordinator.sol";
 import { IERC20Mintable } from "../../src/bridge/BridgeCoordinatorL2.sol";
 
 import { BridgeCoordinatorL2Harness } from "../harness/BridgeCoordinatorL2Harness.sol";
@@ -36,7 +36,7 @@ abstract contract BridgeCoordinatorL2Test is Test {
         _resetInitializableStorageSlot();
         coordinator.initialize(share, admin);
 
-        managerRole = coordinator.MANAGER_ROLE();
+        managerRole = coordinator.ADAPTER_MANAGER_ROLE();
         vm.prank(admin);
         coordinator.grantRole(managerRole, manager);
 
@@ -73,13 +73,12 @@ contract BridgeCoordinatorL2_SettleInboundBridge_Test is BridgeCoordinatorL2Test
         vm.assume(_recipient != address(0));
         vm.assume(amount > 0);
 
-        bytes memory messageData = abi.encode(
-            IBridgeCoordinator.Message(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount)
-        );
+        bytes memory messageData =
+            coordinator.encodeBridgeMessage(remoteSender, coordinator.encodeOmnichainAddress(_recipient), amount);
 
         vm.expectCall(share, abi.encodeWithSelector(IERC20Mintable.mint.selector, _recipient, amount));
 
         vm.prank(localAdapter);
-        coordinator.settleInboundBridge(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
+        coordinator.settleInboundMessage(bridgeType, remoteChainId, remoteAdapter, messageData, messageId);
     }
 }

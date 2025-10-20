@@ -5,6 +5,7 @@ import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { OApp, Origin, MessagingFee } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { OAppOptionsType3 } from "@layerzerolabs/oapp-evm/contracts/oapp/libs/OAppOptionsType3.sol";
 import { BaseAdapter, IBridgeCoordinator } from "../BaseAdapter.sol";
+import { BaseBridgeCoordinator } from "../coordinator/BaseBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { Ownable2Step } from "@openzeppelin/contracts/access/Ownable2Step.sol";
@@ -93,8 +94,10 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
     /// @param message ABI-encoded bridge payload supplied by the coordinator.
     /// @return Address that should receive the refund (orginal msg sender)
     function _resolveRefundAddress(bytes calldata message) internal pure returns (address) {
-        IBridgeCoordinator.Message memory decoded = abi.decode(message, (IBridgeCoordinator.Message));
-        return Bytes32AddressLib.toAddressFromLowBytes(decoded.omnichainSender);
+        BaseBridgeCoordinator.Message memory decoded = abi.decode(message, (BaseBridgeCoordinator.Message));
+        BaseBridgeCoordinator.BridgeMessage memory bridgeMessage =
+            abi.decode(decoded.data, (BaseBridgeCoordinator.BridgeMessage));
+        return Bytes32AddressLib.toAddressFromLowBytes(bridgeMessage.omnichainSender);
     }
 
     /// @notice Invoked by OAppReceiver when EndpointV2.lzReceive is called
@@ -118,7 +121,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         (bytes memory messageData, bytes32 messageId) = abi.decode(payload, (bytes, bytes32));
 
-        coordinator.settleInboundBridge(BRIDGE_TYPE, chainId, origin.sender, messageData, messageId);
+        coordinator.settleInboundMessage(BRIDGE_TYPE, chainId, origin.sender, messageData, messageId);
 
         emit MessageGuidRecorded(messageId, guid, chainId, origin.srcEid);
     }

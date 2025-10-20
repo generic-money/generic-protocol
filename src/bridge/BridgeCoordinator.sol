@@ -2,15 +2,11 @@
 pragma solidity 0.8.29;
 
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import { Bytes32AddressLib } from "../utils/Bytes32AddressLib.sol";
 
-import { AccessControlUpgradeable } from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
-import {
-    ReentrancyGuardTransientUpgradeable
-} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
-
-import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
-import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
+import { BaseBridgeCoordinator, IBridgeAdapter } from "./coordinator/BaseBridgeCoordinator.sol";
+import { AdapterManager } from "./coordinator/AdapterManager.sol";
+import { EmergencyManager } from "./coordinator/EmergencyManager.sol";
+import { BridgeMessageCoordinator } from "./coordinator/BridgeMessageCoordinator.sol";
 
 /**
  * @title BridgeCoordinator
@@ -18,60 +14,32 @@ import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
  * @dev Base implementation that handles routing between bridge adapters and manages cross-chain operations.
  * Inheriting contracts should override _restrictTokens and _releaseTokens for custom token logic.
  */
-contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable, IBridgeCoordinator {
+contract BridgeCoordinator is BaseBridgeCoordinator, AdapterManager, EmergencyManager, BridgeMessageCoordinator {
     using SafeERC20 for IERC20;
 
     /**
-     * @notice The role that manages bridge configuration
+     * @notice Emitted when a cross-chain message is dispatched
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param destChainId The destination chain ID
+     * @param messageId Unique identifier for tracking the cross-chain message
      */
-    bytes32 public constant MANAGER_ROLE = keccak256("MANAGER_ROLE");
+    event MessageOut(
+        uint16 indexed bridgeType, uint256 indexed destChainId, bytes32 indexed messageId, bytes messageData
+    );
     /**
-     * @notice The role that manages emergency actions
+     * @notice Emitted when a cross-chain message is received
+     * @param bridgeType The type of bridge protocol used for the operation
+     * @param srcChainId The source chain ID
+     * @param messageId Unique identifier for tracking the cross-chain message
      */
-    bytes32 public constant EMERGENCY_ROLE = keccak256("EMERGENCY_ROLE");
-
+    event MessageIn(
+        uint16 indexed bridgeType, uint256 indexed srcChainId, bytes32 indexed messageId, bytes messageData
+    );
     /**
-     * @notice The address of the share token that this coordinator manages
+     * @notice Emitted when execution of an inbound message fails
+     * @param messageId Unique identifier for tracking the failed message
      */
-    address public shareToken;
-
-    /**
-     * @notice Configuration for the local bridge adapter
-     * @dev Includes the adapter instance and a mapping of inbound-only adapters
-     * @param adapter The local bridge adapter contract
-     * @param isInboundOnly Mapping of adapter addresses that are allowed only for inbound messages
-     */
-    struct LocalConfig {
-        IBridgeAdapter adapter;
-        mapping(address => bool) isInboundOnly;
-    }
-
-    /**
-     * @notice Configuration for a remote bridge adapter on another chain
-     * @dev Includes the adapter identifier and a mapping of inbound-only adapters
-     * @param adapter The remote bridge adapter address encoded as bytes32
-     * @param isInboundOnly Mapping of remote adapter identifiers that are allowed only for inbound messages
-     */
-    struct RemoteConfig {
-        bytes32 adapter;
-        mapping(bytes32 => bool) isInboundOnly;
-    }
-
-    /**
-     * @notice Encapsulates both local and remote configurations for a specific bridge type
-     * @dev Maps chain IDs to their respective remote configurations
-     * @param local The local bridge adapter configuration
-     * @param remote Mapping of chain IDs to their remote bridge adapter configurations
-     */
-    struct BridgeTypeConfig {
-        LocalConfig local;
-        mapping(uint256 chainId => RemoteConfig) remote;
-    }
-
-    /**
-     * @notice Mapping of bridge types to their respective configurations
-     */
-    mapping(uint16 bridgeType => BridgeTypeConfig) internal bridgeTypes;
+    event MessageExecutionFailed(bytes32 indexed messageId);
 
     /**
      * @notice Thrown when share token address is zero during initialization
@@ -90,18 +58,6 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      */
     error NoRemoteBridgeAdapter();
     /**
-     * @notice Thrown when the decoded recipient address is zero
-     */
-    error InvalidRecipient();
-    /**
-     * @notice Thrown when the remote recipient parameter is zero
-     */
-    error InvalidRemoteRecipient();
-    /**
-     * @notice Thrown when the bridge amount is zero
-     */
-    error InvalidAmount();
-    /**
      * @notice Thrown when caller is not the expected local bridge adapter
      */
     error OnlyLocalAdapter();
@@ -110,17 +66,13 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      */
     error OnlyRemoteAdapter();
     /**
-     * @notice Thrown when bridge adapter's coordinator doesn't match this contract
+     * @notice Thrown when tryReleaseTokens is called by an external address
      */
-    error CoordinatorMismatch();
+    error CallerNotSelf();
     /**
-     * @notice Thrown when bridge adapter's type doesn't match the expected type
+     * @notice Thrown when an unsupported message type is encountered during inbound settlement
      */
-    error BridgeTypeMismatch();
-    /**
-     * @notice Thrown when attempting to swap inbound adapter that is not in the inbound-only list
-     */
-    error AdapterNotInInboundList();
+    error UnsupportedMessageType(uint8 messageType);
 
     /**
      * @notice Constructor that disables initializers for the implementation contract
@@ -144,47 +96,36 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
     }
 
     /**
-     * @notice Bridges shares to another chain using the specified bridge protocol
-     * @dev Restricts shares on this chain and sends a message to release equivalent shares on destination chain
-     * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
+     * @notice Dispatches a cross-chain message via the specified bridge adapter
+     * @dev Internal function called by bridge and rollback functions to send messages
+     * @param bridgeType The identifier for the bridge protocol to use
      * @param chainId The destination chain ID
-     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
-     * @param amount The amount of shares to bridge
+     * @param messageData The encoded bridge message data to be sent
      * @param bridgeParams Protocol-specific parameters required by the bridge adapter
      * @return messageId Unique identifier for tracking the cross-chain message
      */
-    function bridge(
+    function _dispatchMessage(
         uint16 bridgeType,
         uint256 chainId,
-        bytes32 remoteRecipient,
-        uint256 amount,
+        bytes memory messageData,
         bytes calldata bridgeParams
     )
-        external
-        payable
-        nonReentrant
+        internal
+        override
         returns (bytes32 messageId)
     {
         IBridgeAdapter adapter = bridgeTypes[bridgeType].local.adapter;
         bytes32 remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter;
         require(address(adapter) != address(0), NoLocalBridgeAdapter());
         require(remoteAdapter != bytes32(0), NoRemoteBridgeAdapter());
-        require(remoteRecipient != bytes32(0), InvalidRemoteRecipient());
-        require(amount > 0, InvalidAmount());
 
-        Message memory message = Message({
-            omnichainSender: encodeOmnichainAddress(msg.sender), omnichainRecipient: remoteRecipient, amount: amount
-        });
+        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, messageData, bridgeParams);
 
-        messageId = adapter.bridge{ value: msg.value }(chainId, remoteAdapter, abi.encode(message), bridgeParams);
-
-        _restrictTokens(msg.sender, amount);
-
-        emit BridgedOut(bridgeType, chainId, msg.sender, remoteRecipient, amount, messageId);
+        emit MessageOut(bridgeType, chainId, messageId, messageData);
     }
 
     /**
-     * @notice Settles an inbound bridge operation by releasing shares to the recipient
+     * @notice Settles an inbound message
      * @dev Called by bridge adapters (either current or inbound-only) when receiving cross-chain messages.
      * Validates that both the calling adapter and remote sender are authorized for the bridge type and chain
      * @param bridgeType The identifier for the bridge protocol that received the message
@@ -193,7 +134,7 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
      * @param messageData The encoded bridge message containing recipient and amount data
      * @param messageId Unique identifier for tracking the cross-chain message
      */
-    function settleInboundBridge(
+    function settleInboundMessage(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteSender,
@@ -208,274 +149,47 @@ contract BridgeCoordinator is AccessControlUpgradeable, ReentrancyGuardTransient
         RemoteConfig storage remoteConfig = bridgeTypes[bridgeType].remote[chainId];
         require(remoteSender == remoteConfig.adapter || remoteConfig.isInboundOnly[remoteSender], OnlyRemoteAdapter());
 
+        emit MessageIn(bridgeType, chainId, messageId, messageData);
+
+        try this.trySettleInboundMessage(messageData, messageId) { }
+        catch {
+            failedMessageExecutions[messageId] = _failedMessageHash(chainId, messageData);
+            emit MessageExecutionFailed(messageId);
+        }
+    }
+
+    /**
+     * @dev Attempts to settle an inbound cross-chain message by executing the contained call data
+     * @notice This function processes incoming messages from other chains and executes the payload
+     * @param messageData The inbound message containing execution parameters and call data
+     * @param messageId Unique identifier for tracking the cross-chain message
+     */
+    function trySettleInboundMessage(bytes calldata messageData, bytes32 messageId) external {
+        require(msg.sender == address(this), CallerNotSelf());
+
         Message memory message = abi.decode(messageData, (Message));
-        address recipient = decodeOmnichainAddress(message.omnichainRecipient);
-        require(recipient != address(0), InvalidRecipient());
-        require(message.amount > 0, InvalidAmount());
-
-        _releaseTokens(recipient, message.amount);
-
-        emit BridgedIn(bridgeType, chainId, message.omnichainSender, recipient, message.amount, messageId);
-    }
-
-    /**
-     * @notice Sets a local bridge adapter into inbound-only list for a specific bridge type
-     * @dev Only callable by MANAGER_ROLE. Validates adapter configuration if non-zero address provided.
-     * When replacing an existing adapter, the old adapter is marked as inbound-only to prevent disruption of pending
-     * operations
-     * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The local bridge adapter address to mark as inbound-only
-     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list
-     * (false)
-     */
-    function setIsInboundOnlyLocalBridgeAdapter(
-        uint16 bridgeType,
-        IBridgeAdapter adapter,
-        bool isInboundOnly
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        if (isInboundOnly) {
-            require(adapter.bridgeCoordinator() == address(this), CoordinatorMismatch());
-            require(adapter.bridgeType() == bridgeType, BridgeTypeMismatch());
+        if (message.messageType == MessageType.BRIDGE) {
+            _settleInboundBridgeMessage(message.data, messageId);
+        } else {
+            revert UnsupportedMessageType(uint8(message.messageType));
         }
-        bridgeTypes[bridgeType].local.isInboundOnly[address(adapter)] = isInboundOnly;
     }
 
     /**
-     * @notice Sets a remote bridge adapter into inbound-only list for a specific bridge type and chain
-     * @dev Only callable by MANAGER_ROLE.
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID
-     * @param adapter The remote bridge adapter address (encoded as bytes32) to mark as inbound-only
-     * @param isInboundOnly Whether to mark the adapter as inbound-only (true) or remove it from inbound-only list
-     * (false)
-     */
-    function setIsInboundOnlyRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId,
-        bytes32 adapter,
-        bool isInboundOnly
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter] = isInboundOnly;
-    }
-
-    /**
-     * @notice Swaps an existing inbound-only adapter for the outbound local bridge adapter for a specific bridge type
-     * @dev Only callable by MANAGER_ROLE. Previous adapter is marked as inbound-only.
-     * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The new local bridge adapter contract
-     */
-    function swapOutboundLocalBridgeAdapter(
-        uint16 bridgeType,
-        IBridgeAdapter adapter
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        LocalConfig storage config = bridgeTypes[bridgeType].local;
-        if (address(adapter) != address(0)) {
-            require(config.isInboundOnly[address(adapter)], AdapterNotInInboundList());
-            config.isInboundOnly[address(adapter)] = false;
-        }
-        address oldAdapter = address(config.adapter);
-        if (oldAdapter != address(0)) {
-            config.isInboundOnly[oldAdapter] = true;
-        }
-        config.adapter = adapter;
-    }
-
-    /**
-     * @notice Swaps an existing inbound-only adapter for the outbound remote bridge adapter for a specific bridge type
-     * and chain
-     * @dev Only callable by MANAGER_ROLE. Previous adapter is marked as inbound-only.
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID
-     * @param adapter The new remote bridge adapter address (encoded as bytes32)
-     */
-    function swapOutboundRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId,
-        bytes32 adapter
-    )
-        external
-        onlyRole(MANAGER_ROLE)
-    {
-        RemoteConfig storage config = bridgeTypes[bridgeType].remote[chainId];
-        if (adapter != bytes32(0)) {
-            require(config.isInboundOnly[adapter], AdapterNotInInboundList());
-            config.isInboundOnly[adapter] = false;
-        }
-        bytes32 oldAdapter = config.adapter;
-        if (oldAdapter != bytes32(0)) {
-            config.isInboundOnly[oldAdapter] = true;
-        }
-        config.adapter = adapter;
-    }
-
-    /**
-     * @notice Emergency function to forcefully remove a local bridge adapter configuration
-     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any operations using this
-     * adapter
-     * @param bridgeType The identifier for the bridge protocol
-     */
-    function forceRemoveLocalBridgeAdapter(uint16 bridgeType) external onlyRole(EMERGENCY_ROLE) {
-        delete bridgeTypes[bridgeType].local.adapter;
-    }
-
-    /**
-     * @notice Emergency function to forcefully remove a remote bridge adapter configuration
-     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any operations using this
-     * adapter
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The remote chain ID
-     */
-    function forceRemoveRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId
-    )
-        external
-        onlyRole(EMERGENCY_ROLE)
-    {
-        delete bridgeTypes[bridgeType].remote[chainId].adapter;
-    }
-
-    /**
-     * @notice Emergency function to forcefully remove a local bridge adapter from the inbound-only list
-     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any pending inbound
-     * operations from this adapter
-     * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The local bridge adapter address to remove from inbound-only list
-     */
-    function forceRemoveInboundOnlyLocalBridgeAdapter(
-        uint16 bridgeType,
-        address adapter
-    )
-        external
-        onlyRole(EMERGENCY_ROLE)
-    {
-        delete bridgeTypes[bridgeType].local.isInboundOnly[adapter];
-    }
-
-    /**
-     * @notice Emergency function to forcefully remove a remote bridge adapter from the inbound-only list
-     * @dev Only callable by EMERGENCY_ROLE. Use with extreme caution as this will prevent any pending inbound
-     * operations from this adapter
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The remote chain ID
-     * @param adapter The remote bridge adapter address (encoded as bytes32) to remove from inbound-only list
-     */
-    function forceRemoveInboundOnlyRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId,
-        bytes32 adapter
-    )
-        external
-        onlyRole(EMERGENCY_ROLE)
-    {
-        delete bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
-    }
-
-    /**
-     * @notice Checks if a specific bridge type is supported for a destination chain
-     * @dev Returns true only if both local and remote adapters are configured
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The destination chain ID to check support for
-     * @return True if the bridge type is supported for the specified chain, false otherwise
-     */
-    function supportsBridgeTypeFor(uint16 bridgeType, uint256 chainId) external view returns (bool) {
-        bool localAdapter = address(bridgeTypes[bridgeType].local.adapter) != address(0);
-        bool remoteAdapter = bridgeTypes[bridgeType].remote[chainId].adapter != bytes32(0);
-        return localAdapter && remoteAdapter;
-    }
-
-    /**
-     * @notice Returns the local bridge adapter for a specific bridge type
-     * @param bridgeType The identifier for the bridge protocol
-     * @return The local bridge adapter contract
-     */
-    function localBridgeAdapter(uint16 bridgeType) external view returns (IBridgeAdapter) {
-        return bridgeTypes[bridgeType].local.adapter;
-    }
-
-    /**
-     * @notice Checks if a local bridge adapter is marked as inbound-only for a specific bridge type
-     * @param bridgeType The identifier for the bridge protocol
-     * @param adapter The local bridge adapter address to check
-     * @return True if the adapter is inbound-only, false otherwise
-     */
-    function isInboundOnlyLocalBridgeAdapter(uint16 bridgeType, address adapter) external view returns (bool) {
-        return bridgeTypes[bridgeType].local.isInboundOnly[adapter];
-    }
-
-    /**
-     * @notice Returns the remote bridge adapter address for a specific bridge type and chain
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The remote chain ID
-     * @return The remote bridge adapter address encoded as bytes32
-     */
-    function remoteBridgeAdapter(uint16 bridgeType, uint256 chainId) external view returns (bytes32) {
-        return bridgeTypes[bridgeType].remote[chainId].adapter;
-    }
-
-    /**
-     * @notice Checks if a remote bridge adapter is marked as inbound-only for a specific bridge type and chain
-     * @param bridgeType The identifier for the bridge protocol
-     * @param chainId The remote chain ID
-     * @param adapter The remote bridge adapter address (encoded as bytes32) to check
-     * @return True if the adapter is inbound-only, false otherwise
-     */
-    function isInboundOnlyRemoteBridgeAdapter(
-        uint16 bridgeType,
-        uint256 chainId,
-        bytes32 adapter
-    )
-        external
-        view
-        returns (bool)
-    {
-        return bridgeTypes[bridgeType].remote[chainId].isInboundOnly[adapter];
-    }
-
-    /**
-     * @notice Encodes an EVM address to bytes32 for cross-chain compatibility
-     * @param addr The EVM address to encode
-     * @return The address encoded as bytes32
-     */
-    function encodeOmnichainAddress(address addr) public pure returns (bytes32) {
-        return Bytes32AddressLib.toBytes32WithLowAddress(addr);
-    }
-
-    /**
-     * @notice Decodes a bytes32 value back to an EVM address
-     * @param oAddr The bytes32 encoded address
-     * @return The decoded EVM address
-     */
-    function decodeOmnichainAddress(bytes32 oAddr) public pure returns (address) {
-        return Bytes32AddressLib.toAddressFromLowBytes(oAddr);
-    }
-
-    /**
-     * @notice Restricts tokens when bridging out (default implementation transfers to coordinator)
-     * @dev Virtual function that inheriting contracts can override to implement burn logic
+     * @notice Lock tokens when bridging out
      * @param owner The address that owns the tokens to be restricted
      * @param amount The amount of tokens to restrict
      */
-    function _restrictTokens(address owner, uint256 amount) internal virtual {
+    function _restrictTokens(address owner, uint256 amount) internal virtual override {
         IERC20(shareToken).safeTransferFrom(owner, address(this), amount);
     }
 
     /**
-     * @notice Releases tokens when bridging in (default implementation transfers from coordinator)
-     * @dev Virtual function that inheriting contracts can override to implement mint logic
+     * @notice Unlock tokens when bridging in
      * @param receiver The address that should receive the released tokens
      * @param amount The amount of tokens to release
      */
-    function _releaseTokens(address receiver, uint256 amount) internal virtual {
+    function _releaseTokens(address receiver, uint256 amount) internal virtual override {
         IERC20(shareToken).safeTransfer(receiver, amount);
     }
 }

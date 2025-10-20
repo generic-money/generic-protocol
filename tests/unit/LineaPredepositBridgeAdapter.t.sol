@@ -6,6 +6,7 @@ import { Test, Vm } from "forge-std/Test.sol";
 import { LineaPredepositBridgeAdapter } from "../../src/bridge/adapters/LineaPredepositBridgeAdapter.sol";
 import { BaseAdapter } from "../../src/bridge/BaseAdapter.sol";
 import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { BaseBridgeCoordinator } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 import { Bytes32AddressLib } from "../../src/utils/Bytes32AddressLib.sol";
 
@@ -49,7 +50,6 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
     )
         external
         payable
-        override
         returns (bytes32 messageId)
     {
         lastBridgeCall = BridgeCall({
@@ -71,7 +71,7 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
         }
     }
 
-    function settleInboundBridge(
+    function settleInboundMessage(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteSender,
@@ -208,7 +208,7 @@ contract LineaPredepositBridgeAdapterTest is Test {
         internal
         returns (
             bytes32 messageId,
-            IBridgeCoordinator.Message memory payload,
+            BaseBridgeCoordinator.Message memory payload,
             bytes memory encodedMessage,
             bytes memory bridgeParams
         )
@@ -216,10 +216,15 @@ contract LineaPredepositBridgeAdapterTest is Test {
         vm.prank(admin);
         adapter.enableDeposits(chainId, remoteAdapter);
 
-        payload = IBridgeCoordinator.Message({
-            omnichainSender: bytes32(uint256(uint160(makeAddr("intent-sender")))),
-            omnichainRecipient: bytes32(uint256(uint160(makeAddr("intent-recipient")))),
-            amount: 1_000_000
+        payload = BaseBridgeCoordinator.Message({
+            messageType: BaseBridgeCoordinator.MessageType.BRIDGE,
+            data: abi.encode(
+                BaseBridgeCoordinator.BridgeMessage({
+                    omnichainSender: bytes32(uint256(uint160(makeAddr("intent-sender")))),
+                    omnichainRecipient: bytes32(uint256(uint160(makeAddr("intent-recipient")))),
+                    amount: 1_000_000
+                })
+            )
         });
         encodedMessage = abi.encode(payload);
         bridgeParams = bytes("queued-bridge-params");
@@ -476,15 +481,30 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_settlesWhenEnabled() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload, bytes memory encodedMessage,) =
+        (bytes32 messageId, BaseBridgeCoordinator.Message memory messagePayload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
-        encodedMessage;
+
+        BaseBridgeCoordinator.BridgeMessage memory payload =
+            abi.decode(messagePayload.data, (BaseBridgeCoordinator.BridgeMessage));
 
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
         address receiver = makeAddr("same-chain-receiver");
 
         vm.prank(intentSender);
         adapter.requestSameChainIntentWithdrawal(L2_CHAIN_ID, REMOTE_ADAPTER, messageId, receiver);
+
+        bytes memory expectedMessage = abi.encode(
+            BaseBridgeCoordinator.Message({
+                messageType: BaseBridgeCoordinator.MessageType.BRIDGE,
+                data: abi.encode(
+                    BaseBridgeCoordinator.BridgeMessage({
+                        omnichainSender: bytes32(0),
+                        omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
+                        amount: payload.amount
+                    })
+                )
+            })
+        );
 
         (bytes32 postWithdrawalChainAdapterKey, bytes memory postWithdrawalMessage) = adapter.bridgingIntents(messageId);
         assertEq(postWithdrawalChainAdapterKey, 0, "intent not cleared");
@@ -503,14 +523,6 @@ contract LineaPredepositBridgeAdapterTest is Test {
         assertEq(recordedBridgeType, adapter.bridgeType(), "bridge type mismatch");
         assertEq(recordedChainId, L2_CHAIN_ID, "chain id mismatch");
         assertEq(recordedRemoteSender, REMOTE_ADAPTER, "remote sender mismatch");
-        bytes memory expectedMessage = abi.encode(
-            IBridgeCoordinator.Message({
-                omnichainSender: payload.omnichainSender,
-                omnichainRecipient: Bytes32AddressLib.toBytes32WithLowAddress(receiver),
-                amount: payload.amount
-            })
-        );
-
         assertEq(keccak256(recordedMessage), keccak256(expectedMessage), "message payload mismatch");
         assertEq(recordedMessageId, messageId, "message id mismatch");
     }
@@ -623,8 +635,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenChainAdapterMismatch() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BaseBridgeCoordinator.Message memory messagePayload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
+
+        BaseBridgeCoordinator.BridgeMessage memory payload =
+            abi.decode(messagePayload.data, (BaseBridgeCoordinator.BridgeMessage));
 
         address intentSender = address(uint160(uint256(payload.omnichainSender)));
         address receiver = makeAddr("same-chain-receiver-mismatch");
@@ -640,8 +655,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWhenCallerNotSender() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BaseBridgeCoordinator.Message memory messagePayload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, true);
+
+        BaseBridgeCoordinator.BridgeMessage memory payload =
+            abi.decode(messagePayload.data, (BaseBridgeCoordinator.BridgeMessage));
 
         address nonSender = makeAddr("non-sender");
         address receiver = makeAddr("same-chain-receiver-non-sender");
@@ -656,8 +674,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsIfStateChanges() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BaseBridgeCoordinator.Message memory messagePayload,,) =
             _queueIntent(L2_CHAIN_ID, REMOTE_ADAPTER, false);
+
+        BaseBridgeCoordinator.BridgeMessage memory payload =
+            abi.decode(messagePayload.data, (BaseBridgeCoordinator.BridgeMessage));
 
         vm.prank(admin);
         adapter.enableDispatch(L2_CHAIN_ID, REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);
@@ -673,8 +694,11 @@ contract LineaPredepositBridgeAdapterTest is Test {
     }
 
     function test_requestSameChainIntentWithdrawal_revertsWithCanonicalPairAfterAlias() public {
-        (bytes32 messageId, IBridgeCoordinator.Message memory payload,,) =
+        (bytes32 messageId, BaseBridgeCoordinator.Message memory messagePayload,,) =
             _queueIntent(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, false);
+
+        BaseBridgeCoordinator.BridgeMessage memory payload =
+            abi.decode(messagePayload.data, (BaseBridgeCoordinator.BridgeMessage));
 
         vm.prank(admin);
         adapter.enableDispatch(PLACEHOLDER_CHAIN_ID, PLACEHOLDER_REMOTE_ADAPTER, L2_CHAIN_ID, REMOTE_ADAPTER);

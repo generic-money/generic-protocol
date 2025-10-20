@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 import { LineaBridgeAdapter, BaseAdapter } from "../../src/bridge/adapters/LineaBridgeAdapter.sol";
-import { IBridgeCoordinator } from "../../src/interfaces/IBridgeCoordinator.sol";
+import { BaseBridgeCoordinator, IBridgeCoordinator } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 import { ILineaBridgeAdapter } from "../../src/interfaces/bridges/linea/ILineaBridgeAdapter.sol";
 import { IMessageService } from "../../src/interfaces/bridges/linea/IMessageService.sol";
 
@@ -22,22 +22,11 @@ contract MockBridgeCoordinator is IBridgeCoordinator {
 
     mapping(uint16 bridgeType => mapping(uint256 chainId => bytes32 remoteAdapter)) public remoteBridgeAdapters;
 
-    function bridge(
-        uint16,
-        uint256,
-        bytes32,
-        uint256,
-        bytes calldata
-    )
-        external
-        payable
-        override
-        returns (bytes32)
-    {
+    function bridge(uint16, uint256, bytes32, uint256, bytes calldata) external payable returns (bytes32) {
         revert("bridge: not implemented");
     }
 
-    function settleInboundBridge(
+    function settleInboundMessage(
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteSender,
@@ -197,7 +186,7 @@ contract LineaBridgeAdapterTest is Test {
         _registerMessageService(L2_CHAIN_ID, messageService);
 
         bytes memory payload = abi.encode(
-            IBridgeCoordinator.Message({
+            BaseBridgeCoordinator.BridgeMessage({
                 omnichainSender: bytes32(uint256(uint160(makeAddr("sender")))),
                 omnichainRecipient: bytes32(uint256(uint160(makeAddr("recipient")))),
                 amount: 42
@@ -240,7 +229,7 @@ contract LineaBridgeAdapterTest is Test {
         messageService.setSender(remoteSender);
 
         bytes memory messageData = abi.encode(
-            IBridgeCoordinator.Message({
+            BaseBridgeCoordinator.BridgeMessage({
                 omnichainSender: bytes32(uint256(uint160(makeAddr("origin")))),
                 omnichainRecipient: bytes32(uint256(uint160(makeAddr("l2Recipient")))),
                 amount: 100
