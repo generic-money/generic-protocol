@@ -121,6 +121,10 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     error Predeposit_ZeroRemoteRecipient();
     /**
+     * @notice Thrown when the recipient address is zero
+     */
+    error Predeposit_ZeroRecipient();
+    /**
      * @notice Thrown when the bridge amount is zero
      */
     error Predeposit_ZeroAmount();
@@ -212,6 +216,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chain.state == PredepositState.WITHDRAWN, Predeposit_WithdrawalsNotEnabled());
         uint256 amount = chain.predeposits[msg.sender][remoteRecipient];
         require(amount > 0, Predeposit_ZeroAmount());
+        require(recipient != address(0), Predeposit_ZeroRecipient());
 
         delete chain.predeposits[msg.sender][remoteRecipient];
         _releaseTokens(recipient, amount);
