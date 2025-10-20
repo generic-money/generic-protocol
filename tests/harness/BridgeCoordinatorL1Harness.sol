@@ -53,4 +53,9 @@ contract BridgeCoordinatorL1Harness is BridgeCoordinatorL1 {
         PredepositCoordinatorStorage storage $ = _storage();
         $.chain[chainNickname].predeposits[sender][recipient] = amount;
     }
+
+    function workaround_setTotalPredeposits(bytes32 chainNickname, uint256 totalAmount) external {
+        PredepositCoordinatorStorage storage $ = _storage();
+        $.chain[chainNickname].totalPredeposits = totalAmount;
+    }
 }

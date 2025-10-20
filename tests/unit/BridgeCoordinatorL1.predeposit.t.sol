@@ -110,8 +110,8 @@ contract BridgeCoordinatorL1_PredepositCoordinator_Predeposit_Test is BridgeCoor
         vm.prank(sender);
         coordinator.predeposit(chainNickname, remoteRecipient, _amount);
 
-        uint256 predepositAmount = coordinator.getPredeposit(chainNickname, sender, remoteRecipient);
-        assertEq(predepositAmount, _amount);
+        assertEq(coordinator.getPredeposit(chainNickname, sender, remoteRecipient), _amount);
+        assertEq(coordinator.getTotalPredeposits(chainNickname), _amount);
     }
 
     function test_shouldAccumulatePredeposits() public {
@@ -124,8 +124,24 @@ contract BridgeCoordinatorL1_PredepositCoordinator_Predeposit_Test is BridgeCoor
         vm.prank(sender);
         coordinator.predeposit(chainNickname, remoteRecipient, secondAmount);
 
-        uint256 predepositAmount = coordinator.getPredeposit(chainNickname, sender, remoteRecipient);
-        assertEq(predepositAmount, firstAmount + secondAmount);
+        assertEq(coordinator.getPredeposit(chainNickname, sender, remoteRecipient), firstAmount + secondAmount);
+        assertEq(coordinator.getTotalPredeposits(chainNickname), firstAmount + secondAmount);
+    }
+
+    function test_shouldAccumulateTotalPredepositsMultipleUsers() public {
+        address anotherSender = makeAddr("anotherSender");
+        uint256 firstAmount = amount;
+        uint256 secondAmount = amount * 2;
+
+        vm.prank(sender);
+        coordinator.predeposit(chainNickname, remoteRecipient, firstAmount);
+
+        vm.prank(anotherSender);
+        coordinator.predeposit(chainNickname, remoteRecipient, secondAmount);
+
+        assertEq(coordinator.getPredeposit(chainNickname, sender, remoteRecipient), firstAmount);
+        assertEq(coordinator.getPredeposit(chainNickname, anotherSender, remoteRecipient), secondAmount);
+        assertEq(coordinator.getTotalPredeposits(chainNickname), firstAmount + secondAmount);
     }
 }
 
@@ -139,6 +155,7 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
         coordinator.workaround_setPredepositState(chainNickname, PredepositCoordinator.PredepositState.DISPATCHED);
         coordinator.workaround_setPredepositChainId(chainNickname, remoteChainId);
         coordinator.workaround_setPredeposit(chainNickname, sender, remoteRecipient, 100 ether);
+        coordinator.workaround_setTotalPredeposits(chainNickname, 200 ether);
     }
 
     function testFuzz_shouldRevert_whenPredepositNotDispatched(uint8 state) public {
@@ -171,9 +188,11 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
     }
 
     function testFuzz_shouldDispatchPredeposit(uint256 fee, uint256 amount) public {
-        vm.assume(amount > 0);
+        uint256 totalPredeposits = type(uint256).max;
+        amount = bound(amount, 1, totalPredeposits);
         fee = bound(fee, 0, 1 ether);
         coordinator.workaround_setPredeposit(chainNickname, sender, remoteRecipient, amount);
+        coordinator.workaround_setTotalPredeposits(chainNickname, totalPredeposits);
 
         address caller = makeAddr("caller");
         deal(caller, fee);
@@ -202,8 +221,8 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
         vm.prank(caller);
         coordinator.bridgePredeposit{ value: fee }(bridgeType, chainNickname, sender, remoteRecipient, bridgeParams);
 
-        uint256 remainingPredeposit = coordinator.getPredeposit(chainNickname, sender, remoteRecipient);
-        assertEq(remainingPredeposit, 0);
+        assertEq(coordinator.getPredeposit(chainNickname, sender, remoteRecipient), 0);
+        assertEq(coordinator.getTotalPredeposits(chainNickname), totalPredeposits - amount);
     }
 }
 
@@ -214,6 +233,7 @@ contract BridgeCoordinatorL1_PredepositCoordinator_WithdrawPredeposit_Test is
         super.setUp();
         coordinator.workaround_setPredepositState(chainNickname, PredepositCoordinator.PredepositState.WITHDRAWN);
         coordinator.workaround_setPredeposit(chainNickname, sender, remoteRecipient, 100 ether);
+        coordinator.workaround_setTotalPredeposits(chainNickname, 200 ether);
     }
 
     function testFuzz_shouldRevert_whenPredepositNotWithdrawn(uint8 state) public {
@@ -242,8 +262,10 @@ contract BridgeCoordinatorL1_PredepositCoordinator_WithdrawPredeposit_Test is
     }
 
     function testFuzz_shouldWithdrawPredeposit(uint256 amount) public {
-        vm.assume(amount > 0);
+        uint256 totalPredeposits = type(uint256).max;
+        amount = bound(amount, 1, totalPredeposits);
         coordinator.workaround_setPredeposit(chainNickname, sender, remoteRecipient, amount);
+        coordinator.workaround_setTotalPredeposits(chainNickname, totalPredeposits);
 
         vm.expectEmit();
         emit PredepositCoordinator.PredepositWithdrawn(chainNickname, sender, remoteRecipient, recipient, amount);
@@ -253,8 +275,8 @@ contract BridgeCoordinatorL1_PredepositCoordinator_WithdrawPredeposit_Test is
         vm.prank(sender);
         coordinator.withdrawPredeposit(chainNickname, remoteRecipient, recipient);
 
-        uint256 remainingPredeposit = coordinator.getPredeposit(chainNickname, sender, remoteRecipient);
-        assertEq(remainingPredeposit, 0);
+        assertEq(coordinator.getPredeposit(chainNickname, sender, remoteRecipient), 0);
+        assertEq(coordinator.getTotalPredeposits(chainNickname), totalPredeposits - amount);
     }
 }
 
