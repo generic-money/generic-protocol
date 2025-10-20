@@ -39,6 +39,12 @@ The system uses a modular architecture with the following components:
 - `local`: The local bridge adapter configuration
 - `remote`: Mapping of chain IDs to their remote bridge adapter configurations
 
+#### PredepositChain (L1 only)
+- `state`: The current state of predeposits for this chain (DISABLED, ENABLED, DISPATCHED, WITHDRAWN)
+- `chainId`: The chain ID of the destination chain
+- `predeposits`: Mapping of sender addresses to remote recipient addresses to predeposit amounts
+- `totalPredeposits`: The total amount of shares predeposited for this chain
+
 #### Message Types
 - `Message`: Contains `messageType` (enum) and `data` (bytes payload)
 - `BridgeMessage`: Contains `omnichainSender`, `omnichainRecipient`, and `amount`
@@ -52,7 +58,7 @@ The system uses a modular architecture with the following components:
 - `OnlyLocalAdapter()`: Thrown when caller is not the expected local bridge adapter
 - `OnlyRemoteAdapter()`: Thrown when remote sender is not the expected remote bridge adapter
 - `CallerNotSelf()`: Thrown when tryReleaseTokens is called by an external address
-- `UnsupportedMessageType()`: Thrown when an unsupported message type is encountered during inbound settlement
+- `UnsupportedMessageType(uint8 messageType)`: Thrown when an unsupported message type is encountered during inbound settlement
 
 #### AdapterManager Errors
 - `CoordinatorMismatch()`: Thrown when bridge adapter's coordinator doesn't match this contract
@@ -212,6 +218,8 @@ The system uses a modular architecture with the following components:
   - Gets the chain ID assigned to the specified chain nickname
 - `getPredeposit(bytes32 chainNickname, address sender, bytes32 remoteRecipient) external view returns (uint256)` (L1 only)
   - Gets the predeposited amount for a given sender and remote recipient
+- `getTotalPredeposits(bytes32 chainNickname) external view returns (uint256)` (L1 only)
+  - Gets the total amount of shares predeposited for the specified chain nickname
 
 ## 4. Behavioural Notes
 - All adapter calls are non-reentrant because the hub inherits `ReentrancyGuard`.
