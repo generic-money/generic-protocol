@@ -7,7 +7,7 @@ import {
     BridgeMessageCoordinator,
     IBridgeAdapter,
     IERC20
-} from "../../src/bridge/BridgeCoordinator.sol";
+} from "../../src/bridge/coordinator/BridgeCoordinator.sol";
 
 import { BridgeCoordinatorTest, BridgeCoordinator_SettleInboundBridge_Test } from "./BridgeCoordinator.t.sol";
 

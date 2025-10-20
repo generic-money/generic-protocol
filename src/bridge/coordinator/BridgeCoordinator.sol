@@ -3,10 +3,10 @@ pragma solidity 0.8.29;
 
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-import { BaseBridgeCoordinator, IBridgeAdapter } from "./coordinator/BaseBridgeCoordinator.sol";
-import { AdapterManager } from "./coordinator/AdapterManager.sol";
-import { EmergencyManager } from "./coordinator/EmergencyManager.sol";
-import { BridgeMessageCoordinator } from "./coordinator/BridgeMessageCoordinator.sol";
+import { BaseBridgeCoordinator, IBridgeAdapter } from "./BaseBridgeCoordinator.sol";
+import { AdapterManager } from "./AdapterManager.sol";
+import { EmergencyManager } from "./EmergencyManager.sol";
+import { BridgeMessageCoordinator } from "./BridgeMessageCoordinator.sol";
 
 /**
  * @title BridgeCoordinator

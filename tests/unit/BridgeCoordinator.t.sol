@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { Initializable } from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 
-import { BridgeCoordinator, IBridgeAdapter, IERC20 } from "../../src/bridge/BridgeCoordinator.sol";
+import { BridgeCoordinator, IBridgeAdapter, IERC20 } from "../../src/bridge/coordinator/BridgeCoordinator.sol";
 
 import { BridgeCoordinatorHarness } from "../harness/BridgeCoordinatorHarness.sol";
 

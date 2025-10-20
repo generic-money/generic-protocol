@@ -3,8 +3,8 @@ pragma solidity 0.8.29;
 
 import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
-import { IBridgeAdapter } from "../interfaces/IBridgeAdapter.sol";
-import { IBridgeCoordinator } from "../interfaces/IBridgeCoordinator.sol";
+import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
+import { IBridgeCoordinator } from "../../interfaces/IBridgeCoordinator.sol";
 
 /**
  * @title BaseAdapter
