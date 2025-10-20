@@ -141,4 +141,9 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * The deduction helps ensure the protocol remains solvent during volatile market conditions.
      */
     uint256 public safetyBufferYieldDeduction;
+
+    /**
+     * @notice Reserved storage space to allow for layout changes in the future.
+     */
+    uint256[50] private __gap;
 }
