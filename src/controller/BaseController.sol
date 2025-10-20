@@ -11,6 +11,25 @@ import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
+/**
+ * @title BaseController
+ * @notice Base contract for controller implementations that provides common functionality
+ * @dev This contract is designed to be deployed as an upgradeable proxy. Any future upgrades
+ * MUST strictly adhere to the existing storage layout to prevent storage collisions.
+ *
+ * CRITICAL STORAGE LAYOUT REQUIREMENTS:
+ * - Never change the order of existing state variables
+ * - Never change the type of existing state variables
+ * - Never remove existing state variables
+ * - Only append new state variables at the end
+ * - Be aware of storage packing when adding new variables
+ * - Consider using storage gaps for future extensibility
+ *
+ * Violating these rules will corrupt the proxy's storage and may lead to:
+ * - Loss of funds
+ * - Incorrect contract behavior
+ * - Permanent contract malfunction
+ */
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     /**
      * @notice Maximum basis points value representing 100%
