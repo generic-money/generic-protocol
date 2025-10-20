@@ -102,6 +102,7 @@ contract LineaBridgeAdapterTest is Test {
     MockMessageService internal messageService;
 
     address internal admin = makeAddr("admin");
+    address internal refundAddress = makeAddr("refundAddress");
     uint16 internal constant BRIDGE_TYPE = 2;
     uint256 internal constant L2_CHAIN_ID = 110;
     address internal constant REMOTE_ADDRESS = address(0xBEEF);
@@ -179,7 +180,7 @@ contract LineaBridgeAdapterTest is Test {
     function test_bridge_revertsWhenCallerNotCoordinator() public {
         bytes memory payload = abi.encodePacked(uint256(123));
         vm.expectRevert(BaseAdapter.UnauthorizedCaller.selector);
-        adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
+        adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, refundAddress, "");
     }
 
     function test_bridge_forwardsMessageAndReturnsId() public {
@@ -198,7 +199,7 @@ contract LineaBridgeAdapterTest is Test {
         uint256 timestampBefore = block.timestamp;
 
         vm.prank(address(coordinator));
-        bytes32 messageId = adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, "");
+        bytes32 messageId = adapter.bridge(L2_CHAIN_ID, REMOTE_ADAPTER, payload, refundAddress, "");
 
         bytes32 expectedMessageId = keccak256(abi.encodePacked(L2_CHAIN_ID, bridgeType, timestampBefore, nonceBefore));
 
@@ -211,6 +212,23 @@ contract LineaBridgeAdapterTest is Test {
             abi.encodeCall(ILineaBridgeAdapter.settleInboundBridge, (payload, expectedMessageId))
         );
         assertEq(messageService.sendCount(), 1);
+    }
+
+    function test_bridge_refundsExcessNativeFee() public {
+        _registerMessageService(L2_CHAIN_ID, messageService);
+
+        bytes memory payload = "payload";
+
+        uint256 fee = 1 ether;
+        vm.deal(address(coordinator), fee);
+
+        // Since the adapter does not require any native fee, the entire amount should be refunded.
+        vm.expectCall(refundAddress, fee, "");
+
+        vm.prank(address(coordinator));
+        adapter.bridge{ value: fee }(L2_CHAIN_ID, REMOTE_ADAPTER, payload, refundAddress, "");
+
+        assertEq(refundAddress.balance, fee, "excess fee not refunded");
     }
 
     function test_settleInboundBridge_revertsWhenUnregisteredService() public {

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { Bytes32AddressLib } from "../../utils/Bytes32AddressLib.sol";
 import { OApp, Origin, MessagingFee } from "@layerzerolabs/oapp-evm/contracts/oapp/OApp.sol";
 import { OAppOptionsType3 } from "@layerzerolabs/oapp-evm/contracts/oapp/libs/OAppOptionsType3.sol";
 import { BaseAdapter, IBridgeCoordinator } from "./BaseAdapter.sol";
-import { BaseBridgeCoordinator } from "../coordinator/BaseBridgeCoordinator.sol";
 import { IBridgeAdapter } from "../../interfaces/IBridgeAdapter.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { Ownable2Step } from "@openzeppelin/contracts/access/Ownable2Step.sol";
@@ -71,6 +69,7 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams,
         bytes32 messageId
     )
@@ -85,19 +84,8 @@ abstract contract LayerZeroAdapter is BaseAdapter, OApp, OAppOptionsType3 {
 
         bytes memory payload = abi.encode(message, messageId);
         bytes memory options = combineOptions(dstEid, SEND, bridgeParams);
-        address refundAddress = _resolveRefundAddress(message);
 
         _lzSend(dstEid, payload, options, MessagingFee({ nativeFee: msg.value, lzTokenFee: 0 }), refundAddress);
-    }
-
-    /// @notice Determines the recipient for leftover native currency refunds from LayerZero.
-    /// @param message ABI-encoded bridge payload supplied by the coordinator.
-    /// @return Address that should receive the refund (orginal msg sender)
-    function _resolveRefundAddress(bytes calldata message) internal pure returns (address) {
-        BaseBridgeCoordinator.Message memory decoded = abi.decode(message, (BaseBridgeCoordinator.Message));
-        BaseBridgeCoordinator.BridgeMessage memory bridgeMessage =
-            abi.decode(decoded.data, (BaseBridgeCoordinator.BridgeMessage));
-        return Bytes32AddressLib.toAddressFromLowBytes(bridgeMessage.omnichainSender);
     }
 
     /// @notice Invoked by OAppReceiver when EndpointV2.lzReceive is called
