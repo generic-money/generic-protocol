@@ -17,6 +17,10 @@ contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
      * @notice Thrown when the provided fee is insufficient for the bridge operation
      */
     error InsufficientFee();
+    /**
+     * @notice Thrown when refunding excess fee fails
+     */
+    error FeeRefundFailed();
 
     /**
      * @notice The unique identifier for the bridge protocol this adapter implements
@@ -30,6 +34,7 @@ contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
         uint256 chainId,
         bytes32 remoteAdapter,
         bytes calldata message,
+        address refundAddress,
         bytes calldata bridgeParams,
         bytes32 messageId
     )
@@ -45,6 +50,12 @@ contract LineaBridgeAdapter is BaseAdapter, ILineaBridgeAdapter {
         require(msg.value >= fee, InsufficientFee());
 
         messageService.sendMessage{ value: fee }(Bytes32AddressLib.toAddressFromLowBytes(remoteAdapter), fee, calldata_);
+
+        if (msg.value > fee) {
+            // Refund any excess fee to the refund address
+            (bool success,) = payable(refundAddress).call{ value: msg.value - fee }("");
+            require(success, FeeRefundFailed());
+        }
     }
 
     /// @inheritdoc ILineaBridgeAdapter

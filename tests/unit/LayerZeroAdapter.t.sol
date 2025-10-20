@@ -51,6 +51,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
 
     address internal owner = makeAddr("owner");
     address internal shareToken = makeAddr("shareToken");
+    address internal refundAddress = makeAddr("refundAddress");
 
     uint16 internal constant EID_L1 = 1;
     uint16 internal constant EID_L2 = 2;
@@ -91,24 +92,35 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
     }
 
     function test_bridgeDispatchesOutboundPacket() public {
-        bytes memory message = abi.encode(
-            BaseBridgeCoordinator.Message({
-                messageType: BaseBridgeCoordinator.MessageType.BRIDGE, data: abi.encode("ping")
-            })
-        );
+        bytes memory message = abi.encode("ping");
         bytes memory bridgeOptions = buildReceiveOptions(200_000);
 
         uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, message, bridgeOptions);
 
         vm.deal(address(coordinator), nativeFee);
         vm.prank(address(coordinator));
-        bytes32 messageId = l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, bridgeOptions);
+        bytes32 messageId =
+            l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, refundAddress, bridgeOptions);
 
         assertTrue(hasPendingPackets(uint16(EID_L2), remoteAdapterId), "packet not queued");
         assertTrue(messageId != bytes32(0), "messageId not generated");
 
         bytes memory packet = getNextInflightPacket(uint16(EID_L2), remoteAdapterId);
         this._assertPacketFields(packet, message, messageId, bridgeOptions);
+    }
+
+    function test_bridgeRefundsExcessFee() public {
+        bytes memory message = abi.encode("refund-test");
+        bytes memory bridgeOptions = buildReceiveOptions(200_000);
+
+        uint256 nativeFee = l1Adapter.estimateBridgeFee(CHAIN_ID_L2, message, bridgeOptions);
+        uint256 overpayAmount = nativeFee + 1 ether;
+
+        vm.deal(address(coordinator), overpayAmount);
+        vm.prank(address(coordinator));
+        l1Adapter.bridge{ value: overpayAmount }(CHAIN_ID_L2, remoteAdapterId, message, refundAddress, bridgeOptions);
+
+        assertEq(refundAddress.balance, 1 ether, "refund amount incorrect");
     }
 
     function test_bridgeRevertsWhenPeerMismatch() public {
@@ -125,7 +137,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.deal(address(coordinator), nativeFee);
         vm.expectRevert(abi.encodeWithSelector(LayerZeroAdapter.PeersMismatch.selector, badPeer, remoteAdapterId));
         vm.prank(address(coordinator));
-        l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, bridgeOptions);
+        l1Adapter.bridge{ value: nativeFee }(CHAIN_ID_L2, remoteAdapterId, message, refundAddress, bridgeOptions);
 
         vm.prank(owner);
         l1Adapter.setPeer(EID_L2, originalPeer);
@@ -137,7 +149,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
 
         vm.expectRevert(BaseAdapter.InvalidZeroAddress.selector);
         vm.prank(address(coordinator));
-        l1Adapter.bridge(unconfiguredChain, remoteAdapterId, message, bytes(""));
+        l1Adapter.bridge(unconfiguredChain, remoteAdapterId, message, refundAddress, bytes(""));
     }
 
     function test_setRemoteEndpointConfigSetsMappingsAndPeer() public {
