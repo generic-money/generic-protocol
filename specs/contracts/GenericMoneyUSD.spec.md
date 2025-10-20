@@ -1,10 +1,10 @@
-# Contract Specification: GenericMoneyUSD
+# Contract Specification: GenericUSD
 
 ## 1. Overview
 
 ### Purpose
 
-GenericMoneyUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The GenericMoneyUSD contract is a simple wrapper around MetaShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from MetaShare while offering a clean, branded interface for the Generic Money USD token.
+GenericUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The GenericUSD contract is a simple wrapper around MetaShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from MetaShare while offering a clean, branded interface for the Generic USD token.
 
 ### Key Features
 
@@ -14,7 +14,7 @@ GenericMoneyUSD is a synthetic asset backed by multiple stablecoin vaults, servi
 - [x] ERC7575Share compliance for multi-asset vault integration
 - [x] Controlled minting & burning functionality with owner access control
 - [x] Two-step ownership transfer for secure administrative control
-- [x] Predefined token metadata (name: "Generic Money USD", symbol: "gmUSD")
+- [x] Predefined token metadata (name: "Generic USD", symbol: "GUSD")
 
 ## 2. Architecture
 
@@ -31,7 +31,7 @@ IMetaShare, IERC7575Share
     ↑ implements
 MetaShare
     ↑ extends
-GenericMoneyUSD
+GenericUSD
 ```
 
 ### External Dependencies
@@ -44,8 +44,8 @@ GenericMoneyUSD
 ### Contract Code
 
 ```solidity
-contract GenericMoneyUSD is MetaShare {
-    constructor(address controller) MetaShare(controller, "Generic Money USD", "gmUSD") { }
+contract GenericUSD is MetaShare {
+    constructor(address controller) MetaShare(controller, "Generic USD", "GUSD") { }
 }
 ```
 
@@ -55,7 +55,7 @@ contract GenericMoneyUSD is MetaShare {
 constructor(address controller)
 ```
 
-**Description**: Initializes the GenericMoneyUSD token by calling the MetaShare constructor with predefined metadata
+**Description**: Initializes the GenericUSD token by calling the MetaShare constructor with predefined metadata
 
 **Parameters**:
 
@@ -63,9 +63,9 @@ constructor(address controller)
 
 **Implementation Details**:
 
-- Calls `MetaShare(controller, "Generic Money USD", "gmUSD")`
-- Sets token name to "Generic Money USD"
-- Sets token symbol to "gmUSD"
+- Calls `MetaShare(controller, "Generic USD", "GUSD")`
+- Sets token name to "Generic USD"
+- Sets token symbol to "GUSD"
 - Sets the controller as the owner of the contract
 - Inherits 18 decimal places from ERC20 default
 
@@ -104,9 +104,9 @@ All functionality is inherited from MetaShare. See MetaShare specification for d
 
 ### Protocol Integration
 
-GenericMoneyUSD serves as:
+GenericUSD serves as:
 
-- The primary share token for the Generic Money protocol
+- The primary share token for the Generic protocol
 - A unified interface to multiple stablecoin vaults
 - A synthetic stablecoin backed by diversified assets
 - The token that users receive when depositing into the protocol
@@ -115,8 +115,8 @@ GenericMoneyUSD serves as:
 
 The controller (owner) can:
 
-- Mint GenericMoneyUSD tokens when users deposit assets
-- Burn GenericMoneyUSD tokens when users redeem assets (with allowance checks if burning on behalf of another address)
+- Mint GenericUSD tokens when users deposit assets
+- Burn GenericUSD tokens when users redeem assets (with allowance checks if burning on behalf of another address)
 - Manage the relationship between assets and their corresponding vaults
 - Coordinate rebalancing operations across vaults
 
@@ -130,7 +130,7 @@ The controller (owner) can:
 
 ### Asset Backing
 
-- GenericMoneyUSD represents claims on underlying vault assets
+- GenericUSD represents claims on underlying vault assets
 - Controller ensures proper asset backing through mint/burn operations
 - Vault mappings are managed by the controller for consistency
 

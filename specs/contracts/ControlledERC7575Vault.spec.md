@@ -3,13 +3,13 @@
 ## 1. Overview
 
 ### Purpose
-ControlledERC7575Vault is a base vault implementation that manages individual collateral assets (USDC, USDT, USDS) in the USDM protocol. Each vault is part of an ERC7575 multi-asset setup and handles asset storage while delegating core operations to the Controller for dynamic pricing and share management. The vault automatically normalizes all asset amounts to 18 decimals for consistent cross-vault calculations, regardless of the underlying asset's actual decimal places.
+ControlledERC7575Vault is a base vault implementation that manages individual collateral assets (USDC, USDT, USDS) in the GUSD protocol. Each vault is part of an ERC7575 multi-asset setup and handles asset storage while delegating core operations to the Controller for dynamic pricing and share management. The vault automatically normalizes all asset amounts to 18 decimals for consistent cross-vault calculations, regardless of the underlying asset's actual decimal places.
 
 ### Key Features
 - [x] ERC7575 compliant vault operations (deposit, mint, withdraw, redeem)
 - [x] Automatic decimal normalization to 18 decimals for cross-vault consistency
 - [x] Controller-based delegation for all user operations with dynamic pricing
-- [x] Controller integration for USDM minting/burning with dynamic pricing ratios
+- [x] Controller integration for GUSD minting/burning with dynamic pricing ratios
 - [x] Extensible hooks for custom vault implementations (strategy integration, etc.)
 - [x] Controller operations support for cross-vault rebalancing and reward token management
 - [x] Safe asset transfers using OpenZeppelin's SafeERC20
@@ -97,11 +97,11 @@ constructor(IERC20 asset_, IController controller_)
 
 ### share() → address
 
-**Description**: Returns the address of the share token (USDM)
+**Description**: Returns the address of the share token (GUSD)
 
 **Access Control**: External view
 
-**Returns**: The address of the USDM token contract managed by the controller
+**Returns**: The address of the GUSD token contract managed by the controller
 
 ---
 
@@ -181,13 +181,13 @@ constructor(IERC20 asset_, IController controller_)
 
 ### deposit(uint256 assets, address receiver) → uint256 shares
 
-**Description**: Deposits assets into vault and mints USDM shares using controller's dynamic pricing
+**Description**: Deposits assets into vault and mints GUSD shares using controller's dynamic pricing
 
 **Access Control**: External, callable by users
 
 **Parameters**:
 - `assets`: Amount of assets to deposit (in asset's native decimals)
-- `receiver`: Address to receive USDM shares
+- `receiver`: Address to receive GUSD shares
 
 **Implementation Flow**:
 1. Delegates to controller for share calculation and minting (normalizes assets to 18 decimals)
@@ -197,22 +197,22 @@ constructor(IERC20 asset_, IController controller_)
 
 **State Changes**:
 - Vault receives assets from user
-- Controller mints USDM shares to receiver
+- Controller mints GUSD shares to receiver
 - May trigger strategy allocation via hooks
 
-**Returns**: Number of USDM shares minted (normalized to 18 decimals)
+**Returns**: Number of GUSD shares minted (normalized to 18 decimals)
 
 ---
 
 ### mint(uint256 shares, address receiver) → uint256 assets
 
-**Description**: Mints specific amount of USDM shares by depositing required assets calculated via controller
+**Description**: Mints specific amount of GUSD shares by depositing required assets calculated via controller
 
 **Access Control**: External, callable by users
 
 **Parameters**:
-- `shares`: Amount of USDM shares to mint (normalized to 18 decimals)
-- `receiver`: Address to receive USDM shares
+- `shares`: Amount of GUSD shares to mint (normalized to 18 decimals)
+- `receiver`: Address to receive GUSD shares
 
 **Implementation Flow**:
 1. Delegates to controller for asset calculation and share minting (uses ceiling rounding for assets calculation)
@@ -225,7 +225,7 @@ constructor(IERC20 asset_, IController controller_)
 
 **State Changes**:
 - Vault receives calculated assets from user
-- Controller mints USDM shares to receiver
+- Controller mints GUSD shares to receiver
 - May trigger strategy allocation via hooks
 
 **Returns**: Number of assets required and deposited (in asset's native decimals)
@@ -234,7 +234,7 @@ constructor(IERC20 asset_, IController controller_)
 
 ### withdraw(uint256 assets, address receiver, address owner) → uint256 shares
 
-**Description**: Withdraws specific amount of assets by burning required USDM shares calculated via controller
+**Description**: Withdraws specific amount of assets by burning required GUSD shares calculated via controller
 
 **Access Control**: External, callable by users (with allowance check if caller ≠ owner)
 
@@ -253,22 +253,22 @@ constructor(IERC20 asset_, IController controller_)
 - Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
 
 **State Changes**:
-- Controller burns USDM shares from owner
+- Controller burns GUSD shares from owner
 - Vault transfers assets to receiver
 - May trigger strategy withdrawal via hooks
 
-**Returns**: Number of USDM shares burned (normalized to 18 decimals)
+**Returns**: Number of GUSD shares burned (normalized to 18 decimals)
 
 ---
 
 ### redeem(uint256 shares, address receiver, address owner) → uint256 assets
 
-**Description**: Burns USDM shares and withdraws calculated amount of assets via controller
+**Description**: Burns GUSD shares and withdraws calculated amount of assets via controller
 
 **Access Control**: External, callable by users (with allowance check if caller ≠ owner)
 
 **Parameters**:
-- `shares`: Amount of USDM shares to burn (normalized to 18 decimals)
+- `shares`: Amount of GUSD shares to burn (normalized to 18 decimals)
 - `receiver`: Address to receive withdrawn assets
 - `owner`: Address that owns the shares to be burned
 
@@ -282,7 +282,7 @@ constructor(IERC20 asset_, IController controller_)
 - Assets and shares must both be greater than zero (reverts with `ZeroAssetsOrShares` if either is zero)
 
 **State Changes**:
-- Controller burns USDM shares from owner
+- Controller burns GUSD shares from owner
 - Vault transfers calculated assets to receiver
 - May trigger strategy withdrawal via hooks
 
@@ -441,7 +441,7 @@ constructor(IERC20 asset_, IController controller_)
 **Description**: Internal function handling asset transfer and event emission for deposits
 
 **Parameters**:
-- `receiver`: Address receiving the USDM shares
+- `receiver`: Address receiving the GUSD shares
 - `assets`: Amount of assets being deposited (native decimals)
 - `shares`: Amount of shares being minted (18 decimals)
 
