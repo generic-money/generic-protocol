@@ -95,8 +95,8 @@ constructor(address controller, string memory name, string memory symbol)
 
 **Parameters**:
 - `controller`: Address to be set as the owner (typically the Controller contract)
-- `name`: Token name (e.g., "USDM Stablecoin")
-- `symbol`: Token symbol (e.g., "USDM")
+- `name`: Token name
+- `symbol`: Token symbol
 
 **Implementation Details**:
 - Calls `ERC20Mintable(controller, name, symbol)` constructor
@@ -465,7 +465,7 @@ MetaShare serves as:
 
 ### Protocol Token
 
-In the USDM protocol:
+In the Generic protocol:
 - Users receive MetaShare tokens when depositing assets
 - MetaShare tokens can be redeemed for underlying vault assets
 - The controller manages the relationship between deposits/withdrawals and token supply

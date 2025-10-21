@@ -3,11 +3,11 @@
 ## 1. Overview
 
 ### Purpose
-YieldDistributor manages the cross-chain distribution of yield from the USDM protocol to Layer 2 networks. It receives minted USDM tokens from the Controller and distributes them proportionally to configured L2 chains using LayerZero's OFT (Omnichain Fungible Token) standard for cross-chain messaging.
+YieldDistributor manages the cross-chain distribution of yield from the GUSD protocol to Layer 2 networks. It receives minted GUSD tokens from the Controller and distributes them proportionally to configured L2 chains using LayerZero's OFT (Omnichain Fungible Token) standard for cross-chain messaging.
 
 ### Key Features
 - [x] Cross-chain yield distribution via LayerZero OFT
-- [x] Proportional distribution based on L2 USDM holdings
+- [x] Proportional distribution based on L2 GUSD holdings
 - [x] Failed distribution retry mechanism
 - [x] Pending distribution tracking and management
 - [x] Controller-only access for security
@@ -24,7 +24,7 @@ YieldDistributor (implementation)
 
 ### External Dependencies
 - **IController**: Controller contract for yield distribution calls
-- **IUSDM**: USDM token for cross-chain transfers
+- **IGUSD**: GUSD token for cross-chain transfers
 - **ILayerZeroEndpoint**: LayerZero endpoint for cross-chain messaging
 - **IOFT**: LayerZero OFT standard for token transfers
 - **ReentrancyGuard**: Protection against reentrancy attacks
@@ -58,7 +58,7 @@ interface IYieldDistributor {
 
     // View Functions
     function controller() external view returns (address);
-    function usdm() external view returns (address);
+    function gusd() external view returns (address);
     function layerZeroEndpoint() external view returns (address);
     function pendingDistributions(uint256 chainId) external view returns (uint256);
 
@@ -84,7 +84,7 @@ interface IYieldDistributor {
 ### Storage Layout
 ```solidity
 address public immutable controller;        // Controller contract address
-address public immutable usdm;             // USDM token address
+address public immutable gusd;             // GUSD token address
 address public immutable layerZeroEndpoint; // LayerZero endpoint address
 
 mapping(uint256 chainId => uint256) public pendingDistributions; // chainId => pending amount
@@ -93,7 +93,7 @@ mapping(uint256 chainId => uint256) public pendingDistributions; // chainId => p
 ### Immutables
 ```solidity
 address public immutable controller;
-address public immutable usdm;
+address public immutable gusd;
 address public immutable layerZeroEndpoint;
 ```
 
@@ -104,7 +104,7 @@ address public immutable layerZeroEndpoint;
 ```solidity
 constructor(
     address controller_,
-    address usdm_,
+    address gusd_,
     address layerZeroEndpoint_
 )
 ```
@@ -113,12 +113,12 @@ constructor(
 
 **Parameters**:
 - `controller_`: Controller contract address
-- `usdm_`: USDM token contract address
+- `gusd_`: GUSD token contract address
 - `layerZeroEndpoint_`: LayerZero endpoint for cross-chain messaging
 
 **Validation**:
 - All addresses must be non-zero
-- USDM must implement IOFT interface
+- GUSD must implement IOFT interface
 - LayerZero endpoint must be valid
 
 **State Changes**:
@@ -138,7 +138,7 @@ constructor(
 
 **Preconditions**:
 - Caller must be Controller
-- Controller must have transferred USDM tokens to this contract
+- Controller must have transferred GUSD tokens to this contract
 - All chainIds must be valid LayerZero chain IDs
 - Total distribution amount must not exceed available balance
 
@@ -158,7 +158,7 @@ constructor(
 **Reverts**:
 - `OnlyController()` - When caller is not Controller
 - `InvalidChainId(uint256 chainId)` - When chainId is not a valid LayerZero chain
-- `InsufficientBalance()` - When insufficient USDM balance
+- `InsufficientBalance()` - When insufficient GUSD balance
 - `InvalidDistributionData()` - When data validation fails
 
 **Security Notes**:
@@ -211,7 +211,7 @@ constructor(
 **Parameters**:
 - `chainId`: Chain ID to query
 
-**Returns**: Amount of USDM pending distribution to the chain
+**Returns**: Amount of GUSD pending distribution to the chain
 
 **Implementation Notes**:
 - This is an automatically generated getter function for the public mapping
@@ -271,7 +271,7 @@ constructor(
 ## 8. Deployment & Verification
 
 ### Deployment Checklist
-- [ ] Deploy with correct Controller and USDM addresses
+- [ ] Deploy with correct Controller and GUSD addresses
 - [ ] Verify LayerZero endpoint integration
 - [ ] Test cross-chain transfers on testnets
 - [ ] Verify retry mechanism works
@@ -285,12 +285,12 @@ constructor(
 
 ### Dependencies
 - Controller for yield distribution calls
-- USDM for cross-chain token transfers
+- GUSD for cross-chain token transfers
 - LayerZero endpoint for cross-chain messaging
 
 ### Cross-Chain Flow
 1. Controller calculates yield and calls distributeYield()
 2. YieldDistributor attempts LayerZero transfers
-3. Successful transfers update L2 USDM balances
+3. Successful transfers update L2 GUSD balances
 4. Failed transfers added to pending for retry
 5. Controller can retry failed distributions later

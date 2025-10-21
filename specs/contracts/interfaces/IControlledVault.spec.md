@@ -3,9 +3,9 @@
 ## 1. Overview
 
 ### Purpose
-IControlledVault defines the interface for vaults that can be managed by a controller contract within the USDM protocol. This interface enables controller contracts to interact with and manage vault operations, particularly for rebalancing, cross-vault asset management, and reward token handling purposes. It provides the necessary abstraction for controller-managed operations while maintaining strict access control and supporting multi-asset operations.
+IControlledVault defines the interface for vaults that can be managed by a controller contract within the Generic protocol. This interface enables controller contracts to interact with and manage vault operations, particularly for rebalancing, cross-vault asset management, and reward token handling purposes. It provides the necessary abstraction for controller-managed operations while maintaining strict access control and supporting multi-asset operations.
 
-### Context in USDM Protocol
+### Context in Generic Protocol
 - Enables centralized management of multiple vaults through a single Controller
 - Supports rebalancing operations across different asset vaults
 - Handles reward token withdrawals and swapping operations

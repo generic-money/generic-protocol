@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Protocol Snapshot
-USDM is a fully collateralised, omnichain stablecoin minted on Ethereum and mirrored to rollups via LayerZero. Three isolated ERC-4626 vaults hold USDC, USDT, and USDS, enforcing hard caps, deterministic mint/redeem bands, and circuit breakers. Yield harvested from whitelisted L1 strategies is rebated by minting additional USDM and bridging it pro rata, so every integration must preserve canonical supply discipline.
+GUSD is a fully collateralised, omnichain stablecoin minted on Ethereum and mirrored to rollups via LayerZero. Three isolated ERC-4626 vaults hold USDC, USDT, and USDS, enforcing hard caps, deterministic mint/redeem bands, and circuit breakers. Yield harvested from whitelisted L1 strategies is rebated by minting additional GUSD and bridging it pro rata, so every integration must preserve canonical supply discipline.
 
 ## Project Structure & Module Organization
 - `src/vault/`: vault primitives (`ControlledERC7575Vault`, `SingleStrategyVault`, `MetaVault`) that manage caps, fees, and strategy hooks.
