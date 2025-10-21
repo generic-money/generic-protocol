@@ -9,7 +9,6 @@ import { BridgeCoordinatorL1, BridgeCoordinator } from "../../src/bridge/BridgeC
 import { PredepositCoordinator } from "../../src/bridge/coordinator/PredepositCoordinator.sol";
 import { BridgeMessageCoordinator } from "../../src/bridge/coordinator/BridgeMessageCoordinator.sol";
 import { GenericUSD } from "../../src/GenericUSD.sol";
-import { IBridgeAdapter } from "../../src/bridge/coordinator/BaseBridgeCoordinator.sol";
 
 import { MockBridgeAdapter } from "../helper/MockBridgeAdapter.sol";
 
@@ -167,8 +166,9 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         bytes32 rollbackMessageId = keccak256("rollbackMessageId");
         localAdapter2.returnMessageId(rollbackMessageId);
         vm.prank(relayer);
-        bytes32 rollbackMsgId =
-            coordinator.rollback{ value: 1 ether }(bridgeType2, chainId, messageData, messageId, "rollback bridge data");
+        bytes32 rollbackMsgId = coordinator.rollback{
+            value: 1 ether
+        }(bridgeType2, chainId, messageData, messageId, "rollback bridge data");
 
         assertEq(rollbackMsgId, rollbackMessageId);
         assertEq(coordinator.failedMessageExecutions(messageId), bytes32(0), "failed message execution not deleted");
