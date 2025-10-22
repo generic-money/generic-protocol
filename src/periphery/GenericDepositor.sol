@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-import { BridgeCoordinatorL1 } from "../bridge/BridgeCoordinatorL1.sol";
+import { IBridgeCoordinatorL1Outbound } from "../interfaces/IBridgeCoordinatorL1Outbound.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
 
@@ -12,7 +12,7 @@ contract GenericDepositor {
     using SafeERC20 for IERC20;
 
     IMetaShare public immutable shareToken;
-    BridgeCoordinatorL1 public immutable bridgeCoordinator;
+    IBridgeCoordinatorL1Outbound public immutable bridgeCoordinator;
 
     error NoVaultForAsset();
     error AssetMismatch();
@@ -21,7 +21,7 @@ contract GenericDepositor {
     error ZeroReceiver();
     error MintAmountMismatch();
 
-    constructor(IMetaShare _shareToken, BridgeCoordinatorL1 _bridgeCoordinator) {
+    constructor(IMetaShare _shareToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
         shareToken = _shareToken;
         bridgeCoordinator = _bridgeCoordinator;
     }
