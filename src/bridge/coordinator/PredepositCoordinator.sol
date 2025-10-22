@@ -89,16 +89,16 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     event PredepositBridgedOut(bytes32 indexed chainNickname, bytes32 indexed messageId);
     /**
-     * @notice Emitted when a predeposit has been withdrawn back by the original sender
+     * @notice Emitted when a predeposit has been withdrawn back by the original owner
      * @param chainNickname The nickname of the chain where the predeposit was committed to
-     * @param sender The address that initiated the predeposit
+     * @param owner The address on this chain on whose behalf the shares are bridged
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param recipient The address on this chain to receive the withdrawn tokens
      * @param amount The amount of tokens withdrawn
      */
     event PredepositWithdrawn(
         bytes32 indexed chainNickname,
-        address indexed sender,
+        address indexed owner,
         bytes32 indexed remoteRecipient,
         address recipient,
         uint256 amount
@@ -196,7 +196,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      * @dev Sends a message to release predeposited shares on destination chain
      * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
      * @param chainNickname The nickname of the destination chain
-     * @param sender The original sender address on this chain
+     * @param owner The address on this chain on whose behalf the shares are bridged
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param bridgeParams Protocol-specific parameters required by the bridge adapter
      * @return messageId Unique identifier for tracking the cross-chain message
@@ -204,7 +204,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     function bridgePredeposit(
         uint16 bridgeType,
         bytes32 chainNickname,
-        address sender,
+        address owner,
         bytes32 remoteRecipient,
         bytes calldata bridgeParams
     )
@@ -217,16 +217,16 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chain.state == PredepositState.DISPATCHED, Predeposit_DispatchNotEnabled());
         uint256 chainId = chain.chainId;
         require(chainId != 0, Predeposit_ChainIdZero());
-        uint256 amount = chain.predeposits[sender][remoteRecipient];
+        uint256 amount = chain.predeposits[owner][remoteRecipient];
         require(amount > 0, Predeposit_ZeroAmount());
 
-        delete chain.predeposits[sender][remoteRecipient];
+        delete chain.predeposits[owner][remoteRecipient];
         chain.totalPredeposits -= amount;
 
-        bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(sender), remoteRecipient, amount);
+        bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(owner), remoteRecipient, amount);
         messageId = _dispatchMessage(bridgeType, chainId, bridgeMessageData, bridgeParams);
 
-        emit BridgedOut(sender, remoteRecipient, amount, messageId);
+        emit BridgedOut(msg.sender, owner, remoteRecipient, amount, messageId);
         emit PredepositBridgedOut(chainNickname, messageId);
     }
 

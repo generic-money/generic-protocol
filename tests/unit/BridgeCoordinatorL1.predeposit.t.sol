@@ -198,7 +198,7 @@ contract BridgeCoordinatorL1_PredepositCoordinator_BridgePredeposit_Test is
             coordinator.encodeBridgeMessage(coordinator.encodeOmnichainAddress(owner), remoteRecipient, amount);
 
         vm.expectEmit();
-        emit BridgeMessageCoordinator.BridgedOut(owner, remoteRecipient, amount, messageId);
+        emit BridgeMessageCoordinator.BridgedOut(caller, owner, remoteRecipient, amount, messageId);
         vm.expectEmit();
         emit PredepositCoordinator.PredepositBridgedOut(chainNickname, messageId);
 

@@ -370,7 +370,7 @@ contract LayerZeroAdapterTest is TestHelperOz5 {
         vm.startPrank(user);
         vm.recordLogs();
         bytes32 messageId =
-            coordinator.bridge{ value: nativeFee }(BRIDGE_TYPE, CHAIN_ID_L2, remoteRecipient, amount, bridgeOptions);
+            coordinator.bridge{ value: nativeFee }(BRIDGE_TYPE, CHAIN_ID_L2, user, remoteRecipient, amount, bridgeOptions);
         vm.stopPrank();
 
         Vm.Log[] memory logs = vm.getRecordedLogs();

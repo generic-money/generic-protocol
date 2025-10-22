@@ -57,7 +57,7 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         // Fail to bridge when no adapters are set
         vm.expectRevert(BridgeCoordinator.NoLocalBridgeAdapter.selector);
         vm.prank(user);
-        coordinator.bridge{ value: 1 ether }(bridgeType, chainId, remoteUser, 100e18, "bridge data");
+        coordinator.bridge{ value: 1 ether }(bridgeType, chainId, user, remoteUser, 100e18, "bridge data");
 
         // Setup local adapter
         coordinator.setIsInboundOnlyLocalBridgeAdapter(bridgeType, localAdapter, true);
@@ -67,7 +67,7 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         // Fail to bridge when no remote adapter is set
         vm.expectRevert(BridgeCoordinator.NoRemoteBridgeAdapter.selector);
         vm.prank(user);
-        coordinator.bridge{ value: 1 ether }(bridgeType, chainId, remoteUser, 100e18, "bridge data");
+        coordinator.bridge{ value: 1 ether }(bridgeType, chainId, user, remoteUser, 100e18, "bridge data");
 
         // Setup remote adapter
         coordinator.setIsInboundOnlyRemoteBridgeAdapter(bridgeType, chainId, remoteAdapter, true);
@@ -77,7 +77,7 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         // Bridge successfully
         localAdapter.returnMessageId(messageId);
         vm.prank(user);
-        bytes32 msgId = coordinator.bridge{ value: 1 ether }(bridgeType, chainId, remoteUser, 100e18, "bridge data");
+        bytes32 msgId = coordinator.bridge{ value: 1 ether }(bridgeType, chainId, user, remoteUser, 100e18, "bridge data");
 
         assertEq(msgId, messageId);
         assertEq(gusd.balanceOf(address(coordinator)), 100e18);
