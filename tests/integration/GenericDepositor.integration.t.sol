@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
-import { GenericDepositor, IERC20 } from "../../src/periphery/GenericDepositor.sol";
+import { GenericDepositor } from "../../src/periphery/GenericDepositor.sol";
 import { GenericUSD } from "../../src/GenericUSD.sol";
 import { Controller } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
