@@ -247,9 +247,9 @@ contract GenericDepositor {
         returns (bytes32 messageId)
     {
         IERC20(address(shareToken)).forceApprove(address(bridgeCoordinator), shares);
-        messageId = bridgeCoordinator.bridge{
-            value: msg.value
-        }(bridgeType, chainId, onBehalf, remoteRecipient, shares, bridgeParams);
+        messageId = bridgeCoordinator.bridge{ value: msg.value }(
+            bridgeType, chainId, onBehalf, remoteRecipient, shares, bridgeParams
+        );
     }
 
     /**
