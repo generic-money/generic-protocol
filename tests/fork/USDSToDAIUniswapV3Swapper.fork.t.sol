@@ -9,7 +9,7 @@ import {
     IUniswapQuoterLike,
     IDaiUsdsConverter,
     IERC20
-} from "../../src/periphery/USDSToDAIUniswapV3Swapper.sol";
+} from "../../src/periphery/swapper/USDSToDAIUniswapV3Swapper.sol";
 
 abstract contract USDSToDAIUniswapV3SwapperForkTest is Test {
     IUniswapSwapRouterLike constant SWAP_ROUTER = IUniswapSwapRouterLike(0xE592427A0AEce92De3Edee1F18E0157C05861564);
