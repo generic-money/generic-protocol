@@ -11,10 +11,11 @@ The Controller is the central coordination hub of the protocol, implementing cor
 - [x] Share token (MetaShare) minting and burning operations
 - [x] Price feed management with staleness protection
 - [x] Vault registration and settings management with linked list storage
-- [x] Protocol fee collection and management
+- [x] Protocol configuration management (fees, safety buffer, slippage limits)
 - [x] Emergency pause functionality for protocol protection
-- [x] Cross-asset rebalancing coordination
-- [x] Yield distribution management
+- [x] Cross-asset rebalancing coordination with slippage protection
+- [x] Yield distribution management with safety buffer deduction
+- [x] Rewards processing, claiming, and selling functionality
 - [x] Role-based access control with multiple permission levels
 - [x] Vault capacity and proportionality limit enforcement
 
@@ -28,13 +29,14 @@ Controller (implementation inheriting from multiple managers)
     ↑
 ├── PriceFeedManager (price oracle management)
 ├── VaultManager (vault registration and management)
-├── FeeManager (protocol fee management)
+├── ConfigManager (protocol configuration including fees and slippage limits)
 ├── PeripheryManager (swapper and yield distributor integration)
-├── RebalancingManager (cross-vault rebalancing)
+├── RebalancingManager (cross-vault rebalancing with slippage protection)
 ├── AccountingLogic (asset-to-share conversion logic)
 ├── VaultLimitsLogic (capacity and proportionality limits)
 ├── YieldManager (yield distribution management)
-└── EmergencyPause (pause functionality)
+├── EmergencyManager (pause functionality)
+└── RewardsManager (rewards processing and claiming)
     ↑
 BaseController (shared state variables and access control)
     ↑
@@ -56,13 +58,14 @@ The Controller uses a modular architecture with multiple manager contracts:
 - `IController` - Core controller operations interface
 - `PriceFeedManager` - Asset price feed management
 - `VaultManager` - Vault registration, removal, and settings management
-- `FeeManager` - Protocol fee collection and management
+- `ConfigManager` - Protocol configuration including fees, safety buffer, and slippage limits
 - `PeripheryManager` - Integration with swapper and yield distributor
-- `RebalancingManager` - Cross-vault asset rebalancing
+- `RebalancingManager` - Cross-vault asset rebalancing with slippage protection
 - `AccountingLogic` - Asset-to-share conversion calculations
 - `VaultLimitsLogic` - Vault capacity and proportionality limit enforcement
 - `YieldManager` - Yield distribution coordination
-- `EmergencyPause` - Emergency pause functionality
+- `EmergencyManager` - Emergency pause functionality
+- `RewardsManager` - Rewards processing, claiming, and selling functionality
 - `BaseController` - Shared state variables, constants, and access control
 - `AccessControlUpgradeable` - Role-based permissions
 - `ReentrancyGuardTransientUpgradeable` - Reentrancy protection
@@ -85,6 +88,7 @@ The Controller implements the `IController` interface which defines the core fun
 ```solidity
 // BaseController inherited state
 bool public paused;                      // Emergency pause state
+bool public skipNextRebalanceSafetyBufferCheck; // Flag to skip safety buffer check on next rebalance
 IMetaShare internal _share;              // Share token contract
 
 // Price feed management
@@ -96,9 +100,11 @@ mapping(address asset => address) internal _vaultFor; // Main vault for each ass
 mapping(address vault => address nextVault) internal _vaults; // Linked list of vaults
 uint8 internal _vaultsCount;             // Total number of registered vaults
 
-// Fee management
+// Configuration management
 uint16 public protocolFee;               // Protocol fee in basis points
 address public feeCollector;             // Fee collection address
+uint256 public safetyBufferYieldDeduction; // Safety buffer deducted from yield
+uint16 public maxProtocolRebalanceSlippage; // Maximum slippage for rebalancing (basis points)
 
 // Periphery integration
 ISwapper internal _swapper;              // Token swapper contract
@@ -137,11 +143,12 @@ uint256 public constant ASSET_REDEMPTION_MIN_PRICE = 1 * 10 ** NORMALIZED_PRICE_
 // Role constants from various manager contracts
 bytes32 public constant VAULT_MANAGER_ROLE = keccak256("VAULT_MANAGER_ROLE");
 bytes32 public constant PRICE_FEED_MANAGER_ROLE = keccak256("PRICE_FEED_MANAGER_ROLE");
-bytes32 public constant EMERGENCY_PAUSER_ROLE = keccak256("EMERGENCY_PAUSER_ROLE");
+bytes32 public constant EMERGENCY_MANAGER_ROLE = keccak256("EMERGENCY_MANAGER_ROLE");
 bytes32 public constant PERIPHERY_MANAGER_ROLE = keccak256("PERIPHERY_MANAGER_ROLE");
 bytes32 public constant REBALANCING_MANAGER_ROLE = keccak256("REBALANCING_MANAGER_ROLE");
-bytes32 public constant FEE_MANAGER_ROLE = keccak256("FEE_MANAGER_ROLE");
+bytes32 public constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
 bytes32 public constant YIELD_MANAGER_ROLE = keccak256("YIELD_MANAGER_ROLE");
+bytes32 public constant REWARDS_MANAGER_ROLE = keccak256("REWARDS_MANAGER_ROLE");
 
 // OpenZeppelin AccessControl constants
 bytes32 public constant DEFAULT_ADMIN_ROLE = bytes32(0); // Root admin role from AccessControl
@@ -212,7 +219,7 @@ function initialize(
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_CallerNotMainVault()`: If caller is not the main vault for its asset
 - `Controller_DepositExceedsMax()`: If deposit would exceed maximum deposit limit
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -244,7 +251,7 @@ function initialize(
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_CallerNotMainVault()`: If caller is not the main vault for its asset
 - `Controller_MintExceedsMax()`: If required assets would exceed maximum deposit limit
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -278,7 +285,7 @@ function initialize(
 **Revert Conditions**:
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_WithdrawExceedsMax()`: If withdrawal exceeds maximum limit or owner balance
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -312,7 +319,7 @@ function initialize(
 **Revert Conditions**:
 - `Controller_CallerNotVault()`: If caller is not a registered vault
 - `Controller_RedeemExceedsMax()`: If redemption exceeds owner balance or withdrawal limits
-- `EmergencyPause_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
+- `EmergencyManager_ControllerPaused()`: If protocol is currently paused (via `notPaused` modifier)
 
 ---
 
@@ -399,7 +406,7 @@ function initialize(
 
 ### rebalance(address fromVault, uint256 fromAmount, address toVault, uint256 minToAmount, bytes calldata swapperData)
 
-**Description**: Rebalances assets from one vault to another, with optional asset swapping
+**Description**: Rebalances assets from one vault to another, with optional asset swapping and comprehensive slippage protection
 
 **Parameters**:
 - `fromVault`: The address of the vault to withdraw assets from
@@ -415,43 +422,117 @@ function initialize(
 - fromVault and toVault must be different addresses
 - fromAmount must be greater than zero
 
+**Slippage Protection**:
+- Validates received amount meets minToAmount threshold
+- Ensures protocol-wide backing value doesn't decrease beyond maxProtocolRebalanceSlippage
+- Maintains safety buffer requirements after rebalancing
+
 **Revert Conditions**:
 - `Rebalance_InvalidVault()`: If either vault address is not a valid registered vault
 - `Rebalance_SameVault()`: If fromVault and toVault are the same address
 - `Rebalance_ZeroFromAmount()`: If fromAmount is zero
-- `Rebalance_SlippageTooHigh()`: If received amount is less than minToAmount
+- `Rebalance_SlippageTooHigh()`: If received amount is less than minToAmount or protocol slippage limits exceeded
 - Standard access control and reentrancy reverts
 
 **Events**: Emits `Rebalanced(fromVault, toVault, fromAmount, toAmount)`
 
 ---
 
-### distributeYield(uint256 safetyBuffer) → uint256 yield
+### distributeYield() → uint256 yield
 
-**Description**: Distributes yield generated from backing assets to the yield distributor
+**Description**: Distributes yield generated from backing assets to the yield distributor with automatic safety buffer deduction
 
-**Parameters**:
-- `safetyBuffer`: Amount to keep as safety buffer, must be less than available yield
+**Parameters**: None (safety buffer is automatically deducted based on configured safetyBufferYieldDeduction)
 
 **Returns**:
-- `yield`: The net amount of yield distributed after fees and safety buffer
+- `yield`: The net amount of yield distributed after fees and safety buffer deduction
 
 **Access Control**: External function, only callable by YIELD_MANAGER_ROLE
 
 **Preconditions**:
 - Share redemption price must equal mint price (distribution not paused)
-- Available yield must be greater than the requested safety buffer
+- Available yield must be greater than the configured safetyBufferYieldDeduction
 - Controller must not be paused
+
+**Logic Flow**:
+1. Calculates total available yield across all vaults
+2. Validates yield exceeds configured safety buffer deduction
+3. Deducts safety buffer from yield amount
+4. Calculates and deducts protocol fees if applicable
+5. Distributes remaining yield via yield distributor
 
 **Revert Conditions**:
 - `Yield_DistributionPaused()`: If share redemption price != mint price
-- `Yield_ExcessiveSafetyBuffer()`: If safety buffer exceeds available yield
-- `EmergencyPause_ControllerPaused()`: If controller is currently paused
+- `Yield_ExcessiveSafetyBuffer()`: If safety buffer deduction exceeds available yield
+- `EmergencyManager_ControllerPaused()`: If controller is currently paused
 - Standard access control and reentrancy reverts
 
 **Events**:
-- Emits `YieldDistributed(yieldDistributor, yield, safetyBuffer)`
+- Emits `YieldDistributed(yieldDistributor, yield, safetyBufferYieldDeduction)`
 - May emit `FeeCollected(feeCollector, fee)` if protocol fees are collected
+
+---
+
+### sellRewards(address vault, address rewardAsset, uint256 minAmountOut, bytes calldata swapperData) → uint256 assets
+
+**Description**: Sells reward tokens from a vault and converts them to vault assets
+
+**Parameters**:
+- `vault`: The address of the vault containing the reward tokens
+- `rewardAsset`: The address of the reward token to sell
+- `minAmountOut`: The minimum amount of vault assets expected from the swap
+- `swapperData`: Additional data required by the swapper for the token swap
+
+**Returns**:
+- `assets`: The amount of vault assets received from selling the rewards
+
+**Access Control**: External function, only callable by REWARDS_MANAGER_ROLE
+
+**Logic Flow**:
+1. Validates vault is registered and reward asset is not zero or same as vault asset
+2. Checks vault has reward tokens to sell
+3. Withdraws reward tokens from vault to swapper
+4. Swaps reward tokens for vault assets via swapper
+5. Deposits received assets back into vault
+6. Validates minimum amount out requirement
+
+**Revert Conditions**:
+- `Reward_InvalidVault()`: If vault is not registered
+- `Reward_ZeroRewardAddress()`: If reward asset address is zero
+- `Reward_SameAssets()`: If reward asset is the same as vault asset
+- `Reward_ZeroRewards()`: If vault has no reward tokens to sell
+- `Reward_SlippageTooHigh()`: If received assets below minimum amount
+
+**Events**: Emits `RewardsSold(vault, rewardAsset, rewards, assets)`
+
+---
+
+### claimRewards(address vault, address rewardAsset, address receiver) → uint256 rewards
+
+**Description**: Claims reward tokens from a vault and sends them to a specified receiver
+
+**Parameters**:
+- `vault`: The address of the vault containing the reward tokens
+- `rewardAsset`: The address of the reward token to claim
+- `receiver`: The address that will receive the claimed reward tokens
+
+**Returns**:
+- `rewards`: The amount of reward tokens claimed and transferred
+
+**Access Control**: External function, only callable by REWARDS_MANAGER_ROLE
+
+**Logic Flow**:
+1. Validates vault is registered and reward asset is not zero or same as vault asset
+2. Checks vault has reward tokens to claim
+3. Withdraws all reward tokens from vault to receiver
+
+**Revert Conditions**:
+- `Reward_InvalidVault()`: If vault is not registered
+- `Reward_ZeroRewardAddress()`: If reward asset address is zero
+- `Reward_SameAssets()`: If reward asset is the same as vault asset
+- `Reward_ZeroRewards()`: If vault has no reward tokens to claim
+
+**Events**: Emits `RewardsClaimed(vault, rewardAsset, receiver, rewards)`
 
 ---
 
@@ -461,9 +542,14 @@ function initialize(
 
 **Description**: Pauses the protocol to prevent deposits, mints, withdrawals, and redemptions
 
-**Access Control**: External, only callable by EMERGENCY_PAUSER_ROLE
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
 
 **State Changes**: Sets `paused` to `true`
+
+**Revert Conditions**:
+- `EmergencyManager_AlreadyPaused()`: If protocol is already paused
+
+**Events**: Emits `Paused()`
 
 ---
 
@@ -471,9 +557,29 @@ function initialize(
 
 **Description**: Unpauses the protocol to restore normal operations
 
-**Access Control**: External, only callable by EMERGENCY_PAUSER_ROLE
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
 
 **State Changes**: Sets `paused` to `false`
+
+**Revert Conditions**:
+- `EmergencyManager_NotPaused()`: If protocol is not currently paused
+
+**Events**: Emits `Unpaused()`
+
+---
+
+### allowSkipNextRebalanceSafetyBufferCheck() → void
+
+**Description**: Allows skipping the safety buffer check on the next rebalance operation for emergency situations
+
+**Access Control**: External, only callable by EMERGENCY_MANAGER_ROLE
+
+**State Changes**: Sets `skipNextRebalanceSafetyBufferCheck` to `true`
+
+**Revert Conditions**:
+- `EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck()`: If already allowed to skip next check
+
+**Events**: Emits `SkipNextRebalanceSafetyBufferCheckAllowed()`
 
 ---
 
@@ -481,7 +587,7 @@ function initialize(
 
 **Description**: Updates the protocol fee charged on yield generation (max 30%)
 
-**Access Control**: External, only callable by FEE_MANAGER_ROLE
+**Access Control**: External, only callable by CONFIG_MANAGER_ROLE
 
 **Parameters**: `newFee` - New protocol fee in basis points
 
@@ -491,7 +597,27 @@ function initialize(
 
 **Description**: Updates the address that receives protocol fees
 
-**Access Control**: External, only callable by FEE_MANAGER_ROLE
+**Access Control**: External, only callable by CONFIG_MANAGER_ROLE
+
+---
+
+### setSafetyBufferYieldDeduction(uint256 newSafetyBufferYieldDeduction) → void
+
+**Description**: Updates the safety buffer amount deducted from yield before distribution
+
+**Access Control**: External, only callable by CONFIG_MANAGER_ROLE
+
+**Parameters**: `newSafetyBufferYieldDeduction` - New safety buffer amount
+
+---
+
+### setMaxProtocolRebalanceSlippage(uint256 newMaxSlippage) → void
+
+**Description**: Updates the maximum allowable slippage percentage for rebalancing operations
+
+**Access Control**: External, only callable by CONFIG_MANAGER_ROLE
+
+**Parameters**: `newMaxSlippage` - New maximum slippage in basis points
 
 ---
 
@@ -528,6 +654,18 @@ function initialize(
 **Access Control**: External, only callable by VAULT_MANAGER_ROLE
 
 **Preconditions**: Vault must be empty and prevVault correctly positioned
+
+---
+
+### updateVaultSettings(address vault, VaultSettings calldata settings) → void
+
+**Description**: Updates the settings for an existing vault
+
+**Parameters**:
+- `vault`: The address of the vault to update
+- `settings`: New vault settings (maxCapacity, minProportionality, maxProportionality)
+
+**Access Control**: External, only callable by VAULT_MANAGER_ROLE
 
 ---
 
@@ -574,6 +712,19 @@ function initialize(
 **Description**: Returns normalized USD price of an asset (18 decimals)
 
 **Access Control**: Public view function
+
+---
+
+### priceFeedExists(address asset) → bool
+
+**Description**: Checks if a price feed has been configured for an asset
+
+**Parameters**:
+- `asset`: The address of the asset to check
+
+**Access Control**: Public view function
+
+**Returns**: True if a price feed exists for the asset, false otherwise
 
 ---
 
@@ -687,8 +838,8 @@ function initialize(
 - User: ❌
 - Vault: ❌
 
-**Emergency Controls (EMERGENCY_PAUSER_ROLE)**:
-- Emergency Pauser: ✅ (pause, unpause)
+**Emergency Controls (EMERGENCY_MANAGER_ROLE)**:
+- Emergency Manager: ✅ (pause, unpause, allowSkipNextRebalanceSafetyBufferCheck)
 - Admin: ❌ (only grants/revokes roles)
 - User: ❌
 - Vault: ❌
@@ -705,8 +856,14 @@ function initialize(
 - User: ❌
 - Vault: ❌
 
-**Fee Management (FEE_MANAGER_ROLE)**:
-- Fee Manager: ✅ (setProtocolFee, setFeeCollector)
+**Configuration Management (CONFIG_MANAGER_ROLE)**:
+- Config Manager: ✅ (setProtocolFee, setFeeCollector, setSafetyBufferYieldDeduction, setMaxProtocolRebalanceSlippage)
+- Admin: ❌ (only grants/revokes roles)
+- User: ❌
+- Vault: ❌
+
+**Rewards Management (REWARDS_MANAGER_ROLE)**:
+- Rewards Manager: ✅ (sellRewardsFor, claimRewardsFor)
 - Admin: ❌ (only grants/revokes roles)
 - User: ❌
 - Vault: ❌
@@ -737,9 +894,9 @@ function initialize(
 - Risk: Malicious vaults could be registered to exploit the system
 - Mitigation: Vault validation checks; controller verification; asset price feed requirements
 
-**Emergency Pause Abuse** (Low):
-- Risk: Emergency pause could be misused to halt normal operations
-- Mitigation: Designated pause role; transparent pause conditions; time-limited pauses
+**Emergency Manager Abuse** (Low):
+- Risk: Emergency pause and safety buffer skip could be misused to halt normal operations or bypass safety checks
+- Mitigation: Designated emergency manager role; transparent emergency conditions; time-limited pauses; safety buffer skip is one-time use
 
 **Conversion Logic Precision** (Low):
 - Risk: Rounding errors in asset-to-share conversions could accumulate
@@ -782,10 +939,11 @@ function initialize(
   - [ ] Set DEFAULT_ADMIN_ROLE (root admin)
   - [ ] Grant VAULT_MANAGER_ROLE to vault management addresses
   - [ ] Grant PRICE_FEED_MANAGER_ROLE to price feed management addresses
-  - [ ] Grant EMERGENCY_PAUSER_ROLE to emergency response addresses
+  - [ ] Grant EMERGENCY_MANAGER_ROLE to emergency response addresses
   - [ ] Grant PERIPHERY_MANAGER_ROLE to periphery management addresses
   - [ ] Grant REBALANCING_MANAGER_ROLE to rebalancing system addresses
-  - [ ] Grant FEE_MANAGER_ROLE to fee management addresses
+  - [ ] Grant CONFIG_MANAGER_ROLE to configuration management addresses
+  - [ ] Grant REWARDS_MANAGER_ROLE to rewards management addresses
   - [ ] Grant YIELD_MANAGER_ROLE to yield distribution addresses
 - [ ] Set up asset price feeds for each supported asset (with proper heartbeat settings)
 - [ ] Deploy and register initial vaults for supported assets
@@ -795,7 +953,7 @@ function initialize(
 - [ ] Test price feed updates and staleness protection
 - [ ] Test vault registration and settings management
 - [ ] Test asset-to-share conversion logic with various price scenarios
-- [ ] Test emergency pause functionality
+- [ ] Test emergency pause functionality and safety buffer skip feature
 - [ ] Test all role-based access control functions
 - [ ] Test vault capacity and proportionality limit enforcement
 

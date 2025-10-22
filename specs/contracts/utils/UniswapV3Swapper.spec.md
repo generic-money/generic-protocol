@@ -3,7 +3,7 @@
 ## 1. Overview
 
 ### Purpose
-UniswapV3Swapper provides asset swapping functionality for the USDM protocol's rebalancing operations. It handles general asset swaps via Uniswap V3 pools, with special handling for USDS conversions through a dedicated DAI conversion contract due to limited USDS liquidity.
+UniswapV3Swapper provides asset swapping functionality for the Generic protocol's rebalancing operations. It handles general asset swaps via Uniswap V3 pools, with special handling for USDS conversions through a dedicated DAI conversion contract due to limited USDS liquidity.
 
 ### Key Features
 - [x] Uniswap V3 integration for stablecoin swapping

@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This report provides a comprehensive analysis of reentrancy vulnerabilities in ERC4626 vault implementations, with specific focus on the ERC7575Vault design for the USDM protocol. Reentrancy attacks remain one of the most critical security threats in DeFi, with over $30M lost in 2024 alone from vault-related exploits. This report examines attack vectors, real-world incidents, and provides detailed mitigation strategies.
+This report provides a comprehensive analysis of reentrancy vulnerabilities in ERC4626 vault implementations, with specific focus on the ERC7575Vault design for the GUSD protocol. Reentrancy attacks remain one of the most critical security threats in DeFi, with over $30M lost in 2024 alone from vault-related exploits. This report examines attack vectors, real-world incidents, and provides detailed mitigation strategies.
 
 ## Table of Contents
 
@@ -34,11 +34,11 @@ The traditional pattern where a function makes an external call before updating 
 // VULNERABLE CODE
 function withdraw(uint256 amount) external {
     require(balances[msg.sender] >= amount);
-    
+
     // External call BEFORE state update (DANGEROUS)
     (bool success,) = msg.sender.call{value: amount}("");
     require(success);
-    
+
     // State update happens AFTER external call
     balances[msg.sender] -= amount;
 }
@@ -55,28 +55,28 @@ Occurs when one function performs an external call before updating state, and th
 contract Vault {
     mapping(address => uint256) public shares;
     uint256 public totalShares;
-    
+
     function deposit(uint256 assets) external {
         uint256 sharesToMint = convertToShares(assets);
-        
+
         // External call to transfer tokens
         token.transferFrom(msg.sender, address(this), assets);
-        
+
         // State updates AFTER external call
         shares[msg.sender] += sharesToMint;
         totalShares += sharesToMint;
     }
-    
+
     function redeem(uint256 sharesToRedeem) external {
         // This reads totalShares which might be stale
         uint256 assets = convertToAssets(sharesToRedeem);
-        
+
         shares[msg.sender] -= sharesToRedeem;
         totalShares -= sharesToRedeem;
-        
+
         token.transfer(msg.sender, assets);
     }
-    
+
     function convertToAssets(uint256 _shares) public view returns (uint256) {
         // Uses potentially stale totalShares
         return _shares * token.balanceOf(address(this)) / totalShares;
@@ -84,7 +84,7 @@ contract Vault {
 }
 ```
 
-**Attack Vector**: 
+**Attack Vector**:
 1. Attacker calls `deposit()` with a malicious token
 2. Token's `transferFrom` calls back to `redeem()`
 3. `redeem()` uses stale `totalShares` for calculation
@@ -100,24 +100,24 @@ contract Vault {
     uint256 public totalAssets;
     uint256 public totalShares;
     bool private locked;
-    
+
     function deposit(uint256 assets) external {
         // Transfer tokens (potential callback)
         token.transferFrom(msg.sender, address(this), assets);
-        
+
         // State updates
         totalAssets += assets;
         uint256 shares = convertToShares(assets);
         totalShares += shares;
         _mint(msg.sender, shares);
     }
-    
+
     // VULNERABLE VIEW FUNCTION
     function totalAssets() public view returns (uint256) {
         // Returns stale value during reentrancy
         return token.balanceOf(address(this));
     }
-    
+
     function getPricePerShare() public view returns (uint256) {
         // Can return manipulated price during reentrancy
         return totalAssets() * 1e18 / totalShares;
@@ -130,7 +130,7 @@ contract Attacker {
         // During token transfer callback, query the price
         // Price will be inconsistent as totalAssets changed but totalShares didn't
         uint256 manipulatedPrice = vault.getPricePerShare();
-        
+
         // Use manipulated price for profit
         // e.g., arbitrage, oracle manipulation, etc.
     }
@@ -148,7 +148,7 @@ Tokens with callback mechanisms introduce reentrancy risks:
 function deposit(uint256 assets, address receiver) external {
     // ERC777 tokens call tokensReceived hook
     token.transferFrom(msg.sender, address(this), assets);
-    
+
     // State update after potential callback
     _mint(receiver, convertToShares(assets));
 }
@@ -200,10 +200,10 @@ attackerReceives = 1 * 30_000_000_001 / 2 = 15_000_000_000
 function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
     // Calculate shares based on current ratio
     shares = previewDeposit(assets);
-    
+
     // Transfer assets (REENTRANCY POINT)
     asset.safeTransferFrom(msg.sender, address(this), assets);
-    
+
     // Mint shares based on pre-calculated amount
     // If totalAssets changed during transfer, shares calculation is wrong
     _mint(receiver, shares);
@@ -220,7 +220,7 @@ contract VaultA {
     function processRedemption() external {
         // Get assets from strategy (potential callback)
         strategy.withdraw(amount);
-        
+
         // State not yet updated
         // ...
     }
@@ -230,7 +230,7 @@ contract MaliciousStrategy {
     function withdraw(uint256 amount) external {
         // Call VaultB operations while VaultA is in inconsistent state
         vaultB.deposit(stolenAmount);
-        
+
         // Return funds to VaultA
         token.transfer(msg.sender, amount);
     }
@@ -256,7 +256,7 @@ contract MaliciousStrategy {
 The Penpie hack demonstrated sophisticated cross-vault reentrancy:
 
 1. **Initial State**: Multiple vaults sharing price oracles
-2. **Attack Vector**: 
+2. **Attack Vector**:
    - Attacker initiated deposit in Vault A
    - During token transfer, callback executed
    - Callback queried Vault B's share price (stale state)
@@ -274,29 +274,29 @@ contract ReentrancyExploit {
     Vault public vault;
     MockToken public token;
     uint256 public stage;
-    
+
     function attack() external {
         stage = 1;
-        
+
         // Approve vault to spend tokens
         token.approve(address(vault), type(uint256).max);
-        
+
         // Initial deposit triggers callback
         vault.deposit(1000e18, address(this));
-        
+
         // After reentrancy, withdraw profits
         vault.redeem(vault.balanceOf(address(this)), address(this), address(this));
     }
-    
+
     // ERC777 callback
     function tokensToSend(address, address, address, uint256, bytes calldata, bytes calldata) external {
         if (stage == 1) {
             stage = 2;
-            
+
             // totalAssets() increased but totalSupply() hasn't
             // Share price temporarily inflated
             uint256 inflatedPrice = vault.totalAssets() * 1e18 / vault.totalSupply();
-            
+
             // Deposit at inflated price
             vault.deposit(100e18, address(this));
         }
@@ -312,12 +312,12 @@ contract CrossFunctionAttack {
         // Start with deposit function
         vault.deposit(attackAmount, address(this));
     }
-    
+
     // Token callback triggers cross-function call
     function onTokenTransfer(address, uint256, bytes calldata) external {
         // Call different function while first is incomplete
         vault.redeem(vault.maxRedeem(address(this)), address(this), address(this));
-        
+
         // Or manipulate oracle-dependent function
         vault.harvest();
     }
@@ -330,16 +330,16 @@ contract CrossFunctionAttack {
 contract OracleManipulation {
     function manipulateOracle(Vault vault, DeFiProtocol protocol) external {
         // Protocol uses vault.getPricePerShare() as oracle
-        
+
         // Initiate deposit that will manipulate price
         maliciousToken.initiateTransfer(address(vault));
-        
+
         // During transfer callback:
         // 1. vault.totalAssets() returns new balance
         // 2. vault.totalSupply() returns old supply
         // 3. getPricePerShare() returns inflated value
         // 4. Protocol makes decision based on wrong price
-        
+
         // Profit from protocol's wrong decision
         protocol.borrow(maxAmount);
     }
@@ -353,23 +353,23 @@ contract OracleManipulation {
 **Best Practice Implementation**:
 
 ```solidity
-function deposit(uint256 assets, address receiver) 
-    external 
-    nonReentrant 
-    returns (uint256 shares) 
+function deposit(uint256 assets, address receiver)
+    external
+    nonReentrant
+    returns (uint256 shares)
 {
     // 1. CHECKS
     require(assets > 0, "Zero deposit");
     require(assets <= maxDeposit(receiver), "Exceeds max");
-    
+
     // 2. EFFECTS (state changes BEFORE external calls)
     shares = previewDeposit(assets);
     _totalAssets += assets;
     _mint(receiver, shares);
-    
+
     // 3. INTERACTIONS (external calls LAST)
     asset.safeTransferFrom(msg.sender, address(this), assets);
-    
+
     emit Deposit(msg.sender, receiver, assets, shares);
 }
 ```
@@ -382,11 +382,11 @@ abstract contract ReentrancyGuard {
     uint256 private constant NOT_ENTERED = 1;
     uint256 private constant ENTERED = 2;
     uint256 private _status;
-    
+
     constructor() {
         _status = NOT_ENTERED;
     }
-    
+
     modifier nonReentrant() {
         require(_status != ENTERED, "ReentrancyGuard: reentrant call");
         _status = ENTERED;
@@ -400,7 +400,7 @@ contract SecureVault is ReentrancyGuard {
     function deposit(uint256 assets) external nonReentrant {
         // Protected from reentrancy
     }
-    
+
     function withdraw(uint256 assets) external nonReentrant {
         // Protected from reentrancy
     }
@@ -413,11 +413,11 @@ contract SecureVault is ReentrancyGuard {
 contract InflationResistantVault {
     uint256 private constant VIRTUAL_SHARES = 10**3;
     uint256 private constant VIRTUAL_ASSETS = 1;
-    
-    function _convertToShares(uint256 assets, Math.Rounding rounding) 
-        internal 
-        view 
-        returns (uint256) 
+
+    function _convertToShares(uint256 assets, Math.Rounding rounding)
+        internal
+        view
+        returns (uint256)
     {
         return assets.mulDiv(
             totalSupply() + VIRTUAL_SHARES,
@@ -425,11 +425,11 @@ contract InflationResistantVault {
             rounding
         );
     }
-    
-    function _convertToAssets(uint256 shares, Math.Rounding rounding) 
-        internal 
-        view 
-        returns (uint256) 
+
+    function _convertToAssets(uint256 shares, Math.Rounding rounding)
+        internal
+        view
+        returns (uint256)
     {
         return shares.mulDiv(
             totalAssets() + VIRTUAL_ASSETS,
@@ -445,15 +445,15 @@ contract InflationResistantVault {
 ```solidity
 contract MinDepositVault {
     uint256 public constant MIN_INITIAL_DEPOSIT = 10**10; // Significant amount
-    
+
     function deposit(uint256 assets, address receiver) external returns (uint256 shares) {
         if (totalSupply() == 0) {
             require(assets >= MIN_INITIAL_DEPOSIT, "Initial deposit too small");
-            
+
             // Mint dead shares to address(1) to prevent inflation
             _mint(address(1), 1000);
         }
-        
+
         // Continue with normal deposit logic
         shares = convertToShares(assets);
         _mint(receiver, shares);
@@ -470,9 +470,9 @@ contract SnapshotVault {
         uint256 totalSupply;
         uint256 timestamp;
     }
-    
+
     Snapshot private _lastSnapshot;
-    
+
     modifier updateSnapshot() {
         _;
         _lastSnapshot = Snapshot({
@@ -481,11 +481,11 @@ contract SnapshotVault {
             timestamp: block.timestamp
         });
     }
-    
+
     function deposit(uint256 assets) external updateSnapshot nonReentrant {
         // Snapshot updated after function completes
     }
-    
+
     function getPricePerShare() external view returns (uint256) {
         // Returns consistent snapshot data
         return _lastSnapshot.totalAssets * 1e18 / _lastSnapshot.totalSupply;
@@ -501,12 +501,12 @@ contract SeparatedVault {
     function deposit(uint256 assets) external nonReentrant stateMutating {
         // ...
     }
-    
+
     // Pure calculation functions (no external calls)
     function calculateShares(uint256 assets) public pure returns (uint256) {
         // Pure math, no state reads
     }
-    
+
     // View functions with snapshot data
     function getVaultStats() external view returns (VaultStats memory) {
         // Returns consistent pre-calculated data
@@ -516,34 +516,34 @@ contract SeparatedVault {
 
 ## ERC7575Vault Specific Recommendations
 
-### 1. USDM Integration Security
+### 1. GUSD Integration Security
 
 ```solidity
 contract ERC7575Vault {
-    IUSDM public immutable usdm;
-    
-    modifier usdmNotPaused() {
-        require(!usdm.paused(), "USDM paused");
+    IGUSD public immutable gusd;
+
+    modifier gusdNotPaused() {
+        require(!gusd.paused(), "GUSD paused");
         _;
     }
-    
-    function deposit(uint256 assets, address receiver) 
-        external 
-        nonReentrant 
-        usdmNotPaused 
-        returns (uint256 shares) 
+
+    function deposit(uint256 assets, address receiver)
+        external
+        nonReentrant
+        gusdNotPaused
+        returns (uint256 shares)
     {
         // 1. Calculate shares first (pure math)
         shares = _calculateShares(assets);
-        
+
         // 2. Update state BEFORE external calls
         _totalAssets += assets;
         _recordDeposit(receiver, shares);
-        
+
         // 3. External calls LAST
         asset.safeTransferFrom(msg.sender, address(this), assets);
-        usdm.mint(receiver, shares); // USDM minting
-        
+        gusd.mint(receiver, shares); // GUSD minting
+
         emit Deposit(msg.sender, receiver, assets, shares);
     }
 }
@@ -554,18 +554,18 @@ contract ERC7575Vault {
 ```solidity
 contract AsyncRedemptionVault {
     using EnumerableSet for EnumerableSet.UintSet;
-    
+
     mapping(uint256 => RedemptionRequest) private _requests;
     EnumerableSet.UintSet private _pendingRequests;
-    
-    function requestRedeem(uint256 shares, address owner) 
-        external 
-        nonReentrant 
-        returns (uint256 requestId) 
+
+    function requestRedeem(uint256 shares, address owner)
+        external
+        nonReentrant
+        returns (uint256 requestId)
     {
         // Transfer shares to vault FIRST (CEI pattern)
-        usdm.transferFrom(owner, address(this), shares);
-        
+        gusd.transferFrom(owner, address(this), shares);
+
         // Then create request
         requestId = _nextRequestId++;
         _requests[requestId] = RedemptionRequest({
@@ -574,37 +574,37 @@ contract AsyncRedemptionVault {
             timestamp: block.timestamp,
             processed: false
         });
-        
+
         _pendingRequests.add(requestId);
-        
+
         emit RedemptionRequested(owner, requestId, shares);
     }
-    
-    function processRedemptions(uint256[] calldata requestIds) 
-        external 
-        onlyKeeper 
-        nonReentrant 
+
+    function processRedemptions(uint256[] calldata requestIds)
+        external
+        onlyKeeper
+        nonReentrant
     {
         for (uint256 i = 0; i < requestIds.length; i++) {
             _processRedemption(requestIds[i]);
         }
     }
-    
+
     function _processRedemption(uint256 requestId) private {
         RedemptionRequest storage request = _requests[requestId];
         require(!request.processed, "Already processed");
-        
+
         // Mark as processed FIRST
         request.processed = true;
         _pendingRequests.remove(requestId);
-        
+
         // Calculate assets
         uint256 assets = _calculateAssets(request.shares);
         request.claimableAssets = assets;
-        
-        // Burn USDM shares
-        usdm.burn(address(this), request.shares);
-        
+
+        // Burn GUSD shares
+        gusd.burn(address(this), request.shares);
+
         emit RedemptionProcessed(requestId, assets);
     }
 }
@@ -616,33 +616,33 @@ contract AsyncRedemptionVault {
 contract OracleProtectedVault {
     uint256 private constant MAX_PRICE_DEVIATION = 50; // 0.5%
     uint256 private constant PRICE_STALENESS = 600; // 10 minutes
-    
+
     struct PriceData {
         uint256 price;
         uint256 timestamp;
         bool valid;
     }
-    
+
     function getValidatedPrice() public view returns (uint256) {
         PriceData memory chainlink = _getChainlinkPrice();
         PriceData memory twap = _getTWAPPrice();
-        
+
         // Check staleness
         require(
             block.timestamp - chainlink.timestamp <= PRICE_STALENESS,
             "Chainlink price stale"
         );
-        
+
         // Check deviation
         uint256 deviation = chainlink.price > twap.price
             ? ((chainlink.price - twap.price) * 10000) / twap.price
             : ((twap.price - chainlink.price) * 10000) / chainlink.price;
-            
+
         require(deviation <= MAX_PRICE_DEVIATION, "Price deviation too high");
-        
+
         return chainlink.price;
     }
-    
+
     // Separate function for price updates (not called during operations)
     function updatePriceCache() external {
         _cachedPrice = getValidatedPrice();
@@ -656,7 +656,7 @@ contract OracleProtectedVault {
 ```solidity
 contract CoordinatedVault {
     IVaultRegistry public registry;
-    
+
     modifier noActiveOperations() {
         // Check no other vaults have pending operations
         address[] memory vaults = registry.getAllVaults();
@@ -668,12 +668,12 @@ contract CoordinatedVault {
         }
         _;
     }
-    
+
     function criticalOperation() external noActiveOperations nonReentrant {
         _setActiveOperation(true);
-        
+
         // Perform operation
-        
+
         _setActiveOperation(false);
     }
 }
@@ -687,35 +687,35 @@ contract CoordinatedVault {
 contract ReentrancyTest {
     MockVault public vault;
     MaliciousToken public token;
-    
+
     function testClassicReentrancy() public {
         // Setup malicious token with callback
         token = new MaliciousToken();
         vault = new MockVault(address(token));
-        
+
         // Attempt reentrancy attack
         token.setAttackVector(AttackVector.CLASSIC);
-        
+
         vm.expectRevert("ReentrancyGuard: reentrant call");
         vault.deposit(1000e18, address(this));
     }
-    
+
     function testCrossFunctionReentrancy() public {
         token.setAttackVector(AttackVector.CROSS_FUNCTION);
-        
+
         // Should fail if properly protected
         vm.expectRevert();
         vault.deposit(1000e18, address(this));
     }
-    
+
     function testReadOnlyReentrancy() public {
         // Snapshot price before
         uint256 priceBefore = vault.getPricePerShare();
-        
+
         // Attempt manipulation
         token.setAttackVector(AttackVector.READ_ONLY);
         vault.deposit(1000e18, address(this));
-        
+
         // Price should remain consistent
         assertEq(vault.getPricePerShare(), priceBefore);
     }
@@ -765,13 +765,13 @@ contract ReentrancyTest {
 function testFuzzReentrancy(uint256 amount, uint256 attackTiming) public {
     amount = bound(amount, 1e6, 1e24);
     attackTiming = bound(attackTiming, 0, 5);
-    
+
     // Test various attack timings and amounts
     MaliciousActor attacker = new MaliciousActor(attackTiming);
-    
+
     // Should never succeed in extracting extra value
     uint256 balanceBefore = token.balanceOf(address(attacker));
-    
+
     try attacker.attack(vault, amount) {
         uint256 balanceAfter = token.balanceOf(address(attacker));
         assertLe(balanceAfter, balanceBefore, "Attacker gained value");

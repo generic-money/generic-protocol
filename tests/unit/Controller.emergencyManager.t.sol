@@ -3,24 +3,24 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { EmergencyPause } from "../../src/controller/EmergencyPause.sol";
+import { EmergencyManager } from "../../src/controller/EmergencyManager.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 
-abstract contract Controller_EmergencyPause_Test is ControllerTest {
+abstract contract Controller_EmergencyManager_Test is ControllerTest {
     address manager = makeAddr("manager");
     bytes32 managerRole;
 
     function setUp() public virtual override {
         super.setUp();
 
-        managerRole = controller.EMERGENCY_PAUSER_ROLE();
+        managerRole = controller.EMERGENCY_MANAGER_ROLE();
         vm.prank(admin);
         controller.grantRole(managerRole, manager);
     }
 }
 
-contract Controller_EmergencyPause_Pause_Test is Controller_EmergencyPause_Test {
+contract Controller_EmergencyManager_Pause_Test is Controller_EmergencyManager_Test {
     function test_shouldRevert_whenCallerNotManager() public {
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -34,7 +34,7 @@ contract Controller_EmergencyPause_Pause_Test is Controller_EmergencyPause_Test 
     function test_shouldRevert_whenPaused() public {
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_AlreadyPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_AlreadyPaused.selector);
         vm.prank(manager);
         controller.pause();
     }
@@ -50,14 +50,14 @@ contract Controller_EmergencyPause_Pause_Test is Controller_EmergencyPause_Test 
 
     function test_shouldEmit_Paused() public {
         vm.expectEmit();
-        emit EmergencyPause.Paused();
+        emit EmergencyManager.Paused();
 
         vm.prank(manager);
         controller.pause();
     }
 }
 
-contract Controller_EmergencyPause_Unpause_Test is Controller_EmergencyPause_Test {
+contract Controller_EmergencyManager_Unpause_Test is Controller_EmergencyManager_Test {
     function test_shouldRevert_whenCallerNotManager() public {
         vm.expectRevert(
             abi.encodeWithSelector(
@@ -71,7 +71,7 @@ contract Controller_EmergencyPause_Unpause_Test is Controller_EmergencyPause_Tes
     function test_shouldRevert_whenNotPaused() public {
         controller.workaround_setPaused(false);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_NotPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_NotPaused.selector);
         vm.prank(manager);
         controller.unpause();
     }
@@ -91,9 +91,46 @@ contract Controller_EmergencyPause_Unpause_Test is Controller_EmergencyPause_Tes
         controller.workaround_setPaused(true);
 
         vm.expectEmit();
-        emit EmergencyPause.Unpaused();
+        emit EmergencyManager.Unpaused();
 
         vm.prank(manager);
         controller.unpause();
+    }
+}
+
+contract Controller_EmergencyManager_AllowSkipNextRebalanceSafetyBufferCheck_Test is Controller_EmergencyManager_Test {
+    function test_shouldRevert_whenCallerNotManager() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAccessControl.AccessControlUnauthorizedAccount.selector, makeAddr("notManager"), managerRole
+            )
+        );
+        vm.prank(makeAddr("notManager"));
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+    }
+
+    function test_shouldRevert_whenNextRebalanceSafetyBufferCheckAlreadyAllowed() public {
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+
+        vm.expectRevert(EmergencyManager.EmergencyManager_AlreadyAllowedToSkipNextRebalanceSafetyBufferCheck.selector);
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+    }
+
+    function test_shouldAllowSkipNextRebalanceSafetyBufferCheck() public {
+        assertFalse(controller.skipNextRebalanceSafetyBufferCheck());
+
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
+
+        assertTrue(controller.skipNextRebalanceSafetyBufferCheck());
+    }
+
+    function test_shouldEmit_SkipNextRebalanceSafetyBufferCheckAllowed() public {
+        vm.expectEmit();
+        emit EmergencyManager.SkipNextRebalanceSafetyBufferCheckAllowed();
+
+        vm.prank(manager);
+        controller.allowSkipNextRebalanceSafetyBufferCheck();
     }
 }

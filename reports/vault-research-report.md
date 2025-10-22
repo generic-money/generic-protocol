@@ -62,7 +62,7 @@ contract TokenizedStrategy is ERC4626 {
 - Liquidity aggregation: Direct user deposits possible
 - Composability: Strategies can deposit into other strategies
 
-**Note for USDM**: While this tokenized strategy pattern is innovative and offers significant composability benefits, it was not selected for the USDM implementation. The traditional vault-manages-strategies approach provides clearer control flow and simpler security boundaries, which aligns better with USDM's architecture where vaults need direct control over strategy allocations and risk management.
+**Note for GUSD**: While this tokenized strategy pattern is innovative and offers significant composability benefits, it was not selected for the GUSD implementation. The traditional vault-manages-strategies approach provides clearer control flow and simpler security boundaries, which aligns better with GUSD's architecture where vaults need direct control over strategy allocations and risk management.
 
 ### 1.3 Queue-Based Allocation (Morpho MetaMorpho)
 
@@ -106,7 +106,7 @@ function _supplyToMarkets(uint256 amount) internal {
 3. Dynamically rebalance as market conditions change (rates fluctuate)
 4. Withdraw from markets in a different order than deposits (optimizing for liquidity)
 
-**Potential USDM V2 Application**: This pattern could be valuable when USDM has multiple yield strategies (Aave, Compound, Morpho) with different risk/return profiles, allowing automatic optimization of capital allocation.
+**Potential GUSD V2 Application**: This pattern could be valuable when GUSD has multiple yield strategies (Aave, Compound, Morpho) with different risk/return profiles, allowing automatic optimization of capital allocation.
 
 ## 2. Share Accounting & Mathematical Precision
 
@@ -306,7 +306,7 @@ function reportProfit(address strategy) external returns (uint256 profit) {
         // Strategy has losses
         uint256 loss = debt - totalAssets;
         params.currentDebt = totalAssets; // Reduce debt to actual value
-        
+
         // Emit loss event for monitoring
         emit StrategyLoss(strategy, loss);
     }
@@ -315,12 +315,12 @@ function reportProfit(address strategy) external returns (uint256 profit) {
 }
 ```
 
-**Why This Is Critical for USDM**:
+**Why This Is Critical for GUSD**:
 
 1. **Accurate NAV**: Without regular reporting, the vault's perceived value diverges from reality
 2. **Fee Collection**: Performance fees are only collected on realized profits via reporting
 3. **Loss Detection**: Immediate awareness of strategy losses for risk management
-4. **Compound vs Simple Yield**: 
+4. **Compound vs Simple Yield**:
    - With reporting: Profits increase debt, allowing compounding
    - Without: Profits sit idle in strategy, not reinvested
 5. **Audit Trail**: Each report creates a checkpoint for accounting verification
@@ -366,7 +366,7 @@ function complexSwap() external {
 }
 ```
 
-@claude: interesting, would love to know more. How do you think this could apply for a vault instead of a swap tho? Or how could we apply this for USDM?
+@claude: interesting, would love to know more. How do you think this could apply for a vault instead of a swap tho? Or how could we apply this for GUSD?
 
 ### 5.2 Packed Storage
 
@@ -727,4 +727,3 @@ By implementing these patterns, you can build a vault that is:
 - Composable with the broader DeFi ecosystem
 
 The total implementation effort is estimated at 400-600 hours for a production-ready vault with full test coverage and documentation.
-

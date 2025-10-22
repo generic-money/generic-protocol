@@ -10,7 +10,7 @@ import { RebalancingManager } from "./RebalancingManager.sol";
 import { VaultLimitsLogic } from "./VaultLimitsLogic.sol";
 import { VaultManager } from "./VaultManager.sol";
 import { YieldManager } from "./YieldManager.sol";
-import { EmergencyPause } from "./EmergencyPause.sol";
+import { EmergencyManager } from "./EmergencyManager.sol";
 import { ConfigManager } from "./ConfigManager.sol";
 import { RewardsManager } from "./RewardsManager.sol";
 import { IController } from "../interfaces/IController.sol";
@@ -33,7 +33,7 @@ contract Controller is
     RebalancingManager,
     VaultLimitsLogic,
     YieldManager,
-    EmergencyPause,
+    EmergencyManager,
     RewardsManager
 {
     using Math for uint256;
@@ -75,17 +75,25 @@ contract Controller is
      * @notice Ensures only registered vaults can call the function
      */
     modifier onlyVault() {
-        require(isVault(msg.sender), Controller_CallerNotVault());
+        _onlyVault();
         _;
+    }
+
+    function _onlyVault() internal view {
+        require(isVault(msg.sender), Controller_CallerNotVault());
     }
 
     /**
      * @notice Ensures only the main vault for an asset can call the function
      */
     modifier onlyMainVault() {
-        require(isVault(msg.sender), Controller_CallerNotVault());
-        require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
+        _onlyMainVault();
         _;
+    }
+
+    function _onlyMainVault() internal view {
+        _onlyVault();
+        require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
     }
 
     /**
@@ -102,6 +110,7 @@ contract Controller is
      * @param admin Address that will receive admin role for access control
      * @param share_ MetaShare contract instance of protocol shares
      * @param feeCollector_ Address that will collect protocol fees
+     * @param rewardsCollector_ Address that will collect rewards from yield optimization
      * @param swapper_ Swapper contract for token exchanges
      * @param yieldDistributor_ Contract for distributing yield to stakeholders
      */
@@ -109,6 +118,7 @@ contract Controller is
         address admin,
         IMetaShare share_,
         address feeCollector_,
+        address rewardsCollector_,
         ISwapper swapper_,
         IYieldDistributor yieldDistributor_
     )
@@ -123,11 +133,11 @@ contract Controller is
 
         __PriceFeedManager_init();
         __VaultManager_init();
-        __ConfigManager_init(feeCollector_);
+        __ConfigManager_init(feeCollector_, rewardsCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
-        __EmergencyPause_init();
+        __EmergencyManager_init();
         __RewardsManager_init();
     }
 
@@ -157,7 +167,14 @@ contract Controller is
      * @dev Only callable by main vaults, uses current vault limits and overview
      * @return The maximum deposit amount in normalized asset units
      */
-    function maxDeposit(address /* receiver */ ) public view onlyMainVault returns (uint256) {
+    function maxDeposit(
+        address /* receiver */
+    )
+        public
+        view
+        onlyMainVault
+        returns (uint256)
+    {
         address vault = msg.sender;
         return _maxDepositLimit(_vaultsOverview(false), vault);
     }
@@ -167,7 +184,14 @@ contract Controller is
      * @dev Only callable by main vaults, converts max deposit limit to shares
      * @return The maximum mint amount in shares
      */
-    function maxMint(address /* receiver */ ) public view onlyMainVault returns (uint256) {
+    function maxMint(
+        address /* receiver */
+    )
+        public
+        view
+        onlyMainVault
+        returns (uint256)
+    {
         address vault = msg.sender;
         uint256 maxAssets = _maxDepositLimit(_vaultsOverview(false), vault);
         if (maxAssets == type(uint256).max) return maxAssets;
@@ -323,7 +347,15 @@ contract Controller is
      * @param receiver The address that will receive the minted shares
      * @return normalizedAssets The amount of normalized assets required for minting
      */
-    function mint(uint256 shares, address receiver) public onlyMainVault notPaused returns (uint256 normalizedAssets) {
+    function mint(
+        uint256 shares,
+        address receiver
+    )
+        public
+        onlyMainVault
+        notPaused
+        returns (uint256 normalizedAssets)
+    {
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 

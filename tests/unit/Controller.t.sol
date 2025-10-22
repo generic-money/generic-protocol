@@ -9,13 +9,14 @@ import {
     Controller,
     ConfigManager,
     PeripheryManager,
-    EmergencyPause,
+    EmergencyManager,
     IMetaShare,
     IYieldDistributor,
     ISwapper
 } from "../../src/controller/Controller.sol";
 import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
+import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
 
@@ -27,6 +28,7 @@ abstract contract ControllerTest is Test {
     address admin = makeAddr("admin");
     IMetaShare share = IMetaShare(makeAddr("share"));
     address feeCollector = makeAddr("feeCollector");
+    address rewardsCollector = makeAddr("rewardsCollector");
     ISwapper swapper = ISwapper(makeAddr("swapper"));
     IYieldDistributor yieldDistributor = IYieldDistributor(makeAddr("yieldDistributor"));
 
@@ -80,7 +82,7 @@ abstract contract ControllerTest is Test {
     function setUp() public virtual {
         controller = new ControllerHarness();
         _resetInitializableStorageSlot();
-        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
     }
 }
 
@@ -99,7 +101,7 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldSetInitialValues() public {
-        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
 
         assertEq(controller.share(), address(share));
         assertEq(controller.feeCollector(), feeCollector);
@@ -110,24 +112,24 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldRevert_whenAlreadyInitialized() public {
-        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
 
         vm.expectRevert();
-        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroAdmin() public {
         vm.expectRevert(Controller.Controller_ZeroAdmin.selector);
-        controller.initialize(address(0), share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(address(0), share, feeCollector, rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroShare() public {
         vm.expectRevert(Controller.Controller_ZeroShare.selector);
-        controller.initialize(admin, IMetaShare(address(0)), feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, IMetaShare(address(0)), feeCollector, rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldInitVaultsLinkedList() public {
-        controller.initialize(admin, share, feeCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
 
         address sentinelVaults = controller.SENTINEL_VAULTS();
         assertEq(controller.exposed_vaultsLinkedList(sentinelVaults), sentinelVaults);
@@ -135,17 +137,22 @@ contract Controller_Initialize_Test is ControllerTest {
 
     function test_shouldRevert_whenZeroFeeCollector() public {
         vm.expectRevert(ConfigManager.Config_FeeCollectorZeroAddress.selector);
-        controller.initialize(admin, share, address(0), swapper, yieldDistributor);
+        controller.initialize(admin, share, address(0), rewardsCollector, swapper, yieldDistributor);
+    }
+
+    function test_shouldRevert_whenZeroRewardsCollector() public {
+        vm.expectRevert(ConfigManager.Config_RewardsCollectorZeroAddress.selector);
+        controller.initialize(admin, share, feeCollector, address(0), swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroSwapper() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroSwapper.selector);
-        controller.initialize(admin, share, feeCollector, ISwapper(address(0)), yieldDistributor);
+        controller.initialize(admin, share, feeCollector, rewardsCollector, ISwapper(address(0)), yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroYieldDistributor() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroYieldDistributor.selector);
-        controller.initialize(admin, share, feeCollector, swapper, IYieldDistributor(address(0)));
+        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, IYieldDistributor(address(0)));
     }
 }
 
@@ -368,7 +375,12 @@ contract Controller_PreviewDeposit_Test is ControllerTest {
         controller.previewDeposit(1000e18);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -377,7 +389,12 @@ contract Controller_PreviewDeposit_Test is ControllerTest {
         assertEq(controller.previewDeposit(normalizedAssets), normalizedAssets);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 0.01e8, 1e8 - 1);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -641,7 +658,7 @@ contract Controller_Deposit_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         controller.workaround_setMainVaultFor(asset, vault);
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector), "");
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
@@ -663,7 +680,7 @@ contract Controller_Deposit_Test is ControllerTest {
         _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
     }
@@ -687,7 +704,12 @@ contract Controller_Deposit_Test is ControllerTest {
         controller.deposit(1000e18, receiver);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceAboveMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 1e8 + 1, 10e8);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -696,7 +718,12 @@ contract Controller_Deposit_Test is ControllerTest {
         assertEq(controller.deposit(normalizedAssets, receiver), normalizedAssets);
     }
 
-    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(uint256 price, uint256 normalizedAssets) public {
+    function testFuzz_shouldReturnShares_whenAssetPriceBelowMax(
+        uint256 price,
+        uint256 normalizedAssets
+    )
+        public
+    {
         normalizedAssets = bound(normalizedAssets, 0, type(uint256).max / 1e20);
         price = bound(price, 0.01e8, 1e8 - 1);
         _mockVault(vault, asset, 1, feed, price, 8);
@@ -717,7 +744,7 @@ contract Controller_Deposit_Test is ControllerTest {
     function test_shouldMintSharesToReceiver() public {
         _mockVault(vault, asset, 1, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector, receiver, 1000e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector, receiver, 1000e18));
 
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
@@ -733,7 +760,7 @@ contract Controller_Mint_Test is ControllerTest {
     function setUp() public override {
         super.setUp();
         controller.workaround_setMainVaultFor(asset, vault);
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector), "");
     }
 
     function test_shouldRevert_whenCallerNotRegisteredVault() public {
@@ -755,7 +782,7 @@ contract Controller_Mint_Test is ControllerTest {
         _mockVault(vault, asset, 1000e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.mint(1000e18, receiver);
     }
@@ -808,7 +835,7 @@ contract Controller_Mint_Test is ControllerTest {
     function test_shouldMintSharesToReceiver() public {
         _mockVault(vault, asset, 1, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.mint.selector, receiver, 1000e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector, receiver, 1000e18));
 
         vm.prank(vault);
         controller.mint(1000e18, receiver);
@@ -824,7 +851,7 @@ contract Controller_Withdraw_Test is ControllerTest {
 
     function setUp() public override {
         super.setUp();
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector), "");
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
@@ -839,7 +866,7 @@ contract Controller_Withdraw_Test is ControllerTest {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
     }
@@ -952,7 +979,7 @@ contract Controller_Withdraw_Test is ControllerTest {
     function test_shouldBurnSharesFromOwner() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector, owner, spender, 100e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
@@ -968,7 +995,7 @@ contract Controller_Redeem_Test is ControllerTest {
 
     function setUp() public override {
         super.setUp();
-        vm.mockCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector), "");
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector), "");
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(100e18));
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(100e18));
     }
@@ -983,7 +1010,7 @@ contract Controller_Redeem_Test is ControllerTest {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8, 0, 0, MAX_BPS);
         controller.workaround_setPaused(true);
 
-        vm.expectRevert(EmergencyPause.EmergencyPause_ControllerPaused.selector);
+        vm.expectRevert(EmergencyManager.EmergencyManager_ControllerPaused.selector);
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);
     }
@@ -1103,7 +1130,7 @@ contract Controller_Redeem_Test is ControllerTest {
     function test_shouldBurnSharesFromOwner() public {
         _mockVault(vault, asset, 100e18, feed, 1e8, 8);
 
-        vm.expectCall(address(share), abi.encodeWithSelector(IMetaShare.burn.selector, owner, spender, 100e18));
+        vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);

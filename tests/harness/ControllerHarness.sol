@@ -203,9 +203,7 @@ contract ControllerHarness is Controller {
     {
         assert(minProportionality <= maxProportionality && maxProportionality <= MAX_BPS);
         vaultSettings[vault] = VaultSettings({
-            maxCapacity: maxCapacity,
-            minProportionality: minProportionality,
-            maxProportionality: maxProportionality
+            maxCapacity: maxCapacity, minProportionality: minProportionality, maxProportionality: maxProportionality
         });
     }
 
@@ -214,12 +212,24 @@ contract ControllerHarness is Controller {
         protocolFee = uint16(fee);
     }
 
+    function workaround_setRewardsCollector(address collector) external {
+        rewardsCollector = collector;
+    }
+
+    function workaround_setRewardAsset(address asset, bool isReward) external {
+        isRewardAsset[asset] = isReward;
+    }
+
     function workaround_setPaused(bool _paused) public {
         paused = _paused;
     }
 
-    function workaround_setSafetyBuffer(uint256 buffer) public {
-        safetyBuffer = buffer;
+    function workaround_setSkipNextRebalanceSafetyBufferCheck(bool skip) public {
+        skipNextRebalanceSafetyBufferCheck = skip;
+    }
+
+    function workaround_setSafetyBufferYieldDeduction(uint256 buffer) public {
+        safetyBufferYieldDeduction = buffer;
     }
 
     function workaround_setMaxProtocolRebalanceSlippage(uint256 maxSlippage) public {

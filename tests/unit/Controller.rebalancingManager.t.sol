@@ -2,8 +2,9 @@
 pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { RebalancingManager, IControlledVault, IERC20 } from "../../src/controller/RebalancingManager.sol";
 import { ISwapper } from "../../src/interfaces/ISwapper.sol";
@@ -48,6 +49,8 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         vm.mockCall(address(swapper), abi.encodeWithSelector(ISwapper.swap.selector), abi.encode(toAmount));
         vm.mockCall(fromAsset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
         vm.mockCall(toAsset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(1800e18));
     }
 
     function testFuzz_shouldRevert_whenCallerNotManager(address caller) public {
@@ -167,7 +170,6 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         vm.mockCalls(fromVault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), data);
 
         controller.workaround_setMaxProtocolRebalanceSlippage(40); // 0.4%
-        controller.workaround_setSafetyBuffer(100e18);
 
         vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
         vm.prank(manager);
@@ -181,11 +183,57 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         vm.mockCalls(fromVault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), data);
 
         controller.workaround_setMaxProtocolRebalanceSlippage(200); // 2%
-        controller.workaround_setSafetyBuffer(5e18);
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(1999e18)); // 1e18
 
         vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
         vm.prank(manager);
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function test_shouldRevert_whenNoSafetyBufferAfterRebalance_whenDiffAssets() public {
+        bytes[] memory data = new bytes[](2);
+        data[0] = abi.encode(1000e18);
+        data[1] = abi.encode(1000e18); // no slippage
+        vm.mockCalls(fromVault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), data);
+
+        controller.workaround_setMaxProtocolRebalanceSlippage(200); // 2%
+        vm.mockCall(
+            address(share),
+            abi.encodeWithSelector(IERC20.totalSupply.selector),
+            abi.encode(2000e18) // no safety buffer
+        );
+
+        vm.expectRevert(RebalancingManager.Rebalance_SlippageTooHigh.selector);
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function test_shouldNotRevert_whenSlippageGreaterThanSafetyBuffer_whenDiffAssets_whenSkippingSafetyBufferCheck()
+        public
+    {
+        bytes[] memory data = new bytes[](2);
+        data[0] = abi.encode(1000e18);
+        data[1] = abi.encode(990e18); // 0.5%/10e18 slippage
+        vm.mockCalls(fromVault, abi.encodeWithSelector(IControlledVault.totalNormalizedAssets.selector), data);
+
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+        controller.workaround_setMaxProtocolRebalanceSlippage(200); // 2%
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(2010e18));
+
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function test_shouldDisableNextSlippageBufferCheck_afterSkippingItOnce() public {
+        controller.workaround_setSkipNextRebalanceSafetyBufferCheck(true);
+
+        assertTrue(controller.skipNextRebalanceSafetyBufferCheck());
+
+        // First rebalance should pass
+        vm.prank(manager);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+
+        assertFalse(controller.skipNextRebalanceSafetyBufferCheck());
     }
 
     function test_shouldEmit_Rebalanced() public {
@@ -201,12 +249,13 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
 
         vm.mockFunction(address(swapper), address(spy), abi.encodeWithSelector(ReentrancySpy.reenter.selector));
         vm.mockFunction(address(swapper), address(spy), abi.encodeWithSelector(ISwapper.swap.selector));
-        ReentrancySpy(address(swapper)).reenter(
-            address(controller),
-            abi.encodeWithSelector(
-                RebalancingManager.rebalance.selector, fromVault, fromAmount, toVault, minToAmount, swapperData
-            )
-        );
+        ReentrancySpy(address(swapper))
+            .reenter(
+                address(controller),
+                abi.encodeWithSelector(
+                    RebalancingManager.rebalance.selector, fromVault, fromAmount, toVault, minToAmount, swapperData
+                )
+            );
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);

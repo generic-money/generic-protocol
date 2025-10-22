@@ -6,10 +6,10 @@
 
 IERC7575Vault defines the core vault interface for ERC7575-compliant vault contracts. This interface establishes the standard operations for managing underlying assets in a multi-asset vault ecosystem, enabling deposits, withdrawals, and share management with flexible pricing mechanisms.
 
-### Context in gmUSD Protocol
+### Context in GUSD Protocol
 
 - Each vault manages a single underlying asset (USDC, USDT, USDS)
-- All vaults share the same gmUSD token as their share representation
+- All vaults share the same GUSD token as their share representation
 - Dynamic pricing is handled by a central Controller
 - Enables seamless multi-asset collateral management
 
@@ -130,7 +130,7 @@ interface IERC7575Vault {
 **Parameters**:
 
 - `assets`: The amount of underlying assets to deposit
-- `receiver`: The address that will receive the minted gmUSD shares
+- `receiver`: The address that will receive the minted GUSD shares
 
 **Returns**: The amount of shares minted (calculated using vault-specific pricing)
 
@@ -300,7 +300,7 @@ interface IERC7575Vault {
 
 #### maxRedeem(address owner) → uint256
 
-**Description**: Returns the maximum amount of gmUSD shares that can be redeemed by a given owner.
+**Description**: Returns the maximum amount of GUSD shares that can be redeemed by a given owner.
 
 **Parameters**:
 
@@ -352,18 +352,18 @@ This interface follows the ERC7575 standard with the following key characteristi
 4. **Preview Functions**: Provides simulation capabilities for all operations
 5. **Limit Functions**: Enables discovery of maximum operation amounts
 
-## 6. Integration with gmUSD Protocol
+## 6. Integration with GUSD Protocol
 
 ### Controller Integration
 
 - All pricing calculations delegate to the Controller contract
 - Dynamic pricing adjusts based on market conditions and protocol parameters
-- Controller manages gmUSD minting and burning across all vaults
+- Controller manages GUSD minting and burning across all vaults
 
 ### Multi-Asset Architecture
 
 - Each vault implements this interface for different collateral assets
-- Unified gmUSD share token across all vaults
+- Unified GUSD share token across all vaults
 - Enables cross-collateral operations and rebalancing
 
 ## 7. References

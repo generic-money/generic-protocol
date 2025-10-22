@@ -2,14 +2,34 @@
 pragma solidity 0.8.29;
 
 import { AccessControlUpgradeable } from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
-import { ReentrancyGuardTransientUpgradeable } from
-    "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
+import {
+    ReentrancyGuardTransientUpgradeable
+} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
 import { IMetaShare } from "../interfaces/IMetaShare.sol";
 
+/**
+ * @title BaseController
+ * @notice Base contract for controller implementations that provides common functionality
+ * @dev This contract is designed to be deployed as an upgradeable proxy. Any future upgrades
+ * MUST strictly adhere to the existing storage layout to prevent storage collisions.
+ *
+ * CRITICAL STORAGE LAYOUT REQUIREMENTS:
+ * - Never change the order of existing state variables
+ * - Never change the type of existing state variables
+ * - Never remove existing state variables
+ * - Only append new state variables at the end
+ * - Be aware of storage packing when adding new variables
+ * - Consider using storage gaps for future extensibility
+ *
+ * Violating these rules will corrupt the proxy's storage and may lead to:
+ * - Loss of funds
+ * - Incorrect contract behavior
+ * - Permanent contract malfunction
+ */
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
     /**
      * @notice Maximum basis points value representing 100%
@@ -21,6 +41,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @dev When true, prevents certain operations like deposits and withdrawals
      */
     bool public paused;
+
+    /**
+     * @notice Flag to skip the safety buffer check during the next rebalance operation
+     * @dev This is a temporary override to allow emergency rebalancing even if the safety buffer condition is not met
+     */
+    bool public skipNextRebalanceSafetyBufferCheck;
 
     /**
      * @notice Share token contract for controlled vaults
@@ -104,6 +130,18 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     address public feeCollector;
 
     /**
+     * @notice Address that collects rewards generated from yield optimization strategies
+     * @dev Rewards collected here can be reinvested or distributed as per protocol governance decisions.
+     */
+    address public rewardsCollector;
+
+    /**
+     * @notice Mapping of token addresses to their approval status as reward tokens
+     * @dev When true, indicates the token is allowed to be transferred from vaults as rewards
+     */
+    mapping(address => bool) public isRewardAsset;
+
+    /**
      * @notice Token swapping component for rebalancing operations
      * @dev Used to execute token swaps for rebalancing and yield optimization operations
      */
@@ -116,9 +154,15 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     IYieldDistributor internal _yieldDistributor;
 
     /**
-     * @notice Safety buffer amount maintained to stabilize share redemption prices
-     * @dev Buffer is used to maintain stable share redemption prices during periods of expected
-     * asset volatility, ensuring consistent pricing for share holders during market fluctuations.
+     * @notice The absolute amount deducted from yield distributions as a safety buffer
+     * @dev This value is subtracted from the total yield before distribution to users
+     * to maintain protocol stability and cover potential losses or unexpected events.
+     * The deduction helps ensure the protocol remains solvent during volatile market conditions.
      */
-    uint256 public safetyBuffer;
+    uint256 public safetyBufferYieldDeduction;
+
+    /**
+     * @notice Reserved storage space to allow for layout changes in the future.
+     */
+    uint256[50] private __gap;
 }

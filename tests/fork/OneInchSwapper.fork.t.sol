@@ -42,10 +42,12 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
     }
 
     function _byteFromHexChar(bytes1 c) internal pure returns (bytes1) {
+        // forge-lint: disable-start(unsafe-typecast)
         if (c >= "0" && c <= "9") return bytes1(uint8(c) - uint8(bytes1("0")));
         if (c >= "a" && c <= "f") return bytes1(uint8(c) - uint8(bytes1("a")) + 10);
         if (c >= "A" && c <= "F") return bytes1(uint8(c) - uint8(bytes1("A")) + 10);
         revert("Invalid hex character");
+        // forge-lint: disable-end(unsafe-typecast)
     }
 
     // needs to be run with --ffi flag
@@ -67,6 +69,7 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
         inputs[9] = string.concat(inputs[9], vm.envString("ONE_INCH_API_KEY"));
 
         bytes memory routerTxData;
+        // forge-lint: disable-next-line(unsafe-cheatcode)
         try vm.ffi(inputs) returns (bytes memory res) {
             string memory json = string(res);
             string memory routerTxDataString = vm.parseJsonString(json, ".tx.data");
@@ -109,6 +112,7 @@ contract OneInchSwapper_Swap_ForkTest is OneInchSwapperForkTest {
         inputs[9] = string.concat(inputs[9], vm.envString("ONE_INCH_API_KEY"));
 
         bytes memory routerTxData;
+        // forge-lint: disable-next-line(unsafe-cheatcode)
         try vm.ffi(inputs) returns (bytes memory res) {
             string memory json = string(res);
             string memory routerTxDataString = vm.parseJsonString(json, ".tx.data");
