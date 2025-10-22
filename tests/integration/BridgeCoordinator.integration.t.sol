@@ -77,7 +77,8 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         // Bridge successfully
         localAdapter.returnMessageId(messageId);
         vm.prank(user);
-        bytes32 msgId = coordinator.bridge{ value: 1 ether }(bridgeType, chainId, user, remoteUser, 100e18, "bridge data");
+        bytes32 msgId =
+            coordinator.bridge{ value: 1 ether }(bridgeType, chainId, user, remoteUser, 100e18, "bridge data");
 
         assertEq(msgId, messageId);
         assertEq(gusd.balanceOf(address(coordinator)), 100e18);

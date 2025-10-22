@@ -13,7 +13,11 @@ abstract contract BridgeMessageCoordinator is BaseBridgeCoordinator {
      * @param messageId Unique identifier for tracking the bridge message
      */
     event BridgedOut(
-        address sender, address indexed owner, bytes32 indexed remoteRecipient, uint256 amount, bytes32 indexed messageId
+        address sender,
+        address indexed owner,
+        bytes32 indexed remoteRecipient,
+        uint256 amount,
+        bytes32 indexed messageId
     );
     /**
      * @notice Emitted when shares are bridged in from another chain
@@ -91,8 +95,7 @@ abstract contract BridgeMessageCoordinator is BaseBridgeCoordinator {
         require(remoteRecipient != bytes32(0), BridgeMessage_InvalidRemoteRecipient());
         require(amount > 0, BridgeMessage_InvalidAmount());
 
-        bytes memory bridgeMessageData =
-            encodeBridgeMessage(encodeOmnichainAddress(onBehalf), remoteRecipient, amount);
+        bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(onBehalf), remoteRecipient, amount);
         messageId = _dispatchMessage(bridgeType, chainId, bridgeMessageData, bridgeParams);
 
         _restrictTokens(msg.sender, amount);
