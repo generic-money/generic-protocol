@@ -38,11 +38,13 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      * @param state The current state of predeposits for this chain
      * @param chainId The chain ID of the destination chain
      * @param predeposits Mapping of sender addresses to remote recipient addresses to predeposit amounts
+     * @param totalPredeposits The total amount of shares predeposited for this chain
      */
     struct PredepositChain {
         PredepositState state;
         uint256 chainId;
         mapping(address sender => mapping(bytes32 remoteRecipient => uint256 amount)) predeposits;
+        uint256 totalPredeposits;
     }
 
     /**
@@ -164,6 +166,8 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(amount > 0, Predeposit_ZeroAmount());
 
         chain.predeposits[msg.sender][remoteRecipient] += amount;
+        chain.totalPredeposits += amount;
+
         _restrictTokens(msg.sender, amount);
         emit Predeposited(chainNickname, msg.sender, remoteRecipient, amount);
     }
@@ -194,10 +198,11 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
         require(chain.state == PredepositState.DISPATCHED, Predeposit_DispatchNotEnabled());
         uint256 chainId = chain.chainId;
         require(chainId != 0, Predeposit_ChainIdZero());
-
         uint256 amount = chain.predeposits[sender][remoteRecipient];
         require(amount > 0, Predeposit_ZeroAmount());
+
         delete chain.predeposits[sender][remoteRecipient];
+        chain.totalPredeposits -= amount;
 
         bytes memory bridgeMessageData = encodeBridgeMessage(encodeOmnichainAddress(sender), remoteRecipient, amount);
         messageId = _dispatchMessage(bridgeType, chainId, bridgeMessageData, bridgeParams);
@@ -223,11 +228,13 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.WITHDRAWN, Predeposit_WithdrawalsNotEnabled());
+        require(recipient != address(0), Predeposit_ZeroRecipient());
         uint256 amount = chain.predeposits[msg.sender][remoteRecipient];
         require(amount > 0, Predeposit_ZeroAmount());
-        require(recipient != address(0), Predeposit_ZeroRecipient());
 
         delete chain.predeposits[msg.sender][remoteRecipient];
+        chain.totalPredeposits -= amount;
+
         _releaseTokens(recipient, amount);
         emit PredepositWithdrawn(chainNickname, msg.sender, remoteRecipient, recipient, amount);
     }
@@ -343,5 +350,15 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     {
         PredepositCoordinatorStorage storage $ = _getPredepositCoordinatorStorage();
         return $.chain[chainNickname].predeposits[sender][remoteRecipient];
+    }
+
+    /**
+     * @notice Gets the total predeposited amount for the specified chain nickname
+     * @param chainNickname The nickname of the chain to get the total predeposits for
+     * @return The total amount of shares predeposited for the specified chain nickname
+     */
+    function getTotalPredeposits(bytes32 chainNickname) external view returns (uint256) {
+        PredepositCoordinatorStorage storage $ = _getPredepositCoordinatorStorage();
+        return $.chain[chainNickname].totalPredeposits;
     }
 }
