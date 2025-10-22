@@ -43,7 +43,7 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
     struct PredepositChain {
         PredepositState state;
         uint256 chainId;
-        mapping(address sender => mapping(bytes32 remoteRecipient => uint256 amount)) predeposits;
+        mapping(address owner => mapping(bytes32 remoteRecipient => uint256 amount)) predeposits;
         uint256 totalPredeposits;
     }
 
@@ -71,11 +71,16 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      * @dev Emitted when users predeposit tokens for future bridging
      * @param chainNickname The nickname of the destination chain
      * @param sender The address that initiated the predeposit
+     * @param owner The owner of the predeposit on the source chain
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param amount The amount of tokens predeposited
      */
     event Predeposited(
-        bytes32 indexed chainNickname, address indexed sender, bytes32 indexed remoteRecipient, uint256 amount
+        bytes32 indexed chainNickname,
+        address sender,
+        address indexed owner,
+        bytes32 indexed remoteRecipient,
+        uint256 amount
     );
     /**
      * @notice Emitted when a predeposit has been successfully bridged out to another chain
@@ -128,6 +133,10 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      */
     error Predeposit_ChainIdAlreadySet();
     /**
+     * @notice Thrown when the on behalf parameter is zero
+     */
+    error Predeposit_ZeroOnBehalf();
+    /**
      * @notice Thrown when the remote recipient parameter is zero
      */
     error Predeposit_ZeroRemoteRecipient();
@@ -156,20 +165,30 @@ abstract contract PredepositCoordinator is BaseBridgeCoordinator, BridgeMessageC
      * @notice Predeposits shares for bridging to another chain
      * @dev Restricts shares on this chain to be bridged later via bridgePredeposit
      * @param chainNickname The nickname of the destination chain
+     * @param onBehalf The address on behalf of which the predeposit is made
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
      * @param amount The amount of shares to predeposit
      */
-    function predeposit(bytes32 chainNickname, bytes32 remoteRecipient, uint256 amount) external nonReentrant {
+    function predeposit(
+        bytes32 chainNickname,
+        address onBehalf,
+        bytes32 remoteRecipient,
+        uint256 amount
+    )
+        external
+        nonReentrant
+    {
         PredepositChain storage chain = _getPredepositCoordinatorStorage().chain[chainNickname];
         require(chain.state == PredepositState.ENABLED, Predeposit_NotEnabled());
+        require(onBehalf != address(0), Predeposit_ZeroOnBehalf());
         require(remoteRecipient != bytes32(0), Predeposit_ZeroRemoteRecipient());
         require(amount > 0, Predeposit_ZeroAmount());
 
-        chain.predeposits[msg.sender][remoteRecipient] += amount;
+        chain.predeposits[onBehalf][remoteRecipient] += amount;
         chain.totalPredeposits += amount;
 
         _restrictTokens(msg.sender, amount);
-        emit Predeposited(chainNickname, msg.sender, remoteRecipient, amount);
+        emit Predeposited(chainNickname, msg.sender, onBehalf, remoteRecipient, amount);
     }
 
     /**
