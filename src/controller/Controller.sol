@@ -14,7 +14,7 @@ import { EmergencyManager } from "./EmergencyManager.sol";
 import { ConfigManager } from "./ConfigManager.sol";
 import { RewardsManager } from "./RewardsManager.sol";
 import { IController } from "../interfaces/IController.sol";
-import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IGenericShare } from "../interfaces/IGenericShare.sol";
 
 /**
  * @title Controller
@@ -108,7 +108,7 @@ contract Controller is
      * @notice Initializes the Controller with required parameters
      * @dev Can only be called once due to initializer modifier. Reverts if admin or share address is zero.
      * @param admin Address that will receive admin role for access control
-     * @param share_ MetaShare contract instance of protocol shares
+     * @param share_ GenericShare contract instance of protocol shares
      * @param feeCollector_ Address that will collect protocol fees
      * @param rewardsCollector_ Address that will collect rewards from yield optimization
      * @param swapper_ Swapper contract for token exchanges
@@ -116,7 +116,7 @@ contract Controller is
      */
     function initialize(
         address admin,
-        IMetaShare share_,
+        IGenericShare share_,
         address feeCollector_,
         address rewardsCollector_,
         ISwapper swapper_,
@@ -142,7 +142,7 @@ contract Controller is
     }
 
     /**
-     * @notice Returns the address of the MetaShare contract
+     * @notice Returns the address of the GenericShare contract
      * @return The address of the share token contract
      */
     function share() external view returns (address) {
