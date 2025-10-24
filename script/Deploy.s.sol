@@ -15,11 +15,8 @@ import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/
 import { BaseScript } from "./Base.s.sol";
 import { console2 } from "forge-std/console2.sol";
 
-// TODO: Move this to the readme, not here
 /**
- * forge script script/Deploy.s.sol:Deploy --sig "deployPolygon()" \
- * --rpc-url $RPC_URL --private-key $PRIVATE_KEY \
- * --broadcast --verify
+ * forge script script/Deploy.s.sol:Deploy --broadcast --verify
  */
 
 contract Deploy is BaseScript {
@@ -41,33 +38,40 @@ contract Deploy is BaseScript {
         address feeCollector;
     }
 
-    // Constants
-    address usdc = 0xaf88d065e77c8cC2239327C5EDb3A432268e5831;
-    address usdt = 0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9;
+    struct ControllerOperators {
+        address proxyAdmin;
+        address swapperOwner;
+        address vaultOwner;
+    }
 
-    address usdcStrategy = 0x250CF7c82bAc7cB6cf899b6052979d4B5BA1f9ca;
-    address usdtStrategy = 0x2281961480216653529A03D6CE03Ee6B8cdF564E;
+    struct ExternalAddresses {
+        address usdc;
+        address usdt;
+        address usdcStrategy;
+        address usdtStrategy;
+        address usdcPriceFeed;
+        address usdtPriceFeed;
+        address oneInchRouter;
+    }
 
-    address usdcPriceFeed = 0x50834F3163758fcC1Df9973b6e91f0F0F0434aD3;
-    address usdtPriceFeed = 0x3f3f5dF88dC9F13eac63DF89EC16ef6e7E25DdE7;
+    function run() public {
+        ControllerRoles memory controllerRoles = _controllerRoles();
+        ControllerEntities memory controllerEntities = _controllerEntities();
+        ControllerOperators memory controllerOperators = _controllerOperators();
+        ExternalAddresses memory externalAddresses = _externalAddresses();
 
-    address oneInchRouter = 0x111111125421cA6dc452d289314280a0f8842A65;
-
-    function deployL1() public {
-        ControllerRoles memory controllerRoles = getControllerRoles();
-        ControllerEntities memory controllerEntities = getControllerEntities();
-        address oneInchRouterOwner = msg.sender;
-        address vaultOwner = msg.sender;
-
-        vm.startBroadcast();
+        _startBroadcast();
 
         // Deploy
         Controller controllerImpl = new Controller();
-        Controller controller =
-            Controller(address(new TransparentUpgradeableProxy(address(controllerImpl), msg.sender, "")));
+        Controller controller = Controller(
+            address(new TransparentUpgradeableProxy(address(controllerImpl), controllerOperators.proxyAdmin, ""))
+        );
         GenericUSD gusd = new GenericUSD(address(controller));
 
-        OneInchSwapper swapper = new OneInchSwapper(oneInchRouterOwner, IOneInchAggregationRouterLike(oneInchRouter));
+        OneInchSwapper swapper = new OneInchSwapper(
+            controllerOperators.swapperOwner, IOneInchAggregationRouterLike(externalAddresses.oneInchRouter)
+        );
 
         controller.initialize(
             controllerRoles.admin,
@@ -89,47 +93,113 @@ contract Deploy is BaseScript {
         controller.grantRole(controller.YIELD_MANAGER_ROLE(), controllerRoles.yieldManager);
         controller.grantRole(controller.REWARDS_MANAGER_ROLE(), controllerRoles.rewardsManager);
 
-        controller.setPriceFeed(usdc, IChainlinkAggregatorLike(usdcPriceFeed), 86_400 seconds);
-        controller.setPriceFeed(usdt, IChainlinkAggregatorLike(usdtPriceFeed), 86_400 seconds);
+        controller.setPriceFeed(
+            externalAddresses.usdc, IChainlinkAggregatorLike(externalAddresses.usdcPriceFeed), 86_400 seconds
+        );
+        controller.setPriceFeed(
+            externalAddresses.usdt, IChainlinkAggregatorLike(externalAddresses.usdtPriceFeed), 86_400 seconds
+        );
 
-        MetaVault usdcVault = new MetaVault(IERC20(usdc), controller, IERC4626(usdcStrategy), vaultOwner);
-        MetaVault usdtVault = new MetaVault(IERC20(usdt), controller, IERC4626(usdtStrategy), vaultOwner);
+        MetaVault usdcVault = new MetaVault(
+            IERC20(externalAddresses.usdc),
+            controller,
+            IERC4626(externalAddresses.usdcStrategy),
+            controllerOperators.vaultOwner
+        );
+        MetaVault usdtVault = new MetaVault(
+            IERC20(externalAddresses.usdt),
+            controller,
+            IERC4626(externalAddresses.usdtStrategy),
+            controllerOperators.vaultOwner
+        );
 
         controller.addVault(address(usdcVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
         controller.addVault(address(usdtVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
 
-        vm.stopBroadcast();
+        _stopBroadcast();
 
+        console2.log("=== Deployment Summary ===");
+
+        console2.log("-- Controller Components --");
         console2.log("Controller impl:", address(controllerImpl));
         console2.log("Controller proxy:", address(controller));
-        console2.log("GUSD:", address(gusd));
-        console2.log("Swapper:", address(swapper));
-        console2.log("USDC Vault:", address(usdcVault));
-        console2.log("USDT Vault:", address(usdtVault));
-        console2.log("Fee Collector:", msg.sender);
-        console2.log("Yield Distributor:", msg.sender);
-        console2.log("Admin:", msg.sender);
+        console2.log("GUSD token:", address(gusd));
+        console2.log("OneInch swapper:", address(swapper));
+
+        console2.log("-- Vaults --");
+        console2.log("USDC vault:", address(usdcVault));
+        console2.log("USDT vault:", address(usdtVault));
+
+        console2.log("-- External Addresses --");
+        console2.log("USDC token:", externalAddresses.usdc);
+        console2.log("USDT token:", externalAddresses.usdt);
+        console2.log("USDC strategy:", externalAddresses.usdcStrategy);
+        console2.log("USDT strategy:", externalAddresses.usdtStrategy);
+        console2.log("USDC price feed:", externalAddresses.usdcPriceFeed);
+        console2.log("USDT price feed:", externalAddresses.usdtPriceFeed);
+        console2.log("1inch router:", externalAddresses.oneInchRouter);
+
+        console2.log("-- Controller Operators --");
+        console2.log("Proxy admin:", controllerOperators.proxyAdmin);
+        console2.log("Swapper owner:", controllerOperators.swapperOwner);
+        console2.log("Vault owner:", controllerOperators.vaultOwner);
+
+        console2.log("-- Controller Entities --");
+        console2.log("Fee collector:", controllerEntities.feeCollector);
+        console2.log("Rewards collector:", controllerEntities.rewardsCollector);
+        console2.log("Yield distributor:", controllerEntities.yieldDistributor);
+
+        console2.log("-- Controller Roles --");
+        console2.log("Admin:", controllerRoles.admin);
+        console2.log("Config manager:", controllerRoles.configManager);
+        console2.log("Emergency manager:", controllerRoles.emergencyManager);
+        console2.log("Price feed manager:", controllerRoles.priceFeedManager);
+        console2.log("Vault manager:", controllerRoles.vaultManager);
+        console2.log("Periphery manager:", controllerRoles.peripheryManager);
+        console2.log("Rebalancing manager:", controllerRoles.rebalancingManager);
+        console2.log("Yield manager:", controllerRoles.yieldManager);
+        console2.log("Rewards manager:", controllerRoles.rewardsManager);
     }
 
-    function getControllerRoles() internal view returns (ControllerRoles memory roles) {
-        address sender = msg.sender;
-
+    function _controllerRoles() internal view returns (ControllerRoles memory roles) {
         roles = ControllerRoles({
-            admin: sender,
-            configManager: sender,
-            emergencyManager: sender,
-            priceFeedManager: sender,
-            vaultManager: sender,
-            peripheryManager: sender,
-            rebalancingManager: sender,
-            yieldManager: sender,
-            rewardsManager: sender
+            admin: vm.envAddress("CONTROLLER_ADMIN"),
+            configManager: vm.envAddress("CONTROLLER_CONFIG_MANAGER"),
+            emergencyManager: vm.envAddress("CONTROLLER_EMERGENCY_MANAGER"),
+            priceFeedManager: vm.envAddress("CONTROLLER_PRICE_FEED_MANAGER"),
+            vaultManager: vm.envAddress("CONTROLLER_VAULT_MANAGER"),
+            peripheryManager: vm.envAddress("CONTROLLER_PERIPHERY_MANAGER"),
+            rebalancingManager: vm.envAddress("CONTROLLER_REBALANCING_MANAGER"),
+            yieldManager: vm.envAddress("CONTROLLER_YIELD_MANAGER"),
+            rewardsManager: vm.envAddress("CONTROLLER_REWARDS_MANAGER")
         });
     }
 
-    function getControllerEntities() internal view returns (ControllerEntities memory entities) {
-        address sender = msg.sender;
+    function _controllerEntities() internal view returns (ControllerEntities memory entities) {
+        entities = ControllerEntities({
+            yieldDistributor: vm.envAddress("CONTROLLER_YIELD_DISTRIBUTOR"),
+            rewardsCollector: vm.envAddress("CONTROLLER_REWARDS_COLLECTOR"),
+            feeCollector: vm.envAddress("CONTROLLER_FEE_COLLECTOR")
+        });
+    }
 
-        entities = ControllerEntities({ yieldDistributor: sender, rewardsCollector: sender, feeCollector: sender });
+    function _controllerOperators() internal view returns (ControllerOperators memory operators) {
+        operators = ControllerOperators({
+            proxyAdmin: vm.envAddress("CONTROLLER_PROXY_ADMIN"),
+            swapperOwner: vm.envAddress("CONTROLLER_SWAPPER_OWNER"),
+            vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
+        });
+    }
+
+    function _externalAddresses() internal view returns (ExternalAddresses memory addresses) {
+        addresses = ExternalAddresses({
+            usdc: vm.envAddress("USDC_TOKEN"),
+            usdt: vm.envAddress("USDT_TOKEN"),
+            usdcStrategy: vm.envAddress("USDC_STRATEGY"),
+            usdtStrategy: vm.envAddress("USDT_STRATEGY"),
+            usdcPriceFeed: vm.envAddress("USDC_PRICE_FEED"),
+            usdtPriceFeed: vm.envAddress("USDT_PRICE_FEED"),
+            oneInchRouter: vm.envAddress("ONE_INCH_ROUTER")
+        });
     }
 }
