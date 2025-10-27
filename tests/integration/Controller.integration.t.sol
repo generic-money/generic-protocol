@@ -41,9 +41,7 @@ abstract contract ControllerIntegrationTest is Test {
     function setUp() public virtual {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gusd = new GenericUSD(address(controller));
-        controller.initialize(
-            address(this), gusd, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
-        );
+        controller.initialize(address(this), gusd, rewardsCollector, swapper, IYieldDistributor(yieldDistributor));
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
         controller.setPriceFeed(address(asset1), priceFeed1, 1 hours);
@@ -335,7 +333,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 }
 
 contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTest {
-    uint256 errDelta = 0.000_001e18;
+    uint256 errDelta = 0.000001e18;
 
     function test_distributeYield() public {
         // Deposit

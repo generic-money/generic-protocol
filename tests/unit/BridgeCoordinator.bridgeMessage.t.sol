@@ -264,9 +264,9 @@ contract BridgeCoordinator_BridgeMessage_Rollback_Test is BridgeCoordinator_Brid
         );
 
         vm.prank(caller);
-        coordinator.rollback{
-            value: fee
-        }(bridgeType, remoteChainId, originalMessageData, originalMessageId, bridgeParams);
+        coordinator.rollback{ value: fee }(
+            bridgeType, remoteChainId, originalMessageData, originalMessageId, bridgeParams
+        );
     }
 
     function test_shouldEmit_MessageOut() public {
