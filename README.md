@@ -95,7 +95,8 @@ Run with fork testing (requires `ETH_RPC_URL`):
 forge test --fork-url $ETH_RPC_URL
 
 Deploy the contracts:
-forge script script/Deploy.s.sol:Deploy --broadcast --verify
+source .env
+forge script script/Deploy.s.sol:Deploy --via-ir --fork-url "$ETH_RPC_URL" --broadcast --verify
 
 ```
 

@@ -60,6 +60,20 @@ contract Deploy is BaseScript {
         ControllerOperators memory controllerOperators = _controllerOperators();
         ExternalAddresses memory externalAddresses = _externalAddresses();
 
+        address deployer = broadcaster;
+        address finalAdmin = controllerRoles.admin;
+        require(finalAdmin != address(0), "Deploy: admin is zero");
+
+        {
+            string memory rpcUrl = vm.envOr({ name: "ETH_RPC_URL", defaultValue: string("") });
+            if (bytes(rpcUrl).length == 0) {
+                console2.log("RPC URL from env is unset");
+            } else {
+                console2.log("RPC URL from env:", rpcUrl);
+            }
+        }
+        console2.log("Active chain id:", block.chainid);
+
         _startBroadcast();
 
         // Deploy
@@ -74,7 +88,7 @@ contract Deploy is BaseScript {
         );
 
         controller.initialize(
-            controllerRoles.admin,
+            deployer,
             gusd,
             controllerEntities.feeCollector,
             controllerEntities.rewardsCollector,
@@ -82,16 +96,9 @@ contract Deploy is BaseScript {
             IYieldDistributor(controllerEntities.yieldDistributor)
         );
 
-        // Setup
-        // // Controller
-        controller.grantRole(controller.CONFIG_MANAGER_ROLE(), controllerRoles.configManager);
-        controller.grantRole(controller.EMERGENCY_MANAGER_ROLE(), controllerRoles.emergencyManager);
-        controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), controllerRoles.priceFeedManager);
-        controller.grantRole(controller.VAULT_MANAGER_ROLE(), controllerRoles.vaultManager);
-        controller.grantRole(controller.PERIPHERY_MANAGER_ROLE(), controllerRoles.peripheryManager);
-        controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), controllerRoles.rebalancingManager);
-        controller.grantRole(controller.YIELD_MANAGER_ROLE(), controllerRoles.yieldManager);
-        controller.grantRole(controller.REWARDS_MANAGER_ROLE(), controllerRoles.rewardsManager);
+        // Allow the broadcaster to execute setup actions gated by role checks.
+        controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), deployer);
+        controller.grantRole(controller.VAULT_MANAGER_ROLE(), deployer);
 
         controller.setPriceFeed(
             externalAddresses.usdc, IChainlinkAggregatorLike(externalAddresses.usdcPriceFeed), 86_400 seconds
@@ -115,6 +122,30 @@ contract Deploy is BaseScript {
 
         controller.addVault(address(usdcVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
         controller.addVault(address(usdtVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
+
+        // Setup
+        // // Controller
+        controller.grantRole(controller.CONFIG_MANAGER_ROLE(), controllerRoles.configManager);
+        controller.grantRole(controller.EMERGENCY_MANAGER_ROLE(), controllerRoles.emergencyManager);
+        controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), controllerRoles.priceFeedManager);
+        controller.grantRole(controller.VAULT_MANAGER_ROLE(), controllerRoles.vaultManager);
+        controller.grantRole(controller.PERIPHERY_MANAGER_ROLE(), controllerRoles.peripheryManager);
+        controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), controllerRoles.rebalancingManager);
+        controller.grantRole(controller.YIELD_MANAGER_ROLE(), controllerRoles.yieldManager);
+        controller.grantRole(controller.REWARDS_MANAGER_ROLE(), controllerRoles.rewardsManager);
+
+        if (controllerRoles.priceFeedManager != deployer) {
+            controller.revokeRole(controller.PRICE_FEED_MANAGER_ROLE(), deployer);
+        }
+
+        if (controllerRoles.vaultManager != deployer) {
+            controller.revokeRole(controller.VAULT_MANAGER_ROLE(), deployer);
+        }
+
+        if (finalAdmin != deployer) {
+            controller.grantRole(controller.DEFAULT_ADMIN_ROLE(), finalAdmin);
+            controller.revokeRole(controller.DEFAULT_ADMIN_ROLE(), deployer);
+        }
 
         _stopBroadcast();
 
