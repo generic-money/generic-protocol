@@ -19,7 +19,6 @@ import { MockSwapper } from "../helper/MockSwapper.sol";
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
     GenericUSD gusd;
-    address feeCollector = makeAddr("feeCollector");
     address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
@@ -43,7 +42,7 @@ abstract contract ControllerIntegrationTest is Test {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gusd = new GenericUSD(address(controller));
         controller.initialize(
-            address(this), gusd, feeCollector, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
+            address(this), gusd, rewardsCollector, swapper, IYieldDistributor(yieldDistributor)
         );
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
@@ -356,17 +355,14 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         assertApproxEqAbs(strategy1.totalAssets(), 110e6, 1);
         assertApproxEqAbs(strategy2.totalAssets(), 210e8, 1);
 
-        controller.setProtocolFee(2000); // 20%
-
         // Distribute yield
         controller.setSafetyBufferYieldDeduction(5e18);
         uint256 yield = controller.distributeYield();
 
-        assertApproxEqRel(yield, 12e18, errDelta);
+        assertApproxEqRel(yield, 15e18, errDelta);
 
         // Check yield distributor balance
-        assertApproxEqRel(gusd.balanceOf(yieldDistributor), 12e18, errDelta); // distributed yield
-        assertApproxEqRel(gusd.balanceOf(feeCollector), 3e18, errDelta); // fees
+        assertApproxEqRel(gusd.balanceOf(yieldDistributor), 15e18, errDelta); // distributed yield
 
         // Check vault assets after yield distribution
         assertApproxEqAbs(vault1.totalAssets(), 110e6, 1);
@@ -384,11 +380,10 @@ contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTe
         controller.setSafetyBufferYieldDeduction(6e18);
         yield = controller.distributeYield(); // new safety buffer is 6e18
 
-        assertApproxEqRel(yield, 15.2e18, errDelta);
+        assertApproxEqRel(yield, 19e18, errDelta);
 
         // Check yield distributor balance
-        assertApproxEqRel(gusd.balanceOf(yieldDistributor), 27.2e18, errDelta);
-        assertApproxEqRel(gusd.balanceOf(feeCollector), 6.8e18, errDelta);
+        assertApproxEqRel(gusd.balanceOf(yieldDistributor), 34e18, errDelta);
     }
 }
 

@@ -207,11 +207,6 @@ contract ControllerHarness is Controller {
         });
     }
 
-    function workaround_setProtocolFee(uint256 fee) external {
-        assert(fee <= 10_000);
-        protocolFee = uint16(fee);
-    }
-
     function workaround_setRewardsCollector(address collector) external {
         rewardsCollector = collector;
     }

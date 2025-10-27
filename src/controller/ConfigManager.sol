@@ -5,7 +5,7 @@ import { BaseController } from "./BaseController.sol";
 
 /**
  * @title ConfigManager
- * @notice Abstract contract for managing controller configuration settings such as fees and safety buffers
+ * @notice Abstract contract for managing controller configuration settings such safety buffers and rewards
  * @dev Inherits from BaseController and provides role-based configuration management functionality
  */
 abstract contract ConfigManager is BaseController {
@@ -13,19 +13,7 @@ abstract contract ConfigManager is BaseController {
      *  @notice Role identifier for addresses authorized to manage controller configuration
      */
     bytes32 public constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
-    /**
-     * @notice Maximum allowed protocol fee in basis points (30%)
-     */
-    uint256 public constant MAX_PROTOCOL_FEE = 3000; // 30%
 
-    /**
-     * @notice Emitted when the protocol fee is updated
-     */
-    event ProtocolFeeUpdated(uint256 oldFee, uint256 newFee);
-    /**
-     * @notice Emitted when the fee collector address is updated
-     */
-    event FeeCollectorUpdated(address indexed oldFeeCollector, address indexed newFeeCollector);
     /**
      * @notice Emitted when the rewards collector address is updated
      */
@@ -43,14 +31,6 @@ abstract contract ConfigManager is BaseController {
      */
     event MaxProtocolRebalanceSlippageUpdated(uint256 oldMaxSlippage, uint256 newMaxSlippage);
 
-    /**
-     * @notice Thrown when attempting to set a fee that exceeds the maximum allowed
-     */
-    error Config_FeeExceedsMax(uint256 limit, uint256 newFee);
-    /**
-     * @notice Thrown when attempting to set the fee collector to the zero address
-     */
-    error Config_FeeCollectorZeroAddress();
     /**
      * @notice Thrown when attempting to set the rewards collector to the zero address
      */
@@ -70,35 +50,9 @@ abstract contract ConfigManager is BaseController {
      * to ensure it can only be called once during the initialization process
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function __ConfigManager_init(address feeCollector_, address rewardsCollector_) internal onlyInitializing {
-        require(feeCollector_ != address(0), Config_FeeCollectorZeroAddress());
+    function __ConfigManager_init(address rewardsCollector_) internal onlyInitializing {
         require(rewardsCollector_ != address(0), Config_RewardsCollectorZeroAddress());
-        feeCollector = feeCollector_;
         rewardsCollector = rewardsCollector_;
-    }
-
-    /**
-     * @notice Sets a new protocol fee rate
-     * @dev Only callable by addresses with CONFIG_MANAGER_ROLE
-     * @param newFee The new protocol fee in basis points (e.g., 1000 = 10%)
-     */
-    function setProtocolFee(uint256 newFee) external onlyRole(CONFIG_MANAGER_ROLE) {
-        require(newFee <= MAX_PROTOCOL_FEE, Config_FeeExceedsMax(MAX_PROTOCOL_FEE, newFee));
-        emit ProtocolFeeUpdated(protocolFee, newFee);
-        // casting to 'uint16' is safe because 'newFee' is guaranteed to be less than or equal to 'MAX_PROTOCOL_FEE'
-        // forge-lint: disable-next-line(unsafe-typecast)
-        protocolFee = uint16(newFee);
-    }
-
-    /**
-     * @notice Updates the address that receives protocol fees
-     * @dev Only callable by addresses with CONFIG_MANAGER_ROLE
-     * @param newFeeCollector The new address to receive protocol fees
-     */
-    function setFeeCollector(address newFeeCollector) external onlyRole(CONFIG_MANAGER_ROLE) {
-        require(newFeeCollector != address(0), Config_FeeCollectorZeroAddress());
-        emit FeeCollectorUpdated(feeCollector, newFeeCollector);
-        feeCollector = newFeeCollector;
     }
 
     /**

@@ -27,7 +27,6 @@ abstract contract ControllerTest is Test {
 
     address admin = makeAddr("admin");
     IMetaShare share = IMetaShare(makeAddr("share"));
-    address feeCollector = makeAddr("feeCollector");
     address rewardsCollector = makeAddr("rewardsCollector");
     ISwapper swapper = ISwapper(makeAddr("swapper"));
     IYieldDistributor yieldDistributor = IYieldDistributor(makeAddr("yieldDistributor"));
@@ -82,7 +81,7 @@ abstract contract ControllerTest is Test {
     function setUp() public virtual {
         controller = new ControllerHarness();
         _resetInitializableStorageSlot();
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, swapper, yieldDistributor);
     }
 }
 
@@ -101,10 +100,9 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldSetInitialValues() public {
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, swapper, yieldDistributor);
 
         assertEq(controller.share(), address(share));
-        assertEq(controller.feeCollector(), feeCollector);
         assertEq(controller.swapper(), address(swapper));
         assertEq(controller.yieldDistributor(), address(yieldDistributor));
         assertEq(controller.hasRole(controller.DEFAULT_ADMIN_ROLE(), admin), true);
@@ -112,47 +110,42 @@ contract Controller_Initialize_Test is ControllerTest {
     }
 
     function test_shouldRevert_whenAlreadyInitialized() public {
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, swapper, yieldDistributor);
 
         vm.expectRevert();
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroAdmin() public {
         vm.expectRevert(Controller.Controller_ZeroAdmin.selector);
-        controller.initialize(address(0), share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(address(0), share, rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroShare() public {
         vm.expectRevert(Controller.Controller_ZeroShare.selector);
-        controller.initialize(admin, IMetaShare(address(0)), feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, IMetaShare(address(0)), rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldInitVaultsLinkedList() public {
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, swapper, yieldDistributor);
 
         address sentinelVaults = controller.SENTINEL_VAULTS();
         assertEq(controller.exposed_vaultsLinkedList(sentinelVaults), sentinelVaults);
     }
 
-    function test_shouldRevert_whenZeroFeeCollector() public {
-        vm.expectRevert(ConfigManager.Config_FeeCollectorZeroAddress.selector);
-        controller.initialize(admin, share, address(0), rewardsCollector, swapper, yieldDistributor);
-    }
-
     function test_shouldRevert_whenZeroRewardsCollector() public {
         vm.expectRevert(ConfigManager.Config_RewardsCollectorZeroAddress.selector);
-        controller.initialize(admin, share, feeCollector, address(0), swapper, yieldDistributor);
+        controller.initialize(admin, share, address(0), swapper, yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroSwapper() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroSwapper.selector);
-        controller.initialize(admin, share, feeCollector, rewardsCollector, ISwapper(address(0)), yieldDistributor);
+        controller.initialize(admin, share, rewardsCollector, ISwapper(address(0)), yieldDistributor);
     }
 
     function test_shouldRevert_whenZeroYieldDistributor() public {
         vm.expectRevert(PeripheryManager.Periphery_ZeroYieldDistributor.selector);
-        controller.initialize(admin, share, feeCollector, rewardsCollector, swapper, IYieldDistributor(address(0)));
+        controller.initialize(admin, share, rewardsCollector, swapper, IYieldDistributor(address(0)));
     }
 }
 

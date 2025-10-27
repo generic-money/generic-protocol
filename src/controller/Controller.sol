@@ -109,7 +109,6 @@ contract Controller is
      * @dev Can only be called once due to initializer modifier. Reverts if admin or share address is zero.
      * @param admin Address that will receive admin role for access control
      * @param share_ MetaShare contract instance of protocol shares
-     * @param feeCollector_ Address that will collect protocol fees
      * @param rewardsCollector_ Address that will collect rewards from yield optimization
      * @param swapper_ Swapper contract for token exchanges
      * @param yieldDistributor_ Contract for distributing yield to stakeholders
@@ -117,7 +116,6 @@ contract Controller is
     function initialize(
         address admin,
         IMetaShare share_,
-        address feeCollector_,
         address rewardsCollector_,
         ISwapper swapper_,
         IYieldDistributor yieldDistributor_
@@ -133,7 +131,7 @@ contract Controller is
 
         __PriceFeedManager_init();
         __VaultManager_init();
-        __ConfigManager_init(feeCollector_, rewardsCollector_);
+        __ConfigManager_init(rewardsCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
