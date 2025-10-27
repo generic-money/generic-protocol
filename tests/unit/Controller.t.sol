@@ -125,7 +125,9 @@ contract Controller_Initialize_Test is ControllerTest {
 
     function test_shouldRevert_whenZeroShare() public {
         vm.expectRevert(Controller.Controller_ZeroShare.selector);
-        controller.initialize(admin, IGenericShare(address(0)), feeCollector, rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(
+            admin, IGenericShare(address(0)), feeCollector, rewardsCollector, swapper, yieldDistributor
+        );
     }
 
     function test_shouldInitVaultsLinkedList() public {

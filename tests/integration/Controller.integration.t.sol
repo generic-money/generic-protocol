@@ -336,7 +336,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 }
 
 contract Controller_YieldDistribution_IntegrationTest is ControllerIntegrationTest {
-    uint256 errDelta = 0.000_001e18;
+    uint256 errDelta = 0.000001e18;
 
     function test_distributeYield() public {
         // Deposit

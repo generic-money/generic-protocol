@@ -166,9 +166,9 @@ contract BridgeCoordinator_Bridge_IntegrationTest is BridgeCoordinatorIntegratio
         bytes32 rollbackMessageId = keccak256("rollbackMessageId");
         localAdapter2.returnMessageId(rollbackMessageId);
         vm.prank(relayer);
-        bytes32 rollbackMsgId = coordinator.rollback{
-            value: 1 ether
-        }(bridgeType2, chainId, messageData, messageId, "rollback bridge data");
+        bytes32 rollbackMsgId = coordinator.rollback{ value: 1 ether }(
+            bridgeType2, chainId, messageData, messageId, "rollback bridge data"
+        );
 
         assertEq(rollbackMsgId, rollbackMessageId);
         assertEq(coordinator.failedMessageExecutions(messageId), bytes32(0), "failed message execution not deleted");
