@@ -93,6 +93,10 @@ forge test --gas-report
 Run with fork testing (requires `ETH_RPC_URL`):
 ```bash
 forge test --fork-url $ETH_RPC_URL
+
+Deploy the contracts:
+forge script script/Deploy.s.sol:Deploy --broadcast --verify
+
 ```
 
 Generate coverage report:
