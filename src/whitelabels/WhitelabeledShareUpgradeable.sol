@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.29;
+
+import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+import {
+    ERC20PermitUpgradeable
+} from "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20PermitUpgradeable.sol";
+
+import { IWhitelabeledShare } from "../interfaces/IWhitelabeledShare.sol";
+
+/**
+ * @title WhitelabeledShareUpgradeable
+ * @notice Upgradeable implementation of a whitelabeled share token that wraps underlying vault shares
+ * @dev This contract provides a concrete implementation of the IWhitelabeledShare interface using
+ * OpenZeppelin's upgradeable contracts pattern. It enables wrapping of underlying share tokens
+ * into a branded token with custom name and symbol while maintaining 1:1 conversion mechanics.
+ *
+ * Key features:
+ * - Upgradeable proxy pattern for future enhancements
+ * - EIP-2612 permit functionality for gasless approvals via off-chain signatures
+ * - 1:1 wrapping and unwrapping of underlying share tokens
+ * - Safe token transfers using OpenZeppelin's SafeERC20
+ * - Event emission for transparent tracking of wrap/unwrap operations
+ * - Virtual functions allowing for customization in derived contracts
+ */
+contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradeable {
+    using SafeERC20 for IERC20;
+
+    /**
+     * @notice The address of the underlying share token that this contract wraps
+     */
+    address public shareToken;
+
+    /**
+     * @notice Contract constructor that disables initializers for the implementation contract
+     * @dev This prevents the implementation contract from being initialized directly.
+     * Only proxy contracts can call initializer functions, ensuring proper upgradeable pattern usage.
+     */
+    constructor() {
+        _disableInitializers();
+    }
+
+    /**
+     * @notice Internal initialization function for setting up the whitelabeled share token
+     * @dev This function initializes the ERC20Permit token with the provided name and symbol,
+     * sets up EIP-2612 permit functionality, and configures the underlying share token address.
+     * @param name_ The human-readable name for the whitelabeled token (e.g., "Generic USD")
+     * @param symbol_ The symbol for the whitelabeled token (e.g., "GUSD")
+     * @param shareToken_ The address of the underlying share token to wrap
+     */
+    function _initialize(string memory name_, string memory symbol_, address shareToken_) internal initializer {
+        __ERC20_init(name_, symbol_);
+        __ERC20Permit_init(name_);
+        shareToken = shareToken_;
+    }
+
+    /**
+     * @inheritdoc IWhitelabeledShare
+     */
+    function wrap(address owner, uint256 amount) external virtual {
+        IERC20(shareToken).safeTransferFrom(msg.sender, address(this), amount);
+        _mint(owner, amount);
+        emit Wrapped(msg.sender, owner, amount);
+    }
+
+    /**
+     * @inheritdoc IWhitelabeledShare
+     */
+    function unwrap(uint256 amount) external virtual {
+        _burn(msg.sender, amount);
+        IERC20(shareToken).safeTransfer(msg.sender, amount);
+        emit Unwrapped(msg.sender, amount);
+    }
+}
