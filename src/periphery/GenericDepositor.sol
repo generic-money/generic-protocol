@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.29;
+
+import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+import { IBridgeCoordinatorL1Outbound } from "../interfaces/IBridgeCoordinatorL1Outbound.sol";
+import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
+
+/**
+ * @title GenericDepositor
+ * @notice Helper contract to automate deposits into the GUSD vault system
+ * @dev  Users must approve this contract to spend their assets before calling deposit/mint functions
+ * The contract automatically resolves the correct vault for each asset type
+ * and handles all necessary approvals and transfers on behalf of users.
+ */
+contract GenericDepositor {
+    using SafeERC20 for IERC20;
+
+    /**
+     *  @notice The meta share token that represents shares across all vaults
+     */
+    IMetaShare public immutable shareToken;
+    /**
+     * @notice The bridge coordinator for cross-chain operations
+     */
+    IBridgeCoordinatorL1Outbound public immutable bridgeCoordinator;
+
+    /**
+     * @dev Thrown when no vault exists for the specified asset
+     */
+    error NoVaultForAsset();
+    /**
+     * @dev Thrown when the vault's asset doesn't match the provided asset
+     */
+    error AssetMismatch();
+    /**
+     * @dev Thrown when zero assets are specified for deposit
+     */
+    error ZeroAssets();
+    /**
+     * @dev Thrown when zero shares are specified for minting
+     */
+    error ZeroShares();
+    /**
+     * @dev Thrown when the receiver address is zero
+     */
+    error ZeroReceiver();
+    /**
+     * @dev Thrown when the actual mint amount doesn't match the expected amount
+     */
+    error MintAmountMismatch();
+
+    /**
+     * @dev Initializes the GenericDepositor with required contract references
+     * @param _shareToken The meta share token contract
+     * @param _bridgeCoordinator The bridge coordinator for cross-chain operations
+     */
+    constructor(IMetaShare _shareToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
+        shareToken = _shareToken;
+        bridgeCoordinator = _bridgeCoordinator;
+    }
+
+    /**
+     * @notice Deposits assets into the appropriate vault and mints shares to the caller
+     * @dev Automatically resolves the correct vault for the given asset
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param assets The amount of assets to deposit
+     * @return shares The number of shares minted to the caller
+     */
+    function deposit(IERC20 asset, uint256 assets) external returns (uint256 shares) {
+        shares = _deposit(asset, assets, msg.sender);
+    }
+
+    /**
+     * @notice Mints a specific amount of shares by depositing the required assets
+     * @dev Calculates the required asset amount using previewMint and deposits that amount
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param shares The exact number of shares to mint
+     * @return assets The amount of assets that were deposited
+     */
+    function mint(IERC20 asset, uint256 shares) external returns (uint256 assets) {
+        assets = _mint(asset, shares, msg.sender);
+    }
+
+    /**
+     * @notice Deposits assets and immediately bridges the resulting shares to another chain
+     * @dev Combines deposit and bridge operations in a single transaction
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param assets The amount of assets to deposit
+     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @param chainId The destination chain ID
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @param bridgeParams Additional parameters required by the bridge
+     * @return shares The number of shares minted
+     * @return messageId The bridge message ID for tracking
+     */
+    function depositAndBridge(
+        IERC20 asset,
+        uint256 assets,
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 remoteRecipient,
+        bytes calldata bridgeParams
+    )
+        external
+        payable
+        returns (uint256 shares, bytes32 messageId)
+    {
+        shares = _deposit(asset, assets, address(this));
+        messageId = _bridge(shares, bridgeType, chainId, msg.sender, remoteRecipient, bridgeParams);
+    }
+
+    /**
+     * @notice Mints a specific amount of shares and immediately bridges them to another chain
+     * @dev Combines mint and bridge operations in a single transaction
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param shares The exact number of shares to mint
+     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @param chainId The destination chain ID
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @param bridgeParams Additional parameters required by the bridge
+     * @return assets The amount of assets that were deposited
+     * @return messageId The bridge message ID for tracking
+     */
+    function mintAndBridge(
+        IERC20 asset,
+        uint256 shares,
+        uint16 bridgeType,
+        uint256 chainId,
+        bytes32 remoteRecipient,
+        bytes calldata bridgeParams
+    )
+        external
+        payable
+        returns (uint256 assets, bytes32 messageId)
+    {
+        assets = _mint(asset, shares, address(this));
+        messageId = _bridge(shares, bridgeType, chainId, msg.sender, remoteRecipient, bridgeParams);
+    }
+
+    /**
+     * @notice Deposits assets and predeposits the resulting shares for later bridging
+     * @dev Predeposited shares can be bridged later via the bridge coordinator
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param assets The amount of assets to deposit
+     * @param chainNickname A human-readable identifier for the destination chain
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @return shares The number of shares minted and predeposited
+     */
+    function depositAndPredeposit(
+        IERC20 asset,
+        uint256 assets,
+        bytes32 chainNickname,
+        bytes32 remoteRecipient
+    )
+        external
+        returns (uint256 shares)
+    {
+        shares = _deposit(asset, assets, address(this));
+        _predeposit(chainNickname, msg.sender, remoteRecipient, shares);
+    }
+
+    /**
+     * @notice Mints a specific amount of shares and predeposits them for later bridging
+     * @dev Predeposited shares can be bridged later via the bridge coordinator
+     * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param shares The exact number of shares to mint
+     * @param chainNickname A human-readable identifier for the destination chain
+     * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @return assets The amount of assets that were deposited
+     */
+    function mintAndPredeposit(
+        IERC20 asset,
+        uint256 shares,
+        bytes32 chainNickname,
+        bytes32 remoteRecipient
+    )
+        external
+        returns (uint256 assets)
+    {
+        assets = _mint(asset, shares, address(this));
+        _predeposit(chainNickname, msg.sender, remoteRecipient, shares);
+    }
+
+    /**
+     * @dev Internal function to handle asset deposits into the appropriate vault
+     * @param asset The ERC20 token to deposit
+     * @param assets The amount of assets to deposit
+     * @param receiver The address that will receive the minted shares
+     * @return shares The number of shares minted
+     */
+    function _deposit(IERC20 asset, uint256 assets, address receiver) internal returns (uint256 shares) {
+        IERC7575Vault vault = IERC7575Vault(shareToken.vault(address(asset)));
+        require(address(vault) != address(0), NoVaultForAsset());
+        require(vault.asset() == address(asset), AssetMismatch());
+        require(assets > 0, ZeroAssets());
+        require(receiver != address(0), ZeroReceiver());
+
+        asset.safeTransferFrom(msg.sender, address(this), assets);
+        asset.forceApprove(address(vault), assets);
+
+        shares = IERC7575Vault(vault).deposit(assets, receiver);
+    }
+
+    /**
+     * @dev Internal function to mint a specific amount of shares by depositing assets
+     * @param asset The ERC20 token to deposit
+     * @param shares The exact number of shares to mint
+     * @param receiver The address that will receive the minted shares
+     * @return assets The amount of assets that were deposited
+     */
+    function _mint(IERC20 asset, uint256 shares, address receiver) internal returns (uint256 assets) {
+        IERC7575Vault vault = IERC7575Vault(shareToken.vault(address(asset)));
+        require(address(vault) != address(0), NoVaultForAsset());
+        require(vault.asset() == address(asset), AssetMismatch());
+        require(shares > 0, ZeroShares());
+        require(receiver != address(0), ZeroReceiver());
+
+        assets = vault.previewMint(shares);
+
+        asset.safeTransferFrom(msg.sender, address(this), assets);
+        asset.forceApprove(address(vault), assets);
+
+        require(vault.mint(shares, receiver) == assets, MintAmountMismatch());
+    }
+
+    /**
+     * @dev Internal function to bridge shares to another chain
+     * @param shares The number of shares to bridge
+     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @param chainId The destination chain ID
+     * @param onBehalf The address initiating the bridge operation
+     * @param remoteRecipient The recipient address on the destination chain
+     * @param bridgeParams Additional parameters required by the bridge
+     * @return messageId The bridge message ID for tracking
+     */
+    function _bridge(
+        uint256 shares,
+        uint16 bridgeType,
+        uint256 chainId,
+        address onBehalf,
+        bytes32 remoteRecipient,
+        bytes calldata bridgeParams
+    )
+        internal
+        returns (bytes32 messageId)
+    {
+        IERC20(address(shareToken)).forceApprove(address(bridgeCoordinator), shares);
+        messageId = bridgeCoordinator.bridge{ value: msg.value }(
+            bridgeType, chainId, onBehalf, remoteRecipient, shares, bridgeParams
+        );
+    }
+
+    /**
+     * @dev Internal function to predeposit shares for later bridging
+     * @param chainNickname A human-readable identifier for the destination chain
+     * @param onBehalf The address initiating the predeposit operation
+     * @param remoteRecipient The recipient address on the destination chain
+     * @param shares The number of shares to predeposit
+     */
+    function _predeposit(
+        bytes32 chainNickname,
+        address onBehalf,
+        bytes32 remoteRecipient,
+        uint256 shares
+    )
+        internal
+    {
+        IERC20(address(shareToken)).forceApprove(address(bridgeCoordinator), shares);
+        bridgeCoordinator.predeposit(chainNickname, onBehalf, remoteRecipient, shares);
+    }
+}

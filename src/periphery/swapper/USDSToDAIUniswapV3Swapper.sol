@@ -8,7 +8,7 @@ import {
     SafeERC20,
     IERC20
 } from "./UniswapV3Swapper.sol";
-import { IDaiUsdsConverter } from "../interfaces/IDaiUsdsConverter.sol";
+import { IDaiUsdsConverter } from "../../interfaces/IDaiUsdsConverter.sol";
 
 /**
  * @title USDSToDAIUniswapV3Swapper

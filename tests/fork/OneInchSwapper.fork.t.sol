@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { OneInchSwapper, IOneInchAggregationRouterLike, IERC20 } from "../../src/periphery/OneInchSwapper.sol";
+import { OneInchSwapper, IOneInchAggregationRouterLike, IERC20 } from "../../src/periphery/swapper/OneInchSwapper.sol";
 
 abstract contract OneInchSwapperForkTest is Test {
     IOneInchAggregationRouterLike constant SWAP_ROUTER =
