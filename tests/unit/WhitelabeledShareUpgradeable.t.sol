@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IERC20Metadata, IERC20 } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 import { IWhitelabeledShare } from "../../src/interfaces/IWhitelabeledShare.sol";
 
@@ -88,5 +88,13 @@ contract WhitelabeledShareUpgradeable_Unwrap_Test is WhitelabeledShareUpgradeabl
         whitelabel.unwrap(amount);
 
         assertEq(whitelabel.balanceOf(owner), initialBalance - amount);
+    }
+}
+
+contract WhitelabeledShareUpgradeable_Decimals_Test is WhitelabeledShareUpgradeableTest {
+    function testFuzz_shouldReturnShareTokenDecimals(uint8 decimals) public {
+        vm.mockCall(shareToken, abi.encodeWithSelector(IERC20Metadata.decimals.selector), abi.encode(decimals));
+
+        assertEq(whitelabel.decimals(), decimals);
     }
 }

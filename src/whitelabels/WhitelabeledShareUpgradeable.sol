@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { IERC20Metadata, IERC20 } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 import {
     ERC20PermitUpgradeable
@@ -79,5 +80,14 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
         _burn(msg.sender, amount);
         IERC20(shareToken).safeTransfer(msg.sender, amount);
         emit Unwrapped(msg.sender, amount);
+    }
+
+    /**
+     * @notice Returns the number of decimals used by the whitelabeled share token
+     * @dev This function overrides the default ERC20 decimals implementation to
+     * match the decimals of the underlying share token, ensuring consistency in value representation.
+     */
+    function decimals() public view override returns (uint8) {
+        return IERC20Metadata(shareToken).decimals();
     }
 }
