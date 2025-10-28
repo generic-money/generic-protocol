@@ -64,7 +64,7 @@ contract WhitelabeledShareUpgradeable_Wrap_Test is WhitelabeledShareUpgradeableT
 
 contract WhitelabeledShareUpgradeable_Unwrap_Test is WhitelabeledShareUpgradeableTest {
     address owner = makeAddr("owner");
-    uint256 initialBalance = 1_000e18;
+    uint256 initialBalance = 1000e18;
 
     function setUp() public override {
         super.setUp();
