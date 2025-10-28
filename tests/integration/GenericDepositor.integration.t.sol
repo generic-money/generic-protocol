@@ -50,7 +50,7 @@ abstract contract GenericDepositorIntegrationTest is Test {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
         gusd = new GenericUSD(address(controller));
         controller.initialize(
-            address(this), gusd, feeCollector, rewardsCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
+            address(this), gusd, rewardsCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
         );
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));

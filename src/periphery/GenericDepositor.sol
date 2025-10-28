@@ -4,7 +4,7 @@ pragma solidity 0.8.29;
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 import { IBridgeCoordinatorL1Outbound } from "../interfaces/IBridgeCoordinatorL1Outbound.sol";
-import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IGenericShare } from "../interfaces/IGenericShare.sol";
 import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
 
 /**
@@ -18,9 +18,9 @@ contract GenericDepositor {
     using SafeERC20 for IERC20;
 
     /**
-     *  @notice The meta share token that represents shares across all vaults
+     *  @notice The share token that represents shares across all vaults
      */
-    IMetaShare public immutable shareToken;
+    IGenericShare public immutable shareToken;
     /**
      * @notice The bridge coordinator for cross-chain operations
      */
@@ -53,10 +53,10 @@ contract GenericDepositor {
 
     /**
      * @dev Initializes the GenericDepositor with required contract references
-     * @param _shareToken The meta share token contract
+     * @param _shareToken The share token contract
      * @param _bridgeCoordinator The bridge coordinator for cross-chain operations
      */
-    constructor(IMetaShare _shareToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
+    constructor(IGenericShare _shareToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
         shareToken = _shareToken;
         bridgeCoordinator = _bridgeCoordinator;
     }
