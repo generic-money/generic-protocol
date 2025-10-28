@@ -8,13 +8,13 @@ import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/trans
 import { BridgeCoordinatorL1, BridgeCoordinator } from "../../src/bridge/BridgeCoordinatorL1.sol";
 import { PredepositCoordinator } from "../../src/bridge/coordinator/PredepositCoordinator.sol";
 import { BridgeMessageCoordinator } from "../../src/bridge/coordinator/BridgeMessageCoordinator.sol";
-import { GenericUSD } from "../../src/GenericUSD.sol";
+import { GenericShare } from "../../src/share/GenericShare.sol";
 
 import { MockBridgeAdapter } from "../helper/MockBridgeAdapter.sol";
 
 abstract contract BridgeCoordinatorIntegrationTest is Test {
     BridgeCoordinatorL1 coordinator;
-    GenericUSD gusd;
+    GenericShare gusd;
 
     MockBridgeAdapter localAdapter;
     bytes32 remoteAdapter = keccak256("remote adapter");
@@ -31,7 +31,7 @@ abstract contract BridgeCoordinatorIntegrationTest is Test {
         coordinator = BridgeCoordinatorL1(
             address(new TransparentUpgradeableProxy(address(new BridgeCoordinatorL1()), address(this), ""))
         );
-        gusd = new GenericUSD(controller);
+        gusd = new GenericShare(controller, "Generic Share USD", "GS_USD");
         coordinator.initialize(address(gusd), address(this));
 
         coordinator.grantRole(coordinator.ADAPTER_MANAGER_ROLE(), address(this));
@@ -48,7 +48,7 @@ abstract contract BridgeCoordinatorIntegrationTest is Test {
 
         vm.label(address(coordinator), "BridgeCoordinatorL1");
         vm.label(address(controller), "Controller");
-        vm.label(address(gusd), "GUSD");
+        vm.label(address(gusd), "GS_USD");
     }
 }
 
