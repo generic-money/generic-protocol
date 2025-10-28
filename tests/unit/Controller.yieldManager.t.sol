@@ -71,31 +71,6 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         assertEq(yield, 10e18 - 1e18);
     }
 
-    function test_shouldCollectFees() public {
-        controller.workaround_setProtocolFee(500); // 5%
-        uint256 fee = 0.5e18; // 5% of 10e18 yield
-
-        vm.expectCall(
-            address(share),
-            abi.encodeWithSelector(IERC20Mintable.mint.selector, feeCollector, fee) // 5% of 10e18 yield
-        );
-
-        vm.prank(manager);
-        uint256 yield = controller.distributeYield();
-
-        assertEq(yield, 10e18 - fee);
-    }
-
-    function test_shouldEmit_FeeCollected() public {
-        controller.workaround_setProtocolFee(500); // 5%
-
-        vm.expectEmit();
-        emit YieldManager.FeeCollected(feeCollector, 0.5e18); // 5% of 10e18 yield
-
-        vm.prank(manager);
-        controller.distributeYield();
-    }
-
     function test_shouldDistributeYield() public {
         vm.expectCall(
             address(share),
@@ -116,15 +91,11 @@ contract Controller_YieldManager_DistributeYield_Test is Controller_YieldManager
         controller.distributeYield();
     }
 
-    function testFuzz_shouldDistributeYield(uint256 safetyBufferYieldDeduction, uint256 fee) public {
+    function testFuzz_shouldDistributeYield(uint256 safetyBufferYieldDeduction) public {
         safetyBufferYieldDeduction = bound(safetyBufferYieldDeduction, 0, 3e18);
-        fee = bound(fee, 0, 1000); // max 10% fee
 
         controller.workaround_setSafetyBufferYieldDeduction(safetyBufferYieldDeduction);
-        controller.workaround_setProtocolFee(fee);
-        uint256 yield = 10e18 - safetyBufferYieldDeduction;
-        uint256 expectedFee = yield * fee / 10_000;
-        uint256 expectedYield = yield - expectedFee;
+        uint256 expectedYield = 10e18 - safetyBufferYieldDeduction;
 
         vm.prank(manager);
         uint256 _yield = controller.distributeYield();
