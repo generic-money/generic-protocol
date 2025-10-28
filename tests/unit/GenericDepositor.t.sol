@@ -7,7 +7,7 @@ import {
     GenericDepositor,
     IERC20,
     IERC7575Vault,
-    IMetaShare,
+    IGenericShare,
     IBridgeCoordinatorL1Outbound
 } from "../../src/periphery/GenericDepositor.sol";
 import { BridgeMessageCoordinator } from "../../src/bridge/coordinator/BridgeMessageCoordinator.sol";
@@ -33,7 +33,7 @@ abstract contract GenericDepositorTest is Test {
     bytes32 chainNickname = keccak256("chain of gods");
 
     function setUp() public virtual {
-        depositor = new GenericDepositor(IMetaShare(shareToken), IBridgeCoordinatorL1Outbound(bridgeCoordinator));
+        depositor = new GenericDepositor(IGenericShare(shareToken), IBridgeCoordinatorL1Outbound(bridgeCoordinator));
 
         vm.mockCall(shareToken, abi.encodeWithSelector(IERC7575Share.vault.selector), abi.encode(vault));
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.asset.selector), abi.encode(asset));
