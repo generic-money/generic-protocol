@@ -4,11 +4,11 @@
 
 ### Purpose
 
-GenericUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The GenericUSD contract is a simple wrapper around MetaShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from MetaShare while offering a clean, branded interface for the Generic USD token.
+GenericUSD is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. The GenericUSD contract is a simple wrapper around GenericShare that provides a specific deployment instance with predefined name and symbol. It inherits all functionality from GenericShare while offering a clean, branded interface for the Generic USD token.
 
 ### Key Features
 
-- [x] Inherits all MetaShare functionality
+- [x] Inherits all GenericShare functionality
 - [x] ERC20 compliance for standard token operations
 - [x] ERC20Permit (EIP-2612) support for gasless approvals
 - [x] ERC7575Share compliance for multi-asset vault integration
@@ -27,16 +27,16 @@ IERC20Mintable
     ↑ implements
 ERC20Mintable
     ↑ extends
-IMetaShare, IERC7575Share
+IGenericShare, IERC7575Share
     ↑ implements
-MetaShare
+GenericShare
     ↑ extends
 GenericUSD
 ```
 
 ### External Dependencies
 
-- **MetaShare**: Base contract providing all token functionality
+- **GenericShare**: Base contract providing all token functionality
 - **IController**: Controller interface for vault management integration
 
 ## 3. Implementation
@@ -44,8 +44,8 @@ GenericUSD
 ### Contract Code
 
 ```solidity
-contract GenericUSD is MetaShare {
-    constructor(address controller) MetaShare(controller, "Generic USD", "GUSD") { }
+contract GenericUSD is GenericShare {
+    constructor(address controller) GenericShare(controller, "Generic USD", "GUSD") { }
 }
 ```
 
@@ -55,7 +55,7 @@ contract GenericUSD is MetaShare {
 constructor(address controller)
 ```
 
-**Description**: Initializes the GenericUSD token by calling the MetaShare constructor with predefined metadata
+**Description**: Initializes the GenericUSD token by calling the GenericShare constructor with predefined metadata
 
 **Parameters**:
 
@@ -63,7 +63,7 @@ constructor(address controller)
 
 **Implementation Details**:
 
-- Calls `MetaShare(controller, "Generic USD", "GUSD")`
+- Calls `GenericShare(controller, "Generic USD", "GUSD")`
 - Sets token name to "Generic USD"
 - Sets token symbol to "GUSD"
 - Sets the controller as the owner of the contract
@@ -77,9 +77,9 @@ constructor(address controller)
 
 ## 4. Inherited Functionality
 
-All functionality is inherited from MetaShare. See MetaShare specification for detailed function documentation.
+All functionality is inherited from GenericShare. See GenericShare specification for detailed function documentation.
 
-### Core Functions (from MetaShare)
+### Core Functions (from GenericShare)
 
 - `mint(address to, uint256 amount)` - Owner-only minting
 - `burn(address from, address spender, uint256 amount)` - Owner-only burning with allowance checks
@@ -138,7 +138,7 @@ The controller (owner) can:
 
 ### Inherited Events
 
-All events are inherited from MetaShare:
+All events are inherited from GenericShare:
 
 - `Mint(address indexed to, uint256 amount)`
 - `Burn(address indexed from, uint256 amount)`

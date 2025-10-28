@@ -5,22 +5,22 @@ import { Test } from "forge-std/Test.sol";
 
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { MetaShare, IController } from "../../src/share/MetaShare.sol";
+import { GenericShare, IController } from "../../src/share/GenericShare.sol";
 
-abstract contract MetaShareTest is Test {
-    MetaShare share;
+abstract contract GenericShareTest is Test {
+    GenericShare share;
 
     address owner = makeAddr("owner");
 
     function setUp() public virtual {
-        share = new MetaShare(owner, "name", "symbol");
+        share = new GenericShare(owner, "name", "symbol");
     }
 }
 
-contract MetaShare_Constructor_Test is MetaShareTest {
+contract GenericShare_Constructor_Test is GenericShareTest {
     function test_shouldSetsInitialValues() public {
         address otherOwner = makeAddr("otherOwner");
-        share = new MetaShare(otherOwner, "name", "symbol");
+        share = new GenericShare(otherOwner, "name", "symbol");
 
         assertEq(share.owner(), otherOwner);
         assertEq(share.name(), "name");
@@ -31,11 +31,11 @@ contract MetaShare_Constructor_Test is MetaShareTest {
 
     function test_shouldRevert_whenZeroOwner() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
-        share = new MetaShare(address(0), "name", "symbol");
+        share = new GenericShare(address(0), "name", "symbol");
     }
 }
 
-contract MetaShare_Vault_Test is MetaShareTest {
+contract GenericShare_Vault_Test is GenericShareTest {
     function setUp() public override {
         super.setUp();
 
@@ -59,7 +59,7 @@ contract MetaShare_Vault_Test is MetaShareTest {
     }
 }
 
-contract MetaShare_SupportsInterface_Test is MetaShareTest {
+contract GenericShare_SupportsInterface_Test is GenericShareTest {
     bytes4 constant INTERFACE_ID_ERC165 = 0x01ffc9a7;
     bytes4 constant INTERFACE_ID_ERC20 = 0x36372b07;
     bytes4 constant INTERFACE_ID_ERC7575_SHARE = 0xf815c03d;

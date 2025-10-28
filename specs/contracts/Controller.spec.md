@@ -8,7 +8,7 @@ The Controller is the central coordination hub of the protocol, implementing cor
 ### Key Features
 - [x] Modular architecture with specialized manager contracts
 - [x] Asset-to-share conversion logic with dynamic pricing
-- [x] Share token (MetaShare) minting and burning operations
+- [x] Share token (GenericShare) minting and burning operations
 - [x] Price feed management with staleness protection
 - [x] Vault registration and settings management with linked list storage
 - [x] Protocol configuration management (fees, safety buffer, slippage limits)
@@ -45,7 +45,7 @@ BaseController (shared state variables and access control)
 ```
 
 ### External Dependencies
-- **IMetaShare**: Share token contract for minting/burning operations
+- **IGenericShare**: Share token contract for minting/burning operations
 - **IControlledVault**: Vault contracts managing individual collateral assets (ERC7575-compliant)
 - **ISwapper**: Cross-asset swapping for rebalancing operations
 - **IYieldDistributor**: Cross-chain yield distribution to L2 networks
@@ -89,7 +89,7 @@ The Controller implements the `IController` interface which defines the core fun
 // BaseController inherited state
 bool public paused;                      // Emergency pause state
 bool public skipNextRebalanceSafetyBufferCheck; // Flag to skip safety buffer check on next rebalance
-IMetaShare internal _share;              // Share token contract
+IGenericShare internal _share;              // Share token contract
 
 // Price feed management
 mapping(address asset => PriceFeed) public priceFeeds; // Asset price feeds
@@ -161,7 +161,7 @@ bytes32 public constant DEFAULT_ADMIN_ROLE = bytes32(0); // Root admin role from
 ```solidity
 function initialize(
     address admin,
-    IMetaShare share_,
+    IGenericShare share_,
     address feeCollector_,
     ISwapper swapper_,
     IYieldDistributor yieldDistributor_
@@ -172,7 +172,7 @@ function initialize(
 
 **Parameters**:
 - `admin`: Admin address that will receive DEFAULT_ADMIN_ROLE
-- `share_`: MetaShare contract instance for share token operations
+- `share_`: GenericShare contract instance for share token operations
 - `feeCollector_`: Fee collector address for protocol fee collection
 - `swapper_`: Swapper contract for cross-asset rebalancing
 - `yieldDistributor_`: YieldDistributor contract for yield distribution
@@ -325,7 +325,7 @@ function initialize(
 
 ### share() → address
 
-**Description**: Returns the address of the MetaShare contract
+**Description**: Returns the address of the GenericShare contract
 
 **Access Control**: External view function
 
@@ -932,9 +932,9 @@ function initialize(
 ### Deployment Checklist
 - [ ] Deploy Controller implementation contract
 - [ ] Deploy proxy
-- [ ] Deploy and configure MetaShare contract
+- [ ] Deploy and configure GenericShare contract
 - [ ] Deploy swapper and yield distributor contracts
-- [ ] Initialize proxy with admin, MetaShare, fee collector, swapper, and yield distributor
+- [ ] Initialize proxy with admin, GenericShare, fee collector, swapper, and yield distributor
 - [ ] Configure admin roles and permissions:
   - [ ] Set DEFAULT_ADMIN_ROLE (root admin)
   - [ ] Grant VAULT_MANAGER_ROLE to vault management addresses
@@ -967,7 +967,7 @@ function initialize(
 - Price feed oracles (as data sources)
 
 ### Dependencies
-- MetaShare contract for share token minting/burning
+- GenericShare contract for share token minting/burning
 - Vault contracts implementing IControlledVault for asset management
 - Price feed contracts (Chainlink-compatible) for asset pricing
 - Swapper contracts for cross-asset rebalancing

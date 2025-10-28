@@ -9,7 +9,7 @@ import {
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
-import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IGenericShare } from "../interfaces/IGenericShare.sol";
 
 /**
  * @title BaseController
@@ -52,7 +52,7 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Share token contract for controlled vaults
      * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
      */
-    IMetaShare internal _share;
+    IGenericShare internal _share;
 
     /**
      * @notice Configuration structure for asset price feeds

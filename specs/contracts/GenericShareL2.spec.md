@@ -1,9 +1,9 @@
-# Contract Specification: MetaShareL2
+# Contract Specification: GenericShareL2
 
 ## 1. Overview
 
 ### Purpose
-MetaShareL2 is a Layer 2 mirror of the MetaShare token with minting capabilities and interface support detection. It extends ERC20Mintable to provide a mintable ERC20 token that serves as a cross-chain representation of the MetaShare token deployed on Mainnet. The coordinator address receives mint/burn privileges upon deployment, enabling controlled token operations for bridging and coordination with the main protocol.
+GenericShareL2 is a Layer 2 mirror of the GenericShare token with minting capabilities and interface support detection. It extends ERC20Mintable to provide a mintable ERC20 token that serves as a cross-chain representation of the GenericShare token deployed on Mainnet. The coordinator address receives mint/burn privileges upon deployment, enabling controlled token operations for bridging and coordination with the main protocol.
 
 ### Key Features
 - [x] ERC20 compliance for standard token operations
@@ -24,7 +24,7 @@ ERC20Mintable
     ↑ inherits
 IERC20Mintable, IERC165
     ↑ implements
-MetaShareL2
+GenericShareL2
 ```
 
 ### External Dependencies
@@ -45,7 +45,7 @@ MetaShareL2
 ## 3. Interface Definition
 
 ```solidity
-interface IMetaShareL2 {
+interface IGenericShareL2 {
     // Events (inherited from ERC20Mintable/IERC20Mintable)
     event Mint(address indexed to, uint256 amount);
     event Burn(address indexed from, uint256 amount);
@@ -125,7 +125,7 @@ bytes4 private constant INTERFACE_ID_ERC20 = 0x36372b07;
 constructor(address coordinator, string memory name, string memory symbol)
 ```
 
-**Description**: Initializes the MetaShareL2 token with metadata and sets the coordinator as owner
+**Description**: Initializes the GenericShareL2 token with metadata and sets the coordinator as owner
 
 **Parameters**:
 - `coordinator`: Address to be set as the owner (typically a cross-chain coordinator contract)
@@ -147,7 +147,7 @@ constructor(address coordinator, string memory name, string memory symbol)
 
 ### mint(address to, uint256 amount)
 
-**Description**: Mints new MetaShareL2 tokens to the specified address, increasing total supply
+**Description**: Mints new GenericShareL2 tokens to the specified address, increasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
 

@@ -7,15 +7,15 @@ import { IERC165 } from "@openzeppelin/contracts/utils/introspection/IERC165.sol
 import { ERC20Mintable } from "./ERC20Mintable.sol";
 
 /**
- * @title MetaShareL2
- * @notice A Layer 2 mirror of the MetaShare token with minting capabilities and interface support detection
+ * @title GenericShareL2
+ * @notice A Layer 2 mirror of the GenericShare token with minting capabilities and interface support detection
  * @dev This contract extends ERC20Mintable to provide a mintable ERC20 token that serves as a mirror
- * of the MetaShare token deployed on other chains. It includes interface support checking for IERC165 and IERC20
+ * of the GenericShare token deployed on other chains. It includes interface support checking for IERC165 and IERC20
  * standards. The coordinator address receives mint/burn privileges upon deployment.
  */
-contract MetaShareL2 is ERC20Mintable {
+contract GenericShareL2 is ERC20Mintable {
     /**
-     * @notice Initializes the MetaShare L2 token with metadata and sets the owner.
+     * @notice Initializes the GenericShare L2 token with metadata and sets the owner.
      * @dev The owner address gets mint/burn privileges.
      * @param coordinator Address to be set as the owner
      * @param name ERC20 token name

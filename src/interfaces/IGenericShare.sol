@@ -5,10 +5,10 @@ import { IERC7575Share } from "./IERC7575Share.sol";
 import { IERC20Mintable } from "./IERC20Mintable.sol";
 
 /**
- * @title IMetaShare Interface
- * @notice Interface for the MetaShare token with controlled minting and burning capabilities.
+ * @title IGenericShare Interface
+ * @notice Interface for the GenericShare token with controlled minting and burning capabilities.
  * @dev This interface extends ERC20 functionality to include administrative functions for token
- * supply management with proper access control. The MetaShare token is an ERC20-compliant token
+ * supply management with proper access control. The GenericShare token is an ERC20-compliant token
  * that serves as a synthetic asset backed by multiple stablecoin vaults.
  *
  * Key Features:
@@ -20,4 +20,4 @@ import { IERC20Mintable } from "./IERC20Mintable.sol";
  * - burn(): Only owner
  * - ERC20 operations: All users
  */
-interface IMetaShare is IERC20Mintable, IERC7575Share { }
+interface IGenericShare is IERC20Mintable, IERC7575Share { }
