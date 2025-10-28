@@ -18,12 +18,7 @@ import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
-<<<<<<< HEAD
-    GenericUSD gusd;
-=======
     GenericShare gusd;
-    address feeCollector = makeAddr("feeCollector");
->>>>>>> 1686fc8 (refactor: make GUSD upgradeable whitelabeled share)
     address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
