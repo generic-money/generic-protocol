@@ -49,7 +49,15 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
      * @param symbol_ The symbol for the whitelabeled token (e.g., "GUSD")
      * @param shareToken_ The address of the underlying share token to wrap
      */
-    function _initialize(string memory name_, string memory symbol_, address shareToken_) internal initializer {
+    // forge-lint: disable-next-line(mixed-case-function)
+    function __WhitelabeledShare_init(
+        string memory name_,
+        string memory symbol_,
+        address shareToken_
+    )
+        internal
+        onlyInitializing
+    {
         __ERC20_init(name_, symbol_);
         __ERC20Permit_init(name_);
         shareToken = shareToken_;

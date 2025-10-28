@@ -15,6 +15,6 @@ import { WhitelabeledShareUpgradeable } from "./whitelabels/WhitelabeledShareUpg
  */
 contract GenericUSD is WhitelabeledShareUpgradeable {
     function initialize(address shareToken) external initializer {
-        _initialize("Generic USD", "GUSD", shareToken);
+        __WhitelabeledShare_init("Generic USD", "GUSD", shareToken);
     }
 }
