@@ -3,7 +3,12 @@ pragma solidity 0.8.29;
 
 import { SingleStrategyVault, IERC20, IController, IERC4626 } from "./SingleStrategyVault.sol";
 
-contract MetaVault is SingleStrategyVault {
+/**
+ * @title GenericVault
+ * @notice A vault that utilizes a single strategy for asset management.
+ * @dev Inherits from SingleStrategyVault to provide core vault functionalities.
+ */
+contract GenericVault is SingleStrategyVault {
     string public constant VERSION = "1.0";
 
     constructor(

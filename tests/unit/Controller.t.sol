@@ -10,7 +10,7 @@ import {
     ConfigManager,
     PeripheryManager,
     EmergencyManager,
-    IMetaShare,
+    IGenericShare,
     IYieldDistributor,
     ISwapper
 } from "../../src/controller/Controller.sol";
@@ -26,7 +26,7 @@ abstract contract ControllerTest is Test {
     ControllerHarness controller;
 
     address admin = makeAddr("admin");
-    IMetaShare share = IMetaShare(makeAddr("share"));
+    IGenericShare share = IGenericShare(makeAddr("share"));
     address rewardsCollector = makeAddr("rewardsCollector");
     ISwapper swapper = ISwapper(makeAddr("swapper"));
     IYieldDistributor yieldDistributor = IYieldDistributor(makeAddr("yieldDistributor"));
@@ -123,7 +123,7 @@ contract Controller_Initialize_Test is ControllerTest {
 
     function test_shouldRevert_whenZeroShare() public {
         vm.expectRevert(Controller.Controller_ZeroShare.selector);
-        controller.initialize(admin, IMetaShare(address(0)), rewardsCollector, swapper, yieldDistributor);
+        controller.initialize(admin, IGenericShare(address(0)), rewardsCollector, swapper, yieldDistributor);
     }
 
     function test_shouldInitVaultsLinkedList() public {

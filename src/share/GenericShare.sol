@@ -5,19 +5,19 @@ import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { IERC165 } from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
 import { ERC20Mintable } from "./ERC20Mintable.sol";
-import { IMetaShare, IERC7575Share } from "../interfaces/IMetaShare.sol";
+import { IGenericShare, IERC7575Share } from "../interfaces/IGenericShare.sol";
 import { IController } from "../interfaces/IController.sol";
 
 /**
- * @title MetaShare
+ * @title GenericShare
  * @notice A mintable ERC20 token that represents shares in a multi-asset vault system.
  * @dev This contract extends ERC20Mintable to provide a mintable ERC20 token that adheres to the
  * IERC7575Share interface. It includes functionality to query associated vaults for specific assets.
  * The controller address receives mint/burn privileges upon deployment.
  */
-contract MetaShare is IMetaShare, ERC20Mintable {
+contract GenericShare is IGenericShare, ERC20Mintable {
     /**
-     * @notice Initializes the MetaShare token with metadata and sets the owner.
+     * @notice Initializes the GenericShare token with metadata and sets the owner.
      * @dev The owner address gets mint/burn privileges.
      * @param controller Address to be set as the owner
      * @param name ERC20 token name
