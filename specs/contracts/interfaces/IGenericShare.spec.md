@@ -1,16 +1,16 @@
-# Interface Specification: IMetaShare
+# Interface Specification: IGenericShare
 
 ## 1. Overview
 
 ### Purpose
-The IMetaShare interface defines the external API for the MetaShare token, which is an ERC20-compliant share token with controlled minting and burning capabilities. This interface extends the standard ERC20 functionality and implements the ERC7575Share standard for multi-asset vault systems, along with administrative functions for token supply management with proper access control.
+The IGenericShare interface defines the external API for the GenericShare token, which is an ERC20-compliant share token with controlled minting and burning capabilities. This interface extends the standard ERC20 functionality and implements the ERC7575Share standard for multi-asset vault systems, along with administrative functions for token supply management with proper access control.
 
 ### Key Features
 - ERC20 compliance for standard token operations
 - ERC7575Share compliance for multi-asset vault integration
 - Controlled minting and burning functionality with access control
 - Share token representing proportional claims on multiple underlying assets
-- MetaShare serves as a synthetic asset backed by multiple stablecoin vaults
+- GenericShare serves as a synthetic asset backed by multiple stablecoin vaults
 
 ## 2. Architecture
 
@@ -22,7 +22,7 @@ The IMetaShare interface defines the external API for the MetaShare token, which
 ## 3. Interface Definition
 
 ```solidity
-interface IMetaShare is IERC7575Share {
+interface IGenericShare is IERC7575Share {
     /**
      * @notice Emitted when new tokens are minted to an address.
      * @dev This event is emitted after successful execution of the mint function.
@@ -251,14 +251,14 @@ Standard ERC20 functions:
 
 ### Multi-Asset Vault Integration
 
-The MetaShare token integrates with multiple asset vaults through:
+The GenericShare token integrates with multiple asset vaults through:
 - ERC7575Share interface for vault discovery
 - Proportional claims on underlying assets
 - Synthetic asset representation backed by stablecoin vaults
 
 ### Controller Integration
 
-MetaShare tokens work with controller contracts to:
+GenericShare tokens work with controller contracts to:
 - Manage token supply based on vault asset levels
 - Coordinate minting and burning operations
 - Maintain backing asset ratios
@@ -266,7 +266,7 @@ MetaShare tokens work with controller contracts to:
 ### User Interaction
 
 Users can:
-- Transfer MetaShare tokens using standard ERC20 operations
+- Transfer GenericShare tokens using standard ERC20 operations
 - Query vault addresses for specific assets
 - Hold tokens representing claims on multiple underlying assets
 
@@ -274,7 +274,7 @@ Users can:
 
 ### Synthetic Stablecoin
 
-MetaShare serves as:
+GenericShare serves as:
 - A synthetic asset backed by multiple stablecoin vaults (USDC, USDT, USDS)
 - A unified token representing diversified stablecoin exposure
 - A mechanism for users to gain exposure to multiple assets through a single token

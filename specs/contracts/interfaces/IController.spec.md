@@ -210,7 +210,7 @@ These functions are publicly accessible:
 - Must use appropriate deposit vs redemption pricing
 
 ### Share Token Operations
-- Must integrate with MetaShare contract for minting/burning
+- Must integrate with GenericShare contract for minting/burning
 - Must handle spender authorization for burn operations
 - Must maintain accurate share supply tracking
 

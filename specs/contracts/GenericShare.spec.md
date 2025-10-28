@@ -1,11 +1,11 @@
-# Contract Specification: MetaShare
+# Contract Specification: GenericShare
 
 ## 1. Overview
 
 ### Purpose
-MetaShare is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements controlled minting and burning capabilities with owner-based access control and acts as a central token representing claims against a diversified basket of stablecoin assets managed by various vault strategies.
+GenericShare is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements controlled minting and burning capabilities with owner-based access control and acts as a central token representing claims against a diversified basket of stablecoin assets managed by various vault strategies.
 
-**Note**: This specification covers the main MetaShare contract. A simplified Layer 2 variant (`MetaShareL2`) also exists that inherits only from `ERC20Mintable` without the ERC7575Share functionality or vault discovery capabilities.
+**Note**: This specification covers the main GenericShare contract. A simplified Layer 2 variant (`GenericShareL2`) also exists that inherits only from `ERC20Mintable` without the ERC7575Share functionality or vault discovery capabilities.
 
 ### Key Features
 - [x] ERC20 compliance for standard token operations
@@ -23,13 +23,13 @@ Ownable2Step, ERC20, ERC20Permit
     ↑ inherits
 ERC20Mintable
     ↑ inherits
-IMetaShare, IERC7575Share, IERC20, IERC165
+IGenericShare, IERC7575Share, IERC20, IERC165
     ↑ implements
-MetaShare
+GenericShare
 ```
 
 ### External Dependencies
-- **IMetaShare**: Interface defining minting/burning functionality (extends IERC20Mintable and IERC7575Share)
+- **IGenericShare**: Interface defining minting/burning functionality (extends IERC20Mintable and IERC7575Share)
 - **IERC20Mintable**: Interface for controlled minting/burning functionality
 - **IERC7575Share**: Share token interface for multi-asset vault systems
 - **IController**: Controller interface for vault management
@@ -44,7 +44,7 @@ MetaShare
   - `Ownable2Step` - Secure two-step ownership transfer with access control
   - `ERC20` - Standard fungible token implementation
   - `ERC20Permit` - EIP-2612 permit functionality for gasless approvals
-- `IMetaShare` - Custom interface combining mintable and share functionality
+- `IGenericShare` - Custom interface combining mintable and share functionality
 
 ## 3. State Variables
 
@@ -79,7 +79,7 @@ bytes32 private _TYPE_HASH;                   // EIP-712 type hash
 
 **Description**: Error thrown when attempting to renounce ownership
 
-**Purpose**: MetaShare intentionally disables ownership renunciation to ensure the contract always has an owner for mint/burn access control
+**Purpose**: GenericShare intentionally disables ownership renunciation to ensure the contract always has an owner for mint/burn access control
 
 **When Thrown**: Called when `renounceOwnership()` is invoked
 
@@ -91,7 +91,7 @@ bytes32 private _TYPE_HASH;                   // EIP-712 type hash
 constructor(address controller, string memory name, string memory symbol)
 ```
 
-**Description**: Initializes the MetaShare token with metadata and sets the controller as owner
+**Description**: Initializes the GenericShare token with metadata and sets the controller as owner
 
 **Parameters**:
 - `controller`: Address to be set as the owner (typically the Controller contract)
@@ -118,7 +118,7 @@ constructor(address controller, string memory name, string memory symbol)
 
 ### mint(address to, uint256 amount)
 
-**Description**: Mints new MetaShare tokens to the specified address, increasing total supply
+**Description**: Mints new GenericShare tokens to the specified address, increasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
 
@@ -392,21 +392,21 @@ function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
 
 ### Controller Integration
 
-The MetaShare token is designed to work with a Controller contract:
+The GenericShare token is designed to work with a Controller contract:
 
 ```solidity
-// Controller manages vaults and mints/burns MetaShare tokens
+// Controller manages vaults and mints/burns GenericShare tokens
 contract Controller {
-    MetaShare public metaShare;
+    GenericShare public metaShare;
 
     function deposit(address asset, uint256 amount) external {
         // Handle asset deposit to appropriate vault
-        // Mint MetaShare tokens to user
+        // Mint GenericShare tokens to user
         metaShare.mint(user, shares);
     }
 
     function redeem(uint256 shares) external {
-        // Burn MetaShare tokens from user
+        // Burn GenericShare tokens from user
         metaShare.burn(user, user, shares);
         // Withdraw assets from vaults to user
     }
@@ -415,7 +415,7 @@ contract Controller {
 
 ### Multi-Asset Vault System
 
-MetaShare integrates with ERC7575 vaults:
+GenericShare integrates with ERC7575 vaults:
 
 ```solidity
 // Users query vault addresses for specific assets
@@ -423,14 +423,14 @@ address usdcVault = metaShare.vault(USDC_ADDRESS);
 address usdtVault = metaShare.vault(USDT_ADDRESS);
 
 // Vault addresses are managed by the controller
-// MetaShare delegates vault discovery to controller
+// GenericShare delegates vault discovery to controller
 ```
 
 ### User Interaction Patterns
 
 **Standard Token Operations**:
 ```solidity
-// Users can transfer MetaShare tokens normally
+// Users can transfer GenericShare tokens normally
 metaShare.transfer(recipient, amount);
 metaShare.approve(spender, amount);
 
@@ -458,7 +458,7 @@ address vault = metaShare.vault(assetAddress);
 
 ### Synthetic Stablecoin
 
-MetaShare serves as:
+GenericShare serves as:
 - A unified token backed by multiple stablecoin vaults (USDC, USDT, USDS)
 - A synthetic asset representing diversified stablecoin exposure
 - A mechanism for users to gain exposure to multiple assets through a single token
@@ -466,20 +466,20 @@ MetaShare serves as:
 ### Protocol Token
 
 In the Generic protocol:
-- Users receive MetaShare tokens when depositing assets
-- MetaShare tokens can be redeemed for underlying vault assets
+- Users receive GenericShare tokens when depositing assets
+- GenericShare tokens can be redeemed for underlying vault assets
 - The controller manages the relationship between deposits/withdrawals and token supply
 
 ### Yield-Bearing Asset
 
 Through vault integration:
 - Underlying assets generate yield in various strategies
-- MetaShare token value may appreciate based on vault performance
+- GenericShare token value may appreciate based on vault performance
 - Users maintain exposure to yield while holding a single token
 
 ### Cross-Asset Rebalancing
 
 The controller can:
-- Rebalance assets across vaults without affecting user MetaShare balances
+- Rebalance assets across vaults without affecting user GenericShare balances
 - Optimize yield strategies while maintaining token backing
 - Respond to market conditions through automated rebalancing
