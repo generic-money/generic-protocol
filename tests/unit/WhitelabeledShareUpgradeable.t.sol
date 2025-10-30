@@ -4,6 +4,7 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import { IERC20Metadata, IERC20 } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
 import { IWhitelabeledShare } from "../../src/interfaces/IWhitelabeledShare.sol";
 
@@ -53,7 +54,7 @@ contract WhitelabeledShareUpgradeable_Wrap_Test is WhitelabeledShareUpgradeableT
         );
 
         vm.expectEmit();
-        emit IWhitelabeledShare.Wrapped(caller, owner, amount);
+        emit IWhitelabeledShare.Wrapped(owner, amount);
 
         vm.prank(caller);
         whitelabel.wrap(owner, amount);
@@ -64,6 +65,8 @@ contract WhitelabeledShareUpgradeable_Wrap_Test is WhitelabeledShareUpgradeableT
 
 contract WhitelabeledShareUpgradeable_Unwrap_Test is WhitelabeledShareUpgradeableTest {
     address owner = makeAddr("owner");
+    address recipient = makeAddr("recipient");
+    address spender = makeAddr("spender");
     uint256 initialBalance = 1000e18;
 
     function setUp() public override {
@@ -76,18 +79,43 @@ contract WhitelabeledShareUpgradeable_Unwrap_Test is WhitelabeledShareUpgradeabl
         vm.stopPrank();
     }
 
-    function testFuzz_shouldUnwrapShareTokens(uint256 amount) public {
+    function testFuzz_shouldUnwrapShareTokens_whenCallerIsOwner(uint256 amount) public {
         amount = bound(amount, 0, initialBalance);
 
-        vm.expectCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, owner, amount));
+        vm.expectCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, recipient, amount));
 
         vm.expectEmit();
-        emit IWhitelabeledShare.Unwrapped(owner, amount);
+        emit IWhitelabeledShare.Unwrapped(owner, recipient, amount);
 
         vm.prank(owner);
-        whitelabel.unwrap(amount);
+        whitelabel.unwrap(owner, recipient, amount);
 
         assertEq(whitelabel.balanceOf(owner), initialBalance - amount);
+    }
+
+    function testFuzz_shouldUnwrapShareTokens_whenSpenderIsNotOwner(uint256 amount) public {
+        amount = bound(amount, 0, initialBalance);
+
+        vm.expectCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector, recipient, amount));
+
+        vm.prank(owner);
+        whitelabel.approve(spender, amount);
+
+        vm.expectEmit();
+        emit IWhitelabeledShare.Unwrapped(owner, recipient, amount);
+
+        vm.prank(spender);
+        whitelabel.unwrap(owner, recipient, amount);
+
+        assertEq(whitelabel.balanceOf(owner), initialBalance - amount);
+    }
+
+    function test_shouldRevert_whenSpenderNotApproved() public {
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, spender, 0, initialBalance)
+        );
+        vm.prank(spender);
+        whitelabel.unwrap(owner, recipient, initialBalance);
     }
 }
 

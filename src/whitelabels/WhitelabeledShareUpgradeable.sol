@@ -70,16 +70,17 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
     function wrap(address owner, uint256 amount) external virtual {
         IERC20(shareToken).safeTransferFrom(msg.sender, address(this), amount);
         _mint(owner, amount);
-        emit Wrapped(msg.sender, owner, amount);
+        emit Wrapped(owner, amount);
     }
 
     /**
      * @inheritdoc IWhitelabeledShare
      */
-    function unwrap(uint256 amount) external virtual {
-        _burn(msg.sender, amount);
-        IERC20(shareToken).safeTransfer(msg.sender, amount);
-        emit Unwrapped(msg.sender, amount);
+    function unwrap(address owner, address recipient, uint256 amount) external virtual {
+        _burn(owner, amount);
+        if (msg.sender != owner) _spendAllowance(owner, msg.sender, amount);
+        IERC20(shareToken).safeTransfer(recipient, amount);
+        emit Unwrapped(owner, recipient, amount);
     }
 
     /**
