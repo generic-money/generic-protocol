@@ -54,7 +54,7 @@ contract Deploy is BaseScript {
         address oneInchRouter;
     }
 
-    function run() public {
+    function run() public broadcast() {
         ControllerRoles memory controllerRoles = _controllerRoles();
         ControllerEntities memory controllerEntities = _controllerEntities();
         ControllerOperators memory controllerOperators = _controllerOperators();
@@ -73,8 +73,6 @@ contract Deploy is BaseScript {
             }
         }
         console2.log("Active chain id:", block.chainid);
-
-        _startBroadcast();
 
         // Deploy
         Controller controllerImpl = new Controller();
@@ -146,8 +144,6 @@ contract Deploy is BaseScript {
             controller.grantRole(controller.DEFAULT_ADMIN_ROLE(), finalAdmin);
             controller.revokeRole(controller.DEFAULT_ADMIN_ROLE(), deployer);
         }
-
-        _stopBroadcast();
 
         console2.log("=== Deployment Summary ===");
 
