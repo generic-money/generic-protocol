@@ -64,14 +64,6 @@ contract Deploy is BaseScript {
         address finalAdmin = controllerRoles.admin;
         require(finalAdmin != address(0), "Deploy: admin is zero");
 
-        {
-            string memory rpcUrl = vm.envOr({ name: "ETH_RPC_URL", defaultValue: string("") });
-            if (bytes(rpcUrl).length == 0) {
-                console2.log("RPC URL from env is unset");
-            } else {
-                console2.log("RPC URL from env:", rpcUrl);
-            }
-        }
         console2.log("Active chain id:", block.chainid);
 
         // Deploy
