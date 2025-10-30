@@ -10,8 +10,6 @@ import {
     IGenericShare,
     IBridgeCoordinatorL1Outbound
 } from "../../src/periphery/GenericDepositor.sol";
-import { BridgeMessageCoordinator } from "../../src/bridge/coordinator/BridgeMessageCoordinator.sol";
-import { PredepositCoordinator } from "../../src/bridge/coordinator/PredepositCoordinator.sol";
 import { IERC7575Share } from "../../src/interfaces/IERC7575Share.sol";
 
 abstract contract GenericDepositorTest is Test {
@@ -144,7 +142,9 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
     function test_shouldDepositAndBridgeSuccessfully() public {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector), abi.encode(shares));
         vm.mockCall(
-            bridgeCoordinator, abi.encodeWithSelector(BridgeMessageCoordinator.bridge.selector), abi.encode(messageId)
+            bridgeCoordinator,
+            abi.encodeWithSelector(IBridgeCoordinatorL1Outbound.bridge.selector),
+            abi.encode(messageId)
         );
 
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
@@ -154,7 +154,7 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
         vm.expectCall(
             bridgeCoordinator,
             abi.encodeWithSelector(
-                BridgeMessageCoordinator.bridge.selector,
+                IBridgeCoordinatorL1Outbound.bridge.selector,
                 bridgeType,
                 chainId,
                 user,
@@ -200,7 +200,9 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector), abi.encode(assets));
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.previewMint.selector), abi.encode(assets));
         vm.mockCall(
-            bridgeCoordinator, abi.encodeWithSelector(BridgeMessageCoordinator.bridge.selector), abi.encode(messageId)
+            bridgeCoordinator,
+            abi.encodeWithSelector(IBridgeCoordinatorL1Outbound.bridge.selector),
+            abi.encode(messageId)
         );
 
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
@@ -210,7 +212,7 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
         vm.expectCall(
             bridgeCoordinator,
             abi.encodeWithSelector(
-                BridgeMessageCoordinator.bridge.selector,
+                IBridgeCoordinatorL1Outbound.bridge.selector,
                 bridgeType,
                 chainId,
                 user,
@@ -254,7 +256,7 @@ contract GenericDepositor_DepositAndPredeposit_Test is GenericDepositorTest {
 
     function test_shouldDepositAndBridgeSuccessfully() public {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector), abi.encode(shares));
-        vm.mockCall(bridgeCoordinator, abi.encodeWithSelector(PredepositCoordinator.predeposit.selector), "");
+        vm.mockCall(bridgeCoordinator, abi.encodeWithSelector(IBridgeCoordinatorL1Outbound.predeposit.selector), "");
 
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, vault, assets));
@@ -263,7 +265,7 @@ contract GenericDepositor_DepositAndPredeposit_Test is GenericDepositorTest {
         vm.expectCall(
             bridgeCoordinator,
             abi.encodeWithSelector(
-                PredepositCoordinator.predeposit.selector, chainNickname, user, remoteRecipient, shares
+                IBridgeCoordinatorL1Outbound.predeposit.selector, chainNickname, user, remoteRecipient, shares
             )
         );
 
@@ -300,7 +302,7 @@ contract GenericDepositor_MintAndPredeposit_Test is GenericDepositorTest {
     function test_shouldMintAndBridgeSuccessfully() public {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector), abi.encode(assets));
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.previewMint.selector), abi.encode(assets));
-        vm.mockCall(bridgeCoordinator, abi.encodeWithSelector(PredepositCoordinator.predeposit.selector), "");
+        vm.mockCall(bridgeCoordinator, abi.encodeWithSelector(IBridgeCoordinatorL1Outbound.predeposit.selector), "");
 
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, vault, assets));
@@ -309,7 +311,7 @@ contract GenericDepositor_MintAndPredeposit_Test is GenericDepositorTest {
         vm.expectCall(
             bridgeCoordinator,
             abi.encodeWithSelector(
-                PredepositCoordinator.predeposit.selector, chainNickname, user, remoteRecipient, shares
+                IBridgeCoordinatorL1Outbound.predeposit.selector, chainNickname, user, remoteRecipient, shares
             )
         );
 
