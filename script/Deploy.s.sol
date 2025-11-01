@@ -35,7 +35,6 @@ contract Deploy is BaseScript {
     struct ControllerEntities {
         address yieldDistributor;
         address rewardsCollector;
-        address feeCollector;
     }
 
     struct ControllerOperators {
@@ -80,7 +79,6 @@ contract Deploy is BaseScript {
         controller.initialize(
             deployer,
             gusd,
-            controllerEntities.feeCollector,
             controllerEntities.rewardsCollector,
             swapper,
             IYieldDistributor(controllerEntities.yieldDistributor)
@@ -164,7 +162,6 @@ contract Deploy is BaseScript {
         console2.log("Vault owner:", controllerOperators.vaultOwner);
 
         console2.log("-- Controller Entities --");
-        console2.log("Fee collector:", controllerEntities.feeCollector);
         console2.log("Rewards collector:", controllerEntities.rewardsCollector);
         console2.log("Yield distributor:", controllerEntities.yieldDistributor);
 
@@ -197,8 +194,7 @@ contract Deploy is BaseScript {
     function _controllerEntities() internal view returns (ControllerEntities memory entities) {
         entities = ControllerEntities({
             yieldDistributor: vm.envAddress("CONTROLLER_YIELD_DISTRIBUTOR"),
-            rewardsCollector: vm.envAddress("CONTROLLER_REWARDS_COLLECTOR"),
-            feeCollector: vm.envAddress("CONTROLLER_FEE_COLLECTOR")
+            rewardsCollector: vm.envAddress("CONTROLLER_REWARDS_COLLECTOR")
         });
     }
 
