@@ -8,9 +8,9 @@ import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import { Controller } from "../src/controller/Controller.sol";
 import { BaseController, IChainlinkAggregatorLike } from "../src/controller/BaseController.sol";
 import { GenericUSD } from "../src/GenericUSD.sol";
-import { MetaVault } from "../src/vault/MetaVault.sol";
+import { GenericVault } from "../src/vault/GenericVault.sol";
 import { IYieldDistributor } from "../src/interfaces/IYieldDistributor.sol";
-import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/OneInchSwapper.sol";
+import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/swapper/OneInchSwapper.sol";
 
 import { BaseScript } from "./Base.s.sol";
 import { console2 } from "forge-std/console2.sol";
@@ -97,13 +97,13 @@ contract Deploy is BaseScript {
             externalAddresses.usdt, IChainlinkAggregatorLike(externalAddresses.usdtPriceFeed), 86_400 seconds
         );
 
-        MetaVault usdcVault = new MetaVault(
+        GenericVault usdcVault = new GenericVault(
             IERC20(externalAddresses.usdc),
             controller,
             IERC4626(externalAddresses.usdcStrategy),
             controllerOperators.vaultOwner
         );
-        MetaVault usdtVault = new MetaVault(
+        GenericVault usdtVault = new GenericVault(
             IERC20(externalAddresses.usdt),
             controller,
             IERC4626(externalAddresses.usdtStrategy),
