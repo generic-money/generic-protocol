@@ -54,7 +54,7 @@ contract Deploy is BaseScript {
         address oneInchRouter;
     }
 
-    function run() public broadcast() {
+    function run() public broadcast {
         ControllerRoles memory controllerRoles = _controllerRoles();
         ControllerEntities memory controllerEntities = _controllerEntities();
         ControllerOperators memory controllerOperators = _controllerOperators();
