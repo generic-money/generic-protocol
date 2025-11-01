@@ -14,7 +14,7 @@ import { EmergencyManager } from "./EmergencyManager.sol";
 import { ConfigManager } from "./ConfigManager.sol";
 import { RewardsManager } from "./RewardsManager.sol";
 import { IController } from "../interfaces/IController.sol";
-import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IGenericShare } from "../interfaces/IGenericShare.sol";
 
 /**
  * @title Controller
@@ -108,16 +108,14 @@ contract Controller is
      * @notice Initializes the Controller with required parameters
      * @dev Can only be called once due to initializer modifier. Reverts if admin or share address is zero.
      * @param admin Address that will receive admin role for access control
-     * @param share_ MetaShare contract instance of protocol shares
-     * @param feeCollector_ Address that will collect protocol fees
+     * @param share_ GenericShare contract instance of protocol shares
      * @param rewardsCollector_ Address that will collect rewards from yield optimization
      * @param swapper_ Swapper contract for token exchanges
      * @param yieldDistributor_ Contract for distributing yield to stakeholders
      */
     function initialize(
         address admin,
-        IMetaShare share_,
-        address feeCollector_,
+        IGenericShare share_,
         address rewardsCollector_,
         ISwapper swapper_,
         IYieldDistributor yieldDistributor_
@@ -133,7 +131,7 @@ contract Controller is
 
         __PriceFeedManager_init();
         __VaultManager_init();
-        __ConfigManager_init(feeCollector_, rewardsCollector_);
+        __ConfigManager_init(rewardsCollector_);
         __PeripheryManager_init(swapper_, yieldDistributor_);
         __RebalancingManager_init();
         __YieldManager_init();
@@ -142,7 +140,7 @@ contract Controller is
     }
 
     /**
-     * @notice Returns the address of the MetaShare contract
+     * @notice Returns the address of the GenericShare contract
      * @return The address of the share token contract
      */
     function share() external view returns (address) {

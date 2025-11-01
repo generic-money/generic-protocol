@@ -3,15 +3,15 @@
 ## 1. Overview
 
 ### Purpose
-The Controller is the central coordination hub of the protocol, implementing core business logic for asset-to-share conversion and protocol operations. It provides a modular architecture with specialized manager contracts handling different aspects like price feeds, vault management, fee collection, and yield distribution. The Controller is called by vault contracts to perform conversion calculations and share token operations, while vaults handle actual asset transfers.
+The Controller is the central coordination hub of the protocol, implementing core business logic for asset-to-share conversion and protocol operations. It provides a modular architecture with specialized manager contracts handling different aspects like price feeds, vault management, and yield distribution. The Controller is called by vault contracts to perform conversion calculations and share token operations, while vaults handle actual asset transfers.
 
 ### Key Features
 - [x] Modular architecture with specialized manager contracts
 - [x] Asset-to-share conversion logic with dynamic pricing
-- [x] Share token (MetaShare) minting and burning operations
+- [x] Share token (GenericShare) minting and burning operations
 - [x] Price feed management with staleness protection
 - [x] Vault registration and settings management with linked list storage
-- [x] Protocol configuration management (fees, safety buffer, slippage limits)
+- [x] Protocol configuration management (safety buffer, slippage limits, rewards)
 - [x] Emergency pause functionality for protocol protection
 - [x] Cross-asset rebalancing coordination with slippage protection
 - [x] Yield distribution management with safety buffer deduction
@@ -29,7 +29,7 @@ Controller (implementation inheriting from multiple managers)
     ↑
 ├── PriceFeedManager (price oracle management)
 ├── VaultManager (vault registration and management)
-├── ConfigManager (protocol configuration including fees and slippage limits)
+├── ConfigManager (protocol configuration including safety buffer, slippage limits, and rewards)
 ├── PeripheryManager (swapper and yield distributor integration)
 ├── RebalancingManager (cross-vault rebalancing with slippage protection)
 ├── AccountingLogic (asset-to-share conversion logic)
@@ -45,7 +45,7 @@ BaseController (shared state variables and access control)
 ```
 
 ### External Dependencies
-- **IMetaShare**: Share token contract for minting/burning operations
+- **IGenericShare**: Share token contract for minting/burning operations
 - **IControlledVault**: Vault contracts managing individual collateral assets (ERC7575-compliant)
 - **ISwapper**: Cross-asset swapping for rebalancing operations
 - **IYieldDistributor**: Cross-chain yield distribution to L2 networks
@@ -58,7 +58,7 @@ The Controller uses a modular architecture with multiple manager contracts:
 - `IController` - Core controller operations interface
 - `PriceFeedManager` - Asset price feed management
 - `VaultManager` - Vault registration, removal, and settings management
-- `ConfigManager` - Protocol configuration including fees, safety buffer, and slippage limits
+- `ConfigManager` - Protocol configuration including safety buffer, slippage limits, and rewards management
 - `PeripheryManager` - Integration with swapper and yield distributor
 - `RebalancingManager` - Cross-vault asset rebalancing with slippage protection
 - `AccountingLogic` - Asset-to-share conversion calculations
@@ -89,7 +89,7 @@ The Controller implements the `IController` interface which defines the core fun
 // BaseController inherited state
 bool public paused;                      // Emergency pause state
 bool public skipNextRebalanceSafetyBufferCheck; // Flag to skip safety buffer check on next rebalance
-IMetaShare internal _share;              // Share token contract
+IGenericShare internal _share;              // Share token contract
 
 // Price feed management
 mapping(address asset => PriceFeed) public priceFeeds; // Asset price feeds
@@ -101,8 +101,8 @@ mapping(address vault => address nextVault) internal _vaults; // Linked list of 
 uint8 internal _vaultsCount;             // Total number of registered vaults
 
 // Configuration management
-uint16 public protocolFee;               // Protocol fee in basis points
-address public feeCollector;             // Fee collection address
+address public rewardsCollector;         // Address that collects rewards from yield optimization
+mapping(address => bool) public isRewardAsset; // Mapping of tokens approved as reward assets
 uint256 public safetyBufferYieldDeduction; // Safety buffer deducted from yield
 uint16 public maxProtocolRebalanceSlippage; // Maximum slippage for rebalancing (basis points)
 
@@ -127,9 +127,6 @@ struct VaultSettings {
 // Base constants
 uint256 public constant MAX_BPS = 10_000;           // 100% in basis points
 address public constant SENTINEL_VAULTS = address(0x1); // Linked list sentinel
-
-// Fee management constants
-uint256 public constant MAX_PROTOCOL_FEE = 3000;    // 30% maximum protocol fee
 
 // Price feed management constants
 uint256 public constant HEARTBEAT_BUFFER = 1 minutes; // Price feed heartbeat buffer
@@ -161,8 +158,8 @@ bytes32 public constant DEFAULT_ADMIN_ROLE = bytes32(0); // Root admin role from
 ```solidity
 function initialize(
     address admin,
-    IMetaShare share_,
-    address feeCollector_,
+    IGenericShare share_,
+    address rewardsCollector_,
     ISwapper swapper_,
     IYieldDistributor yieldDistributor_
 ) external initializer
@@ -172,8 +169,8 @@ function initialize(
 
 **Parameters**:
 - `admin`: Admin address that will receive DEFAULT_ADMIN_ROLE
-- `share_`: MetaShare contract instance for share token operations
-- `feeCollector_`: Fee collector address for protocol fee collection
+- `share_`: GenericShare contract instance for share token operations
+- `rewardsCollector_`: Address that will collect rewards from yield optimization
 - `swapper_`: Swapper contract for cross-asset rebalancing
 - `yieldDistributor_`: YieldDistributor contract for yield distribution
 
@@ -186,7 +183,7 @@ function initialize(
 - Grants DEFAULT_ADMIN_ROLE to admin
 - Sets share contract reference
 - Initializes all manager components
-- Sets initial fee collector
+- Sets initial rewards collector
 
 ---
 
@@ -325,7 +322,7 @@ function initialize(
 
 ### share() → address
 
-**Description**: Returns the address of the MetaShare contract
+**Description**: Returns the address of the GenericShare contract
 
 **Access Control**: External view function
 
@@ -458,8 +455,7 @@ function initialize(
 1. Calculates total available yield across all vaults
 2. Validates yield exceeds configured safety buffer deduction
 3. Deducts safety buffer from yield amount
-4. Calculates and deducts protocol fees if applicable
-5. Distributes remaining yield via yield distributor
+4. Distributes remaining yield via yield distributor by minting shares
 
 **Revert Conditions**:
 - `Yield_DistributionPaused()`: If share redemption price != mint price
@@ -468,8 +464,7 @@ function initialize(
 - Standard access control and reentrancy reverts
 
 **Events**:
-- Emits `YieldDistributed(yieldDistributor, yield, safetyBufferYieldDeduction)`
-- May emit `FeeCollected(feeCollector, fee)` if protocol fees are collected
+- Emits `YieldDistributed(yieldDistributor, yield)`
 
 ---
 
@@ -583,21 +578,35 @@ function initialize(
 
 ---
 
-### setProtocolFee(uint256 newFee) → void
+### setRewardsCollector(address newRewardsCollector) → void
 
-**Description**: Updates the protocol fee charged on yield generation (max 30%)
+**Description**: Updates the address that receives rewards from yield optimization strategies
 
 **Access Control**: External, only callable by CONFIG_MANAGER_ROLE
 
-**Parameters**: `newFee` - New protocol fee in basis points
+**Parameters**: `newRewardsCollector` - New rewards collector address
+
+**Revert Conditions**:
+- `Config_RewardsCollectorZeroAddress()`: If newRewardsCollector is zero address
+
+**Events**: Emits `RewardsCollectorUpdated(oldRewardsCollector, newRewardsCollector)`
 
 ---
 
-### setFeeCollector(address newFeeCollector) → void
+### setRewardAsset(address asset, bool isReward) → void
 
-**Description**: Updates the address that receives protocol fees
+**Description**: Adds or removes a token as an approved reward asset that can be transferred from vaults
 
 **Access Control**: External, only callable by CONFIG_MANAGER_ROLE
+
+**Parameters**:
+- `asset`: Address of the token to configure as reward asset
+- `isReward`: True to approve as reward asset, false to remove approval
+
+**Revert Conditions**:
+- `Config_RewardAssetZeroAddress()`: If asset is zero address
+
+**Events**: Emits `RewardAssetUpdated(asset, isReward)`
 
 ---
 
@@ -857,7 +866,7 @@ function initialize(
 - Vault: ❌
 
 **Configuration Management (CONFIG_MANAGER_ROLE)**:
-- Config Manager: ✅ (setProtocolFee, setFeeCollector, setSafetyBufferYieldDeduction, setMaxProtocolRebalanceSlippage)
+- Config Manager: ✅ (setRewardsCollector, setRewardAsset, setSafetyBufferYieldDeduction, setMaxProtocolRebalanceSlippage)
 - Admin: ❌ (only grants/revokes roles)
 - User: ❌
 - Vault: ❌
@@ -917,7 +926,7 @@ function initialize(
 7. **Vault Limits Enforcement**: All vault operations respect capacity and proportionality limits
 8. **Emergency State Respect**: Critical operations are properly blocked during emergency pause
 9. **Linked List Integrity**: Vault linked list maintains proper structure and count
-10. **Fee Collection Accuracy**: Protocol fees are calculated and collected correctly
+10. **Safety Buffer Management**: Safety buffer deduction is properly enforced during yield distribution
 
 ## 7. Gas Optimization Notes
 
@@ -932,9 +941,9 @@ function initialize(
 ### Deployment Checklist
 - [ ] Deploy Controller implementation contract
 - [ ] Deploy proxy
-- [ ] Deploy and configure MetaShare contract
+- [ ] Deploy and configure GenericShare contract
 - [ ] Deploy swapper and yield distributor contracts
-- [ ] Initialize proxy with admin, MetaShare, fee collector, swapper, and yield distributor
+- [ ] Initialize proxy with admin, GenericShare, rewards collector, swapper, and yield distributor
 - [ ] Configure admin roles and permissions:
   - [ ] Set DEFAULT_ADMIN_ROLE (root admin)
   - [ ] Grant VAULT_MANAGER_ROLE to vault management addresses
@@ -949,7 +958,7 @@ function initialize(
 - [ ] Deploy and register initial vaults for supported assets
 - [ ] Configure vault settings (capacity, proportionality limits) for each vault
 - [ ] Set main vault designation for each asset
-- [ ] Configure protocol fee settings
+- [ ] Configure rewards collection settings and approved reward assets
 - [ ] Test price feed updates and staleness protection
 - [ ] Test vault registration and settings management
 - [ ] Test asset-to-share conversion logic with various price scenarios
@@ -967,7 +976,7 @@ function initialize(
 - Price feed oracles (as data sources)
 
 ### Dependencies
-- MetaShare contract for share token minting/burning
+- GenericShare contract for share token minting/burning
 - Vault contracts implementing IControlledVault for asset management
 - Price feed contracts (Chainlink-compatible) for asset pricing
 - Swapper contracts for cross-asset rebalancing

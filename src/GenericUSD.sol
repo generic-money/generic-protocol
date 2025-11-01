@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { MetaShare } from "./share/MetaShare.sol";
+import { GenericShare } from "./share/GenericShare.sol";
 
 /**
  * @title Generic USD
@@ -16,6 +16,6 @@ import { MetaShare } from "./share/MetaShare.sol";
  * - Controlled minting and burning functionality with owner access control
  * - Two-step ownership transfer for secure administrative control
  */
-contract GenericUSD is MetaShare {
-    constructor(address controller) MetaShare(controller, "Generic USD", "GUSD") { }
+contract GenericUSD is GenericShare {
+    constructor(address controller) GenericShare(controller, "Generic USD", "GUSD") { }
 }

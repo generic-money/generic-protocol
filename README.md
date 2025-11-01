@@ -22,7 +22,7 @@ Generic Protocol introduces **GUSD** (Generic USD), a stablecoin backed by multi
 
 ```
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Controller    │    │   GenericUSD     │    │   MetaVault     │
+│   Controller    │    │   GenericUSD     │    │   GenericVault  │
 │                 │    │     (GUSD)       │    │  (USDC/USDT/    │
 │ • Price Feeds   │◄──►│                  │◄──►│    USDS)        │
 │ • Vault Mgmt    │    │ • ERC20 Token    │    │                 │
@@ -34,8 +34,8 @@ Generic Protocol introduces **GUSD** (Generic USD), a stablecoin backed by multi
 
 ### Module Structure
 
-- **`src/vault/`**: Vault primitives (`ControlledERC7575Vault`, `SingleStrategyVault`, `MetaVault`)
-- **`src/share/`**: Share logic with ERC4626 supply accounting (`MetaShare.sol`)
+- **`src/vault/`**: Vault primitives (`ControlledERC7575Vault`, `SingleStrategyVault`, `GenericVault`)
+- **`src/share/`**: Share logic with ERC4626 supply accounting (`GenericShare.sol`)
 - **`src/controller/`**: Central controller with modular managers for different protocol aspects
 - **`src/interfaces/`**: Protocol-wide interfaces (`IController`, `IERC7575Vault`, `IERC7575Share`)
 - **`src/utils/`**: Helper utilities for cross-asset math and decimal handling

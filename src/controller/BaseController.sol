@@ -9,7 +9,7 @@ import {
 import { IChainlinkAggregatorLike } from "../interfaces/IChainlinkAggregatorLike.sol";
 import { ISwapper } from "../interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../interfaces/IYieldDistributor.sol";
-import { IMetaShare } from "../interfaces/IMetaShare.sol";
+import { IGenericShare } from "../interfaces/IGenericShare.sol";
 
 /**
  * @title BaseController
@@ -52,7 +52,7 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * @notice Share token contract for controlled vaults
      * @dev Manages the issuance and burning of share tokens representing ownership stakes in controlled vaults
      */
-    IMetaShare internal _share;
+    IGenericShare internal _share;
 
     /**
      * @notice Configuration structure for asset price feeds
@@ -115,19 +115,6 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
      * loss during rebalancing activities across all protocol assets.
      */
     uint16 public maxProtocolRebalanceSlippage;
-
-    /**
-     * @notice Protocol fee charged on yield generation (in basis points)
-     * @dev Fee is deducted from protocol yields before distribution.
-     * Maximum allowable fee is 30% (3000 basis points).
-     */
-    uint16 public protocolFee;
-
-    /**
-     * @notice Address that receives collected protocol fees from yield generation
-     * @dev This address receives fees deducted from protocol yields based on the protocolFee rate.
-     */
-    address public feeCollector;
 
     /**
      * @notice Address that collects rewards generated from yield optimization strategies

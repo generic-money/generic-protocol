@@ -24,10 +24,6 @@ abstract contract YieldManager is BaseController, AccountingLogic {
      * @dev Emitted when yield is distributed to the yield distributor
      */
     event YieldDistributed(address indexed yieldDistributor, uint256 yield);
-    /**
-     * @dev Emitted when protocol fees are collected
-     */
-    event FeeCollected(address indexed feeCollector, uint256 amount);
 
     /**
      * @dev Thrown when yield distribution is paused (share redemption price != mint price)
@@ -60,13 +56,6 @@ abstract contract YieldManager is BaseController, AccountingLogic {
         require(yield > safetyBufferYieldDeduction, Yield_ExcessiveSafetyBuffer());
         yield -= safetyBufferYieldDeduction;
 
-        uint256 fee = yield.mulDiv(protocolFee, MAX_BPS);
-        if (fee > 0) {
-            _share.mint(feeCollector, fee);
-            emit FeeCollected(feeCollector, fee);
-        }
-
-        yield -= fee;
         _share.mint(address(_yieldDistributor), yield);
         emit YieldDistributed(address(_yieldDistributor), yield);
     }
