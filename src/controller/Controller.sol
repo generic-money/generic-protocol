@@ -108,7 +108,7 @@ contract Controller is
      * @notice Initializes the Controller with required parameters
      * @dev Can only be called once due to initializer modifier. Reverts if admin or share address is zero.
      * @param admin Address that will receive admin role for access control
-     * @param share_ GenericShare contract instance of protocol shares
+     * @param share_ The address of protocol shares
      * @param rewardsCollector_ Address that will collect rewards from yield optimization
      * @param swapper_ Swapper contract for token exchanges
      * @param yieldDistributor_ Contract for distributing yield to stakeholders
@@ -140,7 +140,7 @@ contract Controller is
     }
 
     /**
-     * @notice Returns the address of the GenericShare contract
+     * @notice Returns the address of the share token contract
      * @return The address of the share token contract
      */
     function share() external view returns (address) {

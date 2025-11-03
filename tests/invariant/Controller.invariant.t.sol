@@ -7,7 +7,7 @@ import { ISwapper } from "../../src/interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
-import { GenericShare } from "../../src/share/GenericShare.sol";
+import { GenericUnit } from "../../src/share/GenericUnit.sol";
 import { Controller } from "../../src/controller/Controller.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";
@@ -15,7 +15,7 @@ import { ControllerHarness } from "../harness/ControllerHarness.sol";
 contract ControllerHandler is Test {
     ControllerHarness public controller;
 
-    GenericShare public share;
+    GenericUnit public share;
     address public rewardsCollector = makeAddr("rewardsCollector");
     address public swapper = makeAddr("swapper");
     address public yieldDistributor = makeAddr("yieldDistributor");
@@ -64,7 +64,7 @@ contract ControllerHandler is Test {
     constructor() {
         controller = new ControllerHarness();
 
-        share = new GenericShare(address(controller), "Meta Share", "M-SHARE");
+        share = new GenericUnit(address(controller), "Generic Unit", "GU");
 
         // reset the Initializable storage slot to allow usage of deployed instance in tests
         vm.store(address(controller), controller.exposed_initializableStorageSlot(), bytes32(0));

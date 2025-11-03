@@ -6,9 +6,9 @@ import { IERC20Mintable } from "./IERC20Mintable.sol";
 
 /**
  * @title IGenericShare Interface
- * @notice Interface for the GenericShare token with controlled minting and burning capabilities.
+ * @notice Interface for the share token with controlled minting and burning capabilities.
  * @dev This interface extends ERC20 functionality to include administrative functions for token
- * supply management with proper access control. The GenericShare token is an ERC20-compliant token
+ * supply management with proper access control. The share token is an ERC20-compliant token
  * that serves as a synthetic asset backed by multiple stablecoin vaults.
  *
  * Key Features:

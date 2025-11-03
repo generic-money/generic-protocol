@@ -9,15 +9,15 @@ import { IGenericShare, IERC7575Share } from "../interfaces/IGenericShare.sol";
 import { IController } from "../interfaces/IController.sol";
 
 /**
- * @title GenericShare
- * @notice A mintable ERC20 token that represents shares in a multi-asset vault system.
+ * @title GenericUnit
+ * @notice A mintable ERC20 token that represents stable unit within the Generic Protocol.
  * @dev This contract extends ERC20Mintable to provide a mintable ERC20 token that adheres to the
  * IERC7575Share interface. It includes functionality to query associated vaults for specific assets.
  * The controller address receives mint/burn privileges upon deployment.
  */
-contract GenericShare is IGenericShare, ERC20Mintable {
+contract GenericUnit is IGenericShare, ERC20Mintable {
     /**
-     * @notice Initializes the GenericShare token with metadata and sets the owner.
+     * @notice Initializes the GenericUnit token with metadata and sets the owner.
      * @dev The owner address gets mint/burn privileges.
      * @param controller Address to be set as the owner
      * @param name ERC20 token name

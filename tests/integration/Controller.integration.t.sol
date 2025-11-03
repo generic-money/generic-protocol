@@ -7,7 +7,7 @@ import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/trans
 
 import { Controller, RebalancingManager } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
-import { GenericShare } from "../../src/share/GenericShare.sol";
+import { GenericUnit } from "../../src/share/GenericUnit.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 
@@ -18,7 +18,7 @@ import { MockSwapper } from "../helper/MockSwapper.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
-    GenericShare gusd;
+    GenericUnit gusd;
     address rewardsCollector = makeAddr("rewardsCollector");
     address yieldDistributor = makeAddr("yieldDistributor");
 
@@ -40,7 +40,7 @@ abstract contract ControllerIntegrationTest is Test {
 
     function setUp() public virtual {
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
-        gusd = new GenericShare(address(controller), "Generic Share USD", "GS_USD");
+        gusd = new GenericUnit(address(controller), "Generic Unit USD", "GU_USD");
         controller.initialize(address(this), gusd, rewardsCollector, swapper, IYieldDistributor(yieldDistributor));
 
         controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), address(this));
@@ -68,7 +68,7 @@ abstract contract ControllerIntegrationTest is Test {
         vm.stopPrank();
 
         vm.label(address(controller), "Controller");
-        vm.label(address(gusd), "GS_USD");
+        vm.label(address(gusd), "GU_USD");
         vm.label(address(vault1), "Vault1");
         vm.label(address(vault2), "Vault2");
         vm.label(address(strategy1), "Strategy1");
