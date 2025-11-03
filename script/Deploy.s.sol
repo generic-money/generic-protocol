@@ -44,6 +44,10 @@ contract Deploy is BaseScript {
         address vaultOwner;
     }
 
+    struct GenericUsdOperators {
+        address proxyAdmin;
+    }
+
     struct ExternalAddresses {
         address usdc;
         address usdt;
@@ -69,6 +73,7 @@ contract Deploy is BaseScript {
         ControllerRoles memory controllerRoles = _controllerRoles();
         ControllerEntities memory controllerEntities = _controllerEntities();
         ControllerOperators memory controllerOperators = _controllerOperators();
+        GenericUsdOperators memory gusdOperators = _gusdOperators();
         ExternalAddresses memory externalAddresses = _externalAddresses();
         Deployment memory deployment = Deployment({
             controllerImpl: Controller(address(0)),
@@ -114,7 +119,7 @@ contract Deploy is BaseScript {
             address(
                 new TransparentUpgradeableProxy(
                     address(deployment.gusdImpl),
-                    controllerOperators.proxyAdmin,
+                    gusdOperators.proxyAdmin,
                     abi.encodeCall(GenericUSD.initialize, (deployment.share))
                 )
             )
@@ -250,6 +255,10 @@ contract Deploy is BaseScript {
             swapperOwner: vm.envAddress("CONTROLLER_SWAPPER_OWNER"),
             vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
         });
+    }
+
+    function _gusdOperators() internal view returns (GenericUsdOperators memory operators) {
+        operators = GenericUsdOperators({ proxyAdmin: vm.envAddress("GUSD_PROXY_ADMIN") });
     }
 
     function _externalAddresses() internal view returns (ExternalAddresses memory addresses) {
