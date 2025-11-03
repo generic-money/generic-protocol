@@ -16,9 +16,9 @@ import { WhitelabeledUnitUpgradeable, IERC20 } from "./unit/whitelabeled/Whitela
 contract GenericUSD is WhitelabeledUnitUpgradeable {
     /**
      * @notice Initializes the GenericUSD contract with the specified underlying unit token
-     * @param unitToken The address of the underlying unit token to wrap
+     * @param genericUnit The address of the underlying Generic unit token to wrap
      */
-    function initialize(IERC20 unitToken) external initializer {
-        __WhitelabeledUnit_init("Generic USD", "GUSD", unitToken);
+    function initialize(IERC20 genericUnit) external initializer {
+        __WhitelabeledUnit_init("Generic USD", "GUSD", genericUnit);
     }
 }
