@@ -14,6 +14,10 @@ import { WhitelabeledShareUpgradeable } from "./whitelabels/WhitelabeledShareUpg
  * and maintains 1:1 parity with the underlying share token through the wrap/unwrap mechanism.
  */
 contract GenericUSD is WhitelabeledShareUpgradeable {
+    /**
+     * @notice Initializes the GenericUSD contract with the specified underlying share token
+     * @param shareToken The address of the underlying share token to wrap
+     */
     function initialize(address shareToken) external initializer {
         __WhitelabeledShare_init("Generic USD", "GUSD", shareToken);
     }
