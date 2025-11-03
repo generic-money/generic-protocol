@@ -39,7 +39,7 @@ contract WhitelabeledUnitUpgradeable_Initialize_Test is WhitelabeledUnitUpgradea
 
         assertEq(whitelabel.name(), name);
         assertEq(whitelabel.symbol(), symbol);
-        assertEq(whitelabel.unitToken(), unitToken);
+        assertEq(whitelabel.genericUnit(), unitToken);
     }
 }
 

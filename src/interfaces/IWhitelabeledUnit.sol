@@ -47,11 +47,11 @@ interface IWhitelabeledUnit {
     function unwrap(address owner, address recipient, uint256 amount) external;
 
     /**
-     * @notice Returns the address of the underlying unit token that this contract wraps
-     * @dev This is the ERC20 token address of the value units that back the whitelabeled tokens.
+     * @notice Returns the address of the underlying Generic unit token that this contract wraps
+     * @dev This is the ERC20 token address of the Generic units that back the whitelabeled tokens.
      * The underlying token typically represents claims on protocol vault positions and
      * may accrue yield over time through vault strategy operations.
      * @return The contract address of the underlying unit token
      */
-    function unitToken() external view returns (address);
+    function genericUnit() external view returns (address);
 }
