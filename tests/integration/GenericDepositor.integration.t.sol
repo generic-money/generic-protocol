@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
 import { GenericDepositor } from "../../src/periphery/GenericDepositor.sol";
-import { GenericUnit } from "../../src/share/GenericUnit.sol";
+import { GenericUnit } from "../../src/unit/GenericUnit.sol";
 import { Controller } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";

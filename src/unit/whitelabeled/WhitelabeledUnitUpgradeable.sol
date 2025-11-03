@@ -8,7 +8,7 @@ import {
     ERC20PermitUpgradeable
 } from "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20PermitUpgradeable.sol";
 
-import { IWhitelabeledUnit } from "../interfaces/IWhitelabeledUnit.sol";
+import { IWhitelabeledUnit } from "../../interfaces/IWhitelabeledUnit.sol";
 
 /**
  * @title WhitelabeledUnitUpgradeable

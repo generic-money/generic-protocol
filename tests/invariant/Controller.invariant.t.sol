@@ -7,7 +7,7 @@ import { ISwapper } from "../../src/interfaces/ISwapper.sol";
 import { IYieldDistributor } from "../../src/interfaces/IYieldDistributor.sol";
 import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
 import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
-import { GenericUnit } from "../../src/share/GenericUnit.sol";
+import { GenericUnit } from "../../src/unit/GenericUnit.sol";
 import { Controller } from "../../src/controller/Controller.sol";
 
 import { ControllerHarness } from "../harness/ControllerHarness.sol";

@@ -8,7 +8,7 @@ import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import { Controller } from "../src/controller/Controller.sol";
 import { BaseController, IChainlinkAggregatorLike } from "../src/controller/BaseController.sol";
 import { GenericUSD } from "../src/GenericUSD.sol";
-import { GenericUnit } from "../src/share/GenericUnit.sol";
+import { GenericUnit } from "../src/unit/GenericUnit.sol";
 import { GenericVault } from "../src/vault/GenericVault.sol";
 import { IYieldDistributor } from "../src/interfaces/IYieldDistributor.sol";
 import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/swapper/OneInchSwapper.sol";
