@@ -7,11 +7,11 @@ import {
 } from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import { YieldManager } from "../../src/controller/YieldManager.sol";
-import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
+import { YieldManager } from "../../../src/controller/YieldManager.sol";
+import { IERC20Mintable } from "../../../src/interfaces/IERC20Mintable.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
-import { ReentrancySpy } from "../helper/ReentrancySpy.sol";
+import { ReentrancySpy } from "../../helper/ReentrancySpy.sol";
 
 abstract contract Controller_YieldManager_Test is ControllerTest {
     address manager = makeAddr("manager");

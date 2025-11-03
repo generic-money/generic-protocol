@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { ConfigManager } from "../../src/controller/ConfigManager.sol";
+import { ConfigManager } from "../../../src/controller/ConfigManager.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 

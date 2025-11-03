@@ -3,8 +3,8 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { PriceFeedManager } from "../../src/controller/PriceFeedManager.sol";
-import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
+import { PriceFeedManager } from "../../../src/controller/PriceFeedManager.sol";
+import { IChainlinkAggregatorLike } from "../../../src/interfaces/IChainlinkAggregatorLike.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 

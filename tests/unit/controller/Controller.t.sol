@@ -13,12 +13,12 @@ import {
     IGenericShare,
     IYieldDistributor,
     ISwapper
-} from "../../src/controller/Controller.sol";
-import { IControlledVault } from "../../src/interfaces/IControlledVault.sol";
-import { IChainlinkAggregatorLike } from "../../src/interfaces/IChainlinkAggregatorLike.sol";
-import { IERC20Mintable } from "../../src/interfaces/IERC20Mintable.sol";
+} from "../../../src/controller/Controller.sol";
+import { IControlledVault } from "../../../src/interfaces/IControlledVault.sol";
+import { IChainlinkAggregatorLike } from "../../../src/interfaces/IChainlinkAggregatorLike.sol";
+import { IERC20Mintable } from "../../../src/interfaces/IERC20Mintable.sol";
 
-import { ControllerHarness } from "../harness/ControllerHarness.sol";
+import { ControllerHarness } from "../../harness/ControllerHarness.sol";
 
 abstract contract ControllerTest is Test {
     uint16 constant MAX_BPS = 10_000;

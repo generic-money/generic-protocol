@@ -6,11 +6,11 @@ import {
     ReentrancyGuardTransientUpgradeable
 } from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardTransientUpgradeable.sol";
 
-import { RebalancingManager, IControlledVault, IERC20 } from "../../src/controller/RebalancingManager.sol";
-import { ISwapper } from "../../src/interfaces/ISwapper.sol";
+import { RebalancingManager, IControlledVault, IERC20 } from "../../../src/controller/RebalancingManager.sol";
+import { ISwapper } from "../../../src/interfaces/ISwapper.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
-import { ReentrancySpy } from "../helper/ReentrancySpy.sol";
+import { ReentrancySpy } from "../../helper/ReentrancySpy.sol";
 
 abstract contract Controller_RebalancingManager_Test is ControllerTest {
     address manager = makeAddr("manager");

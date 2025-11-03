@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { Test } from "forge-std/Test.sol";
 
-import { tryGetAssetDecimals, IERC20, IERC20Metadata } from "../../src/utils/tryGetAssetDecimals.sol";
+import { tryGetAssetDecimals, IERC20, IERC20Metadata } from "../../../src/utils/tryGetAssetDecimals.sol";
 
 contract TryGetAssetDecimalsTest is Test {
     address asset = makeAddr("asset");

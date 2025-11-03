@@ -10,7 +10,7 @@ import {
     IUniswapQuoterLike,
     IDaiUsdsConverter,
     IERC20
-} from "../../src/periphery/swapper/USDSToDAIUniswapV3Swapper.sol";
+} from "../../../../src/periphery/swapper/USDSToDAIUniswapV3Swapper.sol";
 
 abstract contract USDSToDAIUniswapV3SwapperTest is Test {
     USDSToDAIUniswapV3Swapper swapper;
