@@ -8,7 +8,7 @@ import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.
 
 import { IWhitelabeledUnit } from "../../../../src/interfaces/IWhitelabeledUnit.sol";
 
-import { WhitelabeledUnitUpgradeableHarness } from "../harness/WhitelabeledUnitUpgradeableHarness.sol";
+import { WhitelabeledUnitUpgradeableHarness } from "../../../harness/WhitelabeledUnitUpgradeableHarness.sol";
 
 abstract contract WhitelabeledUnitUpgradeableTest is Test {
     WhitelabeledUnitUpgradeableHarness whitelabel;
