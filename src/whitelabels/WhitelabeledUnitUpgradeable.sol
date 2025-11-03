@@ -8,30 +8,30 @@ import {
     ERC20PermitUpgradeable
 } from "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20PermitUpgradeable.sol";
 
-import { IWhitelabeledShare } from "../interfaces/IWhitelabeledShare.sol";
+import { IWhitelabeledUnit } from "../interfaces/IWhitelabeledUnit.sol";
 
 /**
- * @title WhitelabeledShareUpgradeable
- * @notice Upgradeable implementation of a whitelabeled share token that wraps underlying vault shares
- * @dev This contract provides a concrete implementation of the IWhitelabeledShare interface using
- * OpenZeppelin's upgradeable contracts pattern. It enables wrapping of underlying share tokens
+ * @title WhitelabeledUnitUpgradeable
+ * @notice Upgradeable implementation of a whitelabeled unit token that wraps underlying value units
+ * @dev This contract provides a concrete implementation of the IWhitelabeledUnit interface using
+ * OpenZeppelin's upgradeable contracts pattern. It enables wrapping of underlying unit tokens
  * into a branded token with custom name and symbol while maintaining 1:1 conversion mechanics.
  *
  * Key features:
  * - Upgradeable proxy pattern for future enhancements
  * - EIP-2612 permit functionality for gasless approvals via off-chain signatures
- * - 1:1 wrapping and unwrapping of underlying share tokens
+ * - 1:1 wrapping and unwrapping of underlying unit tokens
  * - Safe token transfers using OpenZeppelin's SafeERC20
  * - Event emission for transparent tracking of wrap/unwrap operations
  * - Virtual functions allowing for customization in derived contracts
  */
-contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradeable {
+contract WhitelabeledUnitUpgradeable is IWhitelabeledUnit, ERC20PermitUpgradeable {
     using SafeERC20 for IERC20;
 
     /**
-     * @notice The address of the underlying share token that this contract wraps
+     * @notice The address of the underlying unit token that this contract wraps
      */
-    IERC20 private _shareToken;
+    IERC20 private _unitToken;
 
     /**
      * @notice Contract constructor that disables initializers for the implementation contract
@@ -43,59 +43,59 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
     }
 
     /**
-     * @notice Internal initialization function for setting up the whitelabeled share token
+     * @notice Internal initialization function for setting up the whitelabeled unit token
      * @dev This function initializes the ERC20Permit token with the provided name and symbol,
-     * sets up EIP-2612 permit functionality, and configures the underlying share token address.
+     * sets up EIP-2612 permit functionality, and configures the underlying unit token address.
      * @param name_ The human-readable name for the whitelabeled token (e.g., "Generic USD")
      * @param symbol_ The symbol for the whitelabeled token (e.g., "GUSD")
-     * @param shareToken_ The address of the underlying share token to wrap
+     * @param unitToken_ The address of the underlying unit token to wrap
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function __WhitelabeledShare_init(
+    function __WhitelabeledUnit_init(
         string memory name_,
         string memory symbol_,
-        IERC20 shareToken_
+        IERC20 unitToken_
     )
         internal
         onlyInitializing
     {
         __ERC20_init(name_, symbol_);
         __ERC20Permit_init(name_);
-        _shareToken = shareToken_;
+        _unitToken = unitToken_;
     }
 
     /**
-     * @inheritdoc IWhitelabeledShare
+     * @inheritdoc IWhitelabeledUnit
      */
     function wrap(address owner, uint256 amount) external virtual {
-        _shareToken.safeTransferFrom(msg.sender, address(this), amount);
+        _unitToken.safeTransferFrom(msg.sender, address(this), amount);
         _mint(owner, amount);
         emit Wrapped(owner, amount);
     }
 
     /**
-     * @inheritdoc IWhitelabeledShare
+     * @inheritdoc IWhitelabeledUnit
      */
     function unwrap(address owner, address recipient, uint256 amount) external virtual {
         _burn(owner, amount);
         if (msg.sender != owner) _spendAllowance(owner, msg.sender, amount);
-        _shareToken.safeTransfer(recipient, amount);
+        _unitToken.safeTransfer(recipient, amount);
         emit Unwrapped(owner, recipient, amount);
     }
 
     /**
-     * @inheritdoc IWhitelabeledShare
+     * @inheritdoc IWhitelabeledUnit
      */
-    function shareToken() external view returns (address) {
-        return address(_shareToken);
+    function unitToken() external view returns (address) {
+        return address(_unitToken);
     }
 
     /**
-     * @notice Returns the number of decimals used by the whitelabeled share token
+     * @notice Returns the number of decimals used by the whitelabeled unit token
      * @dev This function overrides the default ERC20 decimals implementation to
-     * match the decimals of the underlying share token, ensuring consistency in value representation.
+     * match the decimals of the underlying unit token, ensuring consistency in value representation.
      */
     function decimals() public view override returns (uint8) {
-        return IERC20Metadata(address(_shareToken)).decimals();
+        return IERC20Metadata(address(_unitToken)).decimals();
     }
 }
