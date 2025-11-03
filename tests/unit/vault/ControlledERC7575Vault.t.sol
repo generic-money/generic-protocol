@@ -12,10 +12,10 @@ import {
     IERC7575Vault,
     IControlledVault,
     ReentrancyGuardTransient
-} from "../../src/vault/ControlledERC7575Vault.sol";
+} from "../../../src/vault/ControlledERC7575Vault.sol";
 
-import { ControlledERC7575VaultHarness as VaultHarness } from "../harness/ControlledERC7575VaultHarness.sol";
-import { ReentrancySpy } from "../helper/ReentrancySpy.sol";
+import { ControlledERC7575VaultHarness as VaultHarness } from "../../harness/ControlledERC7575VaultHarness.sol";
+import { ReentrancySpy } from "../../helper/ReentrancySpy.sol";
 
 abstract contract ControlledERC7575VaultTest is Test {
     VaultHarness vault;

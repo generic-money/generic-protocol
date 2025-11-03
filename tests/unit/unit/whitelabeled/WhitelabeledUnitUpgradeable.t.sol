@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { IERC20Metadata, IERC20 } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import { IWhitelabeledUnit } from "../../src/interfaces/IWhitelabeledUnit.sol";
+import { IWhitelabeledUnit } from "../../../../src/interfaces/IWhitelabeledUnit.sol";
 
 import { WhitelabeledUnitUpgradeableHarness } from "../harness/WhitelabeledUnitUpgradeableHarness.sol";
 

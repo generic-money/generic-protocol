@@ -9,8 +9,8 @@ import {
     IERC7575Vault,
     IGenericShare,
     IBridgeCoordinatorL1Outbound
-} from "../../src/periphery/GenericDepositor.sol";
-import { IERC7575Share } from "../../src/interfaces/IERC7575Share.sol";
+} from "../../../src/periphery/GenericDepositor.sol";
+import { IERC7575Share } from "../../../src/interfaces/IERC7575Share.sol";
 
 abstract contract GenericDepositorTest is Test {
     GenericDepositor depositor;

@@ -3,7 +3,7 @@ pragma solidity 0.8.29;
 
 import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.sol";
 
-import { PeripheryManager, ISwapper, IYieldDistributor } from "../../src/controller/PeripheryManager.sol";
+import { PeripheryManager, ISwapper, IYieldDistributor } from "../../../src/controller/PeripheryManager.sol";
 
 import { ControllerTest } from "./Controller.t.sol";
 

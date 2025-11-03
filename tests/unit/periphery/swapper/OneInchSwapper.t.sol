@@ -8,7 +8,7 @@ import {
     IOneInchAggregationRouterLike,
     IERC20,
     ISwapper
-} from "../../src/periphery/swapper/OneInchSwapper.sol";
+} from "../../../../src/periphery/swapper/OneInchSwapper.sol";
 
 abstract contract OneInchSwapperTest is Test {
     OneInchSwapper swapper;
