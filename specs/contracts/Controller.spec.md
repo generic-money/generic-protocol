@@ -8,7 +8,7 @@ The Controller is the central coordination hub of the protocol, implementing cor
 ### Key Features
 - [x] Modular architecture with specialized manager contracts
 - [x] Asset-to-share conversion logic with dynamic pricing
-- [x] Share token (GenericShare) minting and burning operations
+- [x] Share token (IGenericShare) minting and burning operations
 - [x] Price feed management with staleness protection
 - [x] Vault registration and settings management with linked list storage
 - [x] Protocol configuration management (safety buffer, slippage limits, rewards)
@@ -24,24 +24,24 @@ The Controller is the central coordination hub of the protocol, implementing cor
 ### Contract Hierarchy
 ```
 IController (interface)
-    ↑
-Controller (implementation inheriting from multiple managers)
-    ↑
-├── PriceFeedManager (price oracle management)
-├── VaultManager (vault registration and management)
-├── ConfigManager (protocol configuration including safety buffer, slippage limits, and rewards)
+    ↑ implements
+Controller (multi-inheritance implementation)
+    ↑ inherits from
+├── PriceFeedManager (asset price oracle management)
+├── VaultManager (vault registration and lifecycle management)
+├── ConfigManager (protocol configuration including safety buffer, slippage limits, and rewards settings)
 ├── PeripheryManager (swapper and yield distributor integration)
-├── RebalancingManager (cross-vault rebalancing with slippage protection)
-├── AccountingLogic (asset-to-share conversion logic)
-├── VaultLimitsLogic (capacity and proportionality limits)
-├── YieldManager (yield distribution management)
-├── EmergencyManager (pause functionality)
-└── RewardsManager (rewards processing and claiming)
-    ↑
-BaseController (shared state variables and access control)
-    ↑
-├── AccessControlUpgradeable (role-based access control)
-└── ReentrancyGuardTransientUpgradeable (reentrancy protection)
+├── AccountingLogic (asset-to-share conversion calculations)
+├── RebalancingManager (cross-vault asset rebalancing with slippage protection)
+├── VaultLimitsLogic (vault capacity and proportionality limit enforcement)
+├── YieldManager (yield distribution coordination and management)
+├── EmergencyManager (emergency pause and safety buffer skip functionality)
+└── RewardsManager (rewards processing, claiming, and selling functionality)
+    ↑ all inherit from
+BaseController (shared state variables, constants, and access control foundation)
+    ↑ inherits from
+├── AccessControlUpgradeable (OpenZeppelin role-based access control)
+└── ReentrancyGuardTransientUpgradeable (OpenZeppelin reentrancy protection)
 ```
 
 ### External Dependencies
@@ -169,7 +169,7 @@ function initialize(
 
 **Parameters**:
 - `admin`: Admin address that will receive DEFAULT_ADMIN_ROLE
-- `share_`: GenericShare contract instance for share token operations
+- `share_`: IGenericShare contract instance for share token operations
 - `rewardsCollector_`: Address that will collect rewards from yield optimization
 - `swapper_`: Swapper contract for cross-asset rebalancing
 - `yieldDistributor_`: YieldDistributor contract for yield distribution
@@ -322,7 +322,7 @@ function initialize(
 
 ### share() → address
 
-**Description**: Returns the address of the GenericShare contract
+**Description**: Returns the address of the IGenericShare contract
 
 **Access Control**: External view function
 
@@ -941,9 +941,9 @@ function initialize(
 ### Deployment Checklist
 - [ ] Deploy Controller implementation contract
 - [ ] Deploy proxy
-- [ ] Deploy and configure GenericShare contract
+- [ ] Deploy and configure IGenericShare contract
 - [ ] Deploy swapper and yield distributor contracts
-- [ ] Initialize proxy with admin, GenericShare, rewards collector, swapper, and yield distributor
+- [ ] Initialize proxy with admin, IGenericShare, rewards collector, swapper, and yield distributor
 - [ ] Configure admin roles and permissions:
   - [ ] Set DEFAULT_ADMIN_ROLE (root admin)
   - [ ] Grant VAULT_MANAGER_ROLE to vault management addresses
@@ -976,7 +976,7 @@ function initialize(
 - Price feed oracles (as data sources)
 
 ### Dependencies
-- GenericShare contract for share token minting/burning
+- IGenericShare contract for share token minting/burning
 - Vault contracts implementing IControlledVault for asset management
 - Price feed contracts (Chainlink-compatible) for asset pricing
 - Swapper contracts for cross-asset rebalancing

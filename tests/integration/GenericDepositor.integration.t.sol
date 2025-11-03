@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { TransparentUpgradeableProxy } from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 
 import { GenericDepositor } from "../../src/periphery/GenericDepositor.sol";
-import { GenericShare } from "../../src/share/GenericShare.sol";
+import { GenericUnit } from "../../src/unit/GenericUnit.sol";
 import { Controller } from "../../src/controller/Controller.sol";
 import { BaseController } from "../../src/controller/BaseController.sol";
 import { SingleStrategyVault } from "../../src/vault/SingleStrategyVault.sol";
@@ -20,7 +20,7 @@ import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
 
 abstract contract GenericDepositorIntegrationTest is Test {
     GenericDepositor depositor;
-    GenericShare gusd;
+    GenericUnit gusd;
     Controller controller;
     SingleStrategyVault vault;
 
@@ -48,7 +48,7 @@ abstract contract GenericDepositorIntegrationTest is Test {
         strategy = new MockStrategy(asset);
 
         controller = Controller(address(new TransparentUpgradeableProxy(address(new Controller()), address(this), "")));
-        gusd = new GenericShare(address(controller), "Generic USD", "GUSD");
+        gusd = new GenericUnit(address(controller), "Generic USD", "GUSD");
         controller.initialize(
             address(this), gusd, rewardsCollector, ISwapper(swapper), IYieldDistributor(yieldDistributor)
         );

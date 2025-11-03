@@ -6,7 +6,7 @@ import { Test } from "forge-std/Test.sol";
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { ERC20Mintable, IERC20Mintable } from "../../../src/share/ERC20Mintable.sol";
+import { ERC20Mintable, IERC20Mintable } from "../../../src/unit/ERC20Mintable.sol";
 
 abstract contract ERC20MintableTest is Test {
     ERC20Mintable token;

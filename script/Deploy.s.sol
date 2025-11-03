@@ -8,7 +8,7 @@ import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import { Controller } from "../src/controller/Controller.sol";
 import { BaseController, IChainlinkAggregatorLike } from "../src/controller/BaseController.sol";
 import { GenericUSD } from "../src/GenericUSD.sol";
-import { GenericShare } from "../src/share/GenericShare.sol";
+import { GenericUnit } from "../src/unit/GenericUnit.sol";
 import { GenericVault } from "../src/vault/GenericVault.sol";
 import { IYieldDistributor } from "../src/interfaces/IYieldDistributor.sol";
 import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/swapper/OneInchSwapper.sol";
@@ -61,7 +61,7 @@ contract Deploy is BaseScript {
     struct Deployment {
         Controller controllerImpl;
         Controller controller;
-        GenericShare share;
+        GenericUnit gunit;
         GenericUSD gusdImpl;
         GenericUSD gusd;
         OneInchSwapper swapper;
@@ -78,7 +78,7 @@ contract Deploy is BaseScript {
         Deployment memory deployment = Deployment({
             controllerImpl: Controller(address(0)),
             controller: Controller(address(0)),
-            share: GenericShare(address(0)),
+            gunit: GenericUnit(address(0)),
             gusdImpl: GenericUSD(address(0)),
             gusd: GenericUSD(address(0)),
             swapper: OneInchSwapper(address(0)),
@@ -99,7 +99,7 @@ contract Deploy is BaseScript {
                 new TransparentUpgradeableProxy(address(deployment.controllerImpl), controllerOperators.proxyAdmin, "")
             )
         );
-        deployment.share = new GenericShare(address(deployment.controller), "Generic Share USD", "GS_USD");
+        deployment.gunit = new GenericUnit(address(deployment.controller), "Generic Unit USD", "GU_USD");
 
         deployment.swapper = new OneInchSwapper(
             controllerOperators.swapperOwner, IOneInchAggregationRouterLike(externalAddresses.oneInchRouter)
@@ -108,7 +108,7 @@ contract Deploy is BaseScript {
         deployment.controller
             .initialize(
                 deployer,
-                deployment.share,
+                deployment.gunit,
                 controllerEntities.rewardsCollector,
                 deployment.swapper,
                 IYieldDistributor(controllerEntities.yieldDistributor)
@@ -120,7 +120,7 @@ contract Deploy is BaseScript {
                 new TransparentUpgradeableProxy(
                     address(deployment.gusdImpl),
                     gusdOperators.proxyAdmin,
-                    abi.encodeCall(GenericUSD.initialize, (deployment.share))
+                    abi.encodeCall(GenericUSD.initialize, (deployment.gunit))
                 )
             )
         );
@@ -189,7 +189,7 @@ contract Deploy is BaseScript {
         console2.log("-- Controller Components --");
         console2.log("Controller impl:", address(deployment.controllerImpl));
         console2.log("Controller proxy:", address(deployment.controller));
-        console2.log("Generic Share token:", address(deployment.share));
+        console2.log("Generic Unit token:", address(deployment.gunit));
         console2.log("GUSD token impl:", address(deployment.gusdImpl));
         console2.log("GUSD token:", address(deployment.gusd));
         console2.log("OneInch swapper:", address(deployment.swapper));

@@ -1,9 +1,9 @@
-# Contract Specification: GenericShareL2
+# Contract Specification: GenericUnitL2
 
 ## 1. Overview
 
 ### Purpose
-GenericShareL2 is a Layer 2 mirror of the GenericShare token with minting capabilities and interface support detection. It extends ERC20Mintable to provide a mintable ERC20 token that serves as a cross-chain representation of the GenericShare token deployed on Mainnet. The coordinator address receives mint/burn privileges upon deployment, enabling controlled token operations for bridging and coordination with the main protocol.
+GenericUnitL2 is a Layer 2 mirror of the GenericUnit token with minting capabilities and interface support detection. It extends ERC20Mintable to provide a mintable ERC20 token that serves as a mirror of the GenericUnit token deployed on other chains. The coordinator address receives mint/burn privileges upon deployment, enabling controlled token operations for bridging and coordination with the main protocol.
 
 ### Key Features
 - [x] ERC20 compliance for standard token operations
@@ -24,7 +24,7 @@ ERC20Mintable
     ↑ inherits
 IERC20Mintable, IERC165
     ↑ implements
-GenericShareL2
+GenericUnitL2
 ```
 
 ### External Dependencies
@@ -45,7 +45,7 @@ GenericShareL2
 ## 3. Interface Definition
 
 ```solidity
-interface IGenericShareL2 {
+interface IGenericUnitL2 {
     // Events (inherited from ERC20Mintable/IERC20Mintable)
     event Mint(address indexed to, uint256 amount);
     event Burn(address indexed from, uint256 amount);
@@ -125,12 +125,12 @@ bytes4 private constant INTERFACE_ID_ERC20 = 0x36372b07;
 constructor(address coordinator, string memory name, string memory symbol)
 ```
 
-**Description**: Initializes the GenericShareL2 token with metadata and sets the coordinator as owner
+**Description**: Initializes the GenericUnitL2 token with metadata and sets the coordinator as owner
 
 **Parameters**:
 - `coordinator`: Address to be set as the owner (typically a cross-chain coordinator contract)
-- `name`: Token name (e.g., "Meta Share L2")
-- `symbol`: Token symbol (e.g., "META")
+- `name`: Token name (e.g., "Generic Unit L2")
+- `symbol`: Token symbol (e.g., "GEN")
 
 **Validation**:
 - `coordinator` cannot be the zero address (enforced by Ownable constructor)
@@ -147,7 +147,7 @@ constructor(address coordinator, string memory name, string memory symbol)
 
 ### mint(address to, uint256 amount)
 
-**Description**: Mints new GenericShareL2 tokens to the specified address, increasing total supply
+**Description**: Mints new GenericUnitL2 tokens to the specified address, increasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
 
