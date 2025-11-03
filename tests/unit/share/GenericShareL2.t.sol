@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
-import { GenericShareL2 } from "../../src/share/GenericShareL2.sol";
+import { GenericShareL2 } from "../../../src/share/GenericShareL2.sol";
 
 abstract contract GenericShareL2Test is Test {
     GenericShareL2 share;

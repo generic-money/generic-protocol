@@ -6,9 +6,9 @@ import { Test } from "forge-std/Test.sol";
 import { IERC20Metadata, IERC20 } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-import { IWhitelabeledShare } from "../../src/interfaces/IWhitelabeledShare.sol";
+import { IWhitelabeledShare } from "../../../src/interfaces/IWhitelabeledShare.sol";
 
-import { WhitelabeledShareUpgradeableHarness } from "../harness/WhitelabeledShareUpgradeableHarness.sol";
+import { WhitelabeledShareUpgradeableHarness } from "../../harness/WhitelabeledShareUpgradeableHarness.sol";
 
 abstract contract WhitelabeledShareUpgradeableTest is Test {
     WhitelabeledShareUpgradeableHarness whitelabel;

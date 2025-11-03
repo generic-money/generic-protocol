@@ -9,7 +9,7 @@ import {
     IUniswapQuoterLike,
     IERC20,
     ISwapper
-} from "../../src/periphery/swapper/UniswapV3Swapper.sol";
+} from "../../../../src/periphery/swapper/UniswapV3Swapper.sol";
 
 abstract contract UniswapV3SwapperTest is Test {
     UniswapV3Swapper swapper;
