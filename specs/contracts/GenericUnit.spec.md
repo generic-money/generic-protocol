@@ -1,11 +1,11 @@
-# Contract Specification: GenericShare
+# Contract Specification: GenericUnit
 
 ## 1. Overview
 
 ### Purpose
-GenericShare is a synthetic asset backed by multiple stablecoin vaults, serving as the Share contract in the ERC7575 Multi-asset vault standard. It implements controlled minting and burning capabilities with owner-based access control and acts as a central token representing claims against a diversified basket of stablecoin assets managed by various vault strategies.
+GenericUnit is a mintable ERC20 token that represents stable unit within the Generic Protocol. It serves as the Share contract in the ERC7575 Multi-asset vault standard. It implements controlled minting and burning capabilities with owner-based access control and acts as a central token representing claims against a diversified basket of stablecoin assets managed by various vault strategies.
 
-**Note**: This specification covers the main GenericShare contract. A simplified Layer 2 variant (`GenericShareL2`) also exists that inherits only from `ERC20Mintable` without the ERC7575Share functionality or vault discovery capabilities.
+**Note**: This specification covers the main GenericUnit contract. A simplified Layer 2 variant (`GenericUnitL2`) also exists that inherits only from `ERC20Mintable` without the ERC7575Share functionality or vault discovery capabilities.
 
 ### Key Features
 - [x] ERC20 compliance for standard token operations
@@ -25,7 +25,7 @@ ERC20Mintable
     ↑ inherits
 IGenericShare, IERC7575Share, IERC20, IERC165
     ↑ implements
-GenericShare
+GenericUnit
 ```
 
 ### External Dependencies
@@ -79,7 +79,7 @@ bytes32 private _TYPE_HASH;                   // EIP-712 type hash
 
 **Description**: Error thrown when attempting to renounce ownership
 
-**Purpose**: GenericShare intentionally disables ownership renunciation to ensure the contract always has an owner for mint/burn access control
+**Purpose**: GenericUnit intentionally disables ownership renunciation to ensure the contract always has an owner for mint/burn access control
 
 **When Thrown**: Called when `renounceOwnership()` is invoked
 
@@ -91,7 +91,7 @@ bytes32 private _TYPE_HASH;                   // EIP-712 type hash
 constructor(address controller, string memory name, string memory symbol)
 ```
 
-**Description**: Initializes the GenericShare token with metadata and sets the controller as owner
+**Description**: Initializes the GenericUnit token with metadata and sets the controller as owner
 
 **Parameters**:
 - `controller`: Address to be set as the owner (typically the Controller contract)
@@ -118,7 +118,7 @@ constructor(address controller, string memory name, string memory symbol)
 
 ### mint(address to, uint256 amount)
 
-**Description**: Mints new GenericShare tokens to the specified address, increasing total supply
+**Description**: Mints new GenericUnit tokens to the specified address, increasing total supply
 
 **Access Control**: External, only callable by owner (`onlyOwner` modifier)
 
@@ -392,22 +392,22 @@ function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
 
 ### Controller Integration
 
-The GenericShare token is designed to work with a Controller contract:
+The GenericUnit token is designed to work with a Controller contract:
 
 ```solidity
-// Controller manages vaults and mints/burns GenericShare tokens
+// Controller manages vaults and mints/burns GenericUnit tokens
 contract Controller {
-    GenericShare public metaShare;
+    GenericUnit public unitToken;
 
     function deposit(address asset, uint256 amount) external {
         // Handle asset deposit to appropriate vault
-        // Mint GenericShare tokens to user
-        metaShare.mint(user, shares);
+        // Mint GenericUnit tokens to user
+        unitToken.mint(user, shares);
     }
 
     function redeem(uint256 shares) external {
-        // Burn GenericShare tokens from user
-        metaShare.burn(user, user, shares);
+        // Burn GenericUnit tokens from user
+        unitToken.burn(user, user, shares);
         // Withdraw assets from vaults to user
     }
 }
@@ -415,50 +415,50 @@ contract Controller {
 
 ### Multi-Asset Vault System
 
-GenericShare integrates with ERC7575 vaults:
+GenericUnit integrates with ERC7575 vaults:
 
 ```solidity
 // Users query vault addresses for specific assets
-address usdcVault = metaShare.vault(USDC_ADDRESS);
-address usdtVault = metaShare.vault(USDT_ADDRESS);
+address usdcVault = unitToken.vault(USDC_ADDRESS);
+address usdtVault = unitToken.vault(USDT_ADDRESS);
 
 // Vault addresses are managed by the controller
-// GenericShare delegates vault discovery to controller
+// GenericUnit delegates vault discovery to controller
 ```
 
 ### User Interaction Patterns
 
 **Standard Token Operations**:
 ```solidity
-// Users can transfer GenericShare tokens normally
-metaShare.transfer(recipient, amount);
-metaShare.approve(spender, amount);
+// Users can transfer GenericUnit tokens normally
+unitToken.transfer(recipient, amount);
+unitToken.approve(spender, amount);
 
 // Check balances and allowances
-uint256 balance = metaShare.balanceOf(user);
-uint256 allowance = metaShare.allowance(owner, spender);
+uint256 balance = unitToken.balanceOf(user);
+uint256 allowance = unitToken.allowance(owner, spender);
 ```
 
 **Gasless Approvals (EIP-2612)**:
 ```solidity
 // Users can approve spending via signature without gas
-metaShare.permit(owner, spender, amount, deadline, v, r, s);
+unitToken.permit(owner, spender, amount, deadline, v, r, s);
 
 // Check current nonce for permit
-uint256 nonce = metaShare.nonces(owner);
+uint256 nonce = unitToken.nonces(owner);
 ```
 
 **Vault Discovery**:
 ```solidity
 // Find which vault manages a specific asset
-address vault = metaShare.vault(assetAddress);
+address vault = unitToken.vault(assetAddress);
 ```
 
 ## 10. Use Cases
 
 ### Synthetic Stablecoin
 
-GenericShare serves as:
+GenericUnit serves as:
 - A unified token backed by multiple stablecoin vaults (USDC, USDT, USDS)
 - A synthetic asset representing diversified stablecoin exposure
 - A mechanism for users to gain exposure to multiple assets through a single token
@@ -466,20 +466,20 @@ GenericShare serves as:
 ### Protocol Token
 
 In the Generic protocol:
-- Users receive GenericShare tokens when depositing assets
-- GenericShare tokens can be redeemed for underlying vault assets
+- Users receive GenericUnit tokens when depositing assets
+- GenericUnit tokens can be redeemed for underlying vault assets
 - The controller manages the relationship between deposits/withdrawals and token supply
 
 ### Yield-Bearing Asset
 
 Through vault integration:
 - Underlying assets generate yield in various strategies
-- GenericShare token value may appreciate based on vault performance
+- GenericUnit token value may appreciate based on vault performance
 - Users maintain exposure to yield while holding a single token
 
 ### Cross-Asset Rebalancing
 
 The controller can:
-- Rebalance assets across vaults without affecting user GenericShare balances
+- Rebalance assets across vaults without affecting user GenericUnit balances
 - Optimize yield strategies while maintaining token backing
 - Respond to market conditions through automated rebalancing
