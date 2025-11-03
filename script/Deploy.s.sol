@@ -8,6 +8,7 @@ import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import { Controller } from "../src/controller/Controller.sol";
 import { BaseController, IChainlinkAggregatorLike } from "../src/controller/BaseController.sol";
 import { GenericUSD } from "../src/GenericUSD.sol";
+import { GenericShare } from "../src/share/GenericShare.sol";
 import { GenericVault } from "../src/vault/GenericVault.sol";
 import { IYieldDistributor } from "../src/interfaces/IYieldDistributor.sol";
 import { OneInchSwapper, IOneInchAggregationRouterLike } from "../src/periphery/swapper/OneInchSwapper.sol";
@@ -43,6 +44,10 @@ contract Deploy is BaseScript {
         address vaultOwner;
     }
 
+    struct GenericUsdOperators {
+        address proxyAdmin;
+    }
+
     struct ExternalAddresses {
         address usdc;
         address usdt;
@@ -53,11 +58,33 @@ contract Deploy is BaseScript {
         address oneInchRouter;
     }
 
+    struct Deployment {
+        Controller controllerImpl;
+        Controller controller;
+        GenericShare share;
+        GenericUSD gusdImpl;
+        GenericUSD gusd;
+        OneInchSwapper swapper;
+        GenericVault usdcVault;
+        GenericVault usdtVault;
+    }
+
     function run() public broadcast {
         ControllerRoles memory controllerRoles = _controllerRoles();
         ControllerEntities memory controllerEntities = _controllerEntities();
         ControllerOperators memory controllerOperators = _controllerOperators();
+        GenericUsdOperators memory gusdOperators = _gusdOperators();
         ExternalAddresses memory externalAddresses = _externalAddresses();
+        Deployment memory deployment = Deployment({
+            controllerImpl: Controller(address(0)),
+            controller: Controller(address(0)),
+            share: GenericShare(address(0)),
+            gusdImpl: GenericUSD(address(0)),
+            gusd: GenericUSD(address(0)),
+            swapper: OneInchSwapper(address(0)),
+            usdcVault: GenericVault(address(0)),
+            usdtVault: GenericVault(address(0))
+        });
 
         address deployer = broadcaster;
         address finalAdmin = controllerRoles.admin;
@@ -66,86 +93,110 @@ contract Deploy is BaseScript {
         console2.log("Active chain id:", block.chainid);
 
         // Deploy
-        Controller controllerImpl = new Controller();
-        Controller controller = Controller(
-            address(new TransparentUpgradeableProxy(address(controllerImpl), controllerOperators.proxyAdmin, ""))
+        deployment.controllerImpl = new Controller();
+        deployment.controller = Controller(
+            address(
+                new TransparentUpgradeableProxy(address(deployment.controllerImpl), controllerOperators.proxyAdmin, "")
+            )
         );
-        GenericUSD gusd = new GenericUSD(address(controller));
+        deployment.share = new GenericShare(address(deployment.controller), "Generic Share USD", "GS_USD");
 
-        OneInchSwapper swapper = new OneInchSwapper(
+        deployment.swapper = new OneInchSwapper(
             controllerOperators.swapperOwner, IOneInchAggregationRouterLike(externalAddresses.oneInchRouter)
         );
 
-        controller.initialize(
-            deployer,
-            gusd,
-            controllerEntities.rewardsCollector,
-            swapper,
-            IYieldDistributor(controllerEntities.yieldDistributor)
+        deployment.controller
+            .initialize(
+                deployer,
+                deployment.share,
+                controllerEntities.rewardsCollector,
+                deployment.swapper,
+                IYieldDistributor(controllerEntities.yieldDistributor)
+            );
+
+        deployment.gusdImpl = new GenericUSD();
+        deployment.gusd = GenericUSD(
+            address(
+                new TransparentUpgradeableProxy(
+                    address(deployment.gusdImpl),
+                    gusdOperators.proxyAdmin,
+                    abi.encodeCall(GenericUSD.initialize, (deployment.share))
+                )
+            )
         );
 
         // Allow the broadcaster to execute setup actions gated by role checks.
-        controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), deployer);
-        controller.grantRole(controller.VAULT_MANAGER_ROLE(), deployer);
+        deployment.controller.grantRole(deployment.controller.PRICE_FEED_MANAGER_ROLE(), deployer);
+        deployment.controller.grantRole(deployment.controller.VAULT_MANAGER_ROLE(), deployer);
 
-        controller.setPriceFeed(
-            externalAddresses.usdc, IChainlinkAggregatorLike(externalAddresses.usdcPriceFeed), 86_400 seconds
-        );
-        controller.setPriceFeed(
-            externalAddresses.usdt, IChainlinkAggregatorLike(externalAddresses.usdtPriceFeed), 86_400 seconds
-        );
+        deployment.controller
+            .setPriceFeed(
+                externalAddresses.usdc, IChainlinkAggregatorLike(externalAddresses.usdcPriceFeed), 86_400 seconds
+            );
+        deployment.controller
+            .setPriceFeed(
+                externalAddresses.usdt, IChainlinkAggregatorLike(externalAddresses.usdtPriceFeed), 86_400 seconds
+            );
 
-        GenericVault usdcVault = new GenericVault(
+        deployment.usdcVault = new GenericVault(
             IERC20(externalAddresses.usdc),
-            controller,
+            deployment.controller,
             IERC4626(externalAddresses.usdcStrategy),
             controllerOperators.vaultOwner
         );
-        GenericVault usdtVault = new GenericVault(
+        deployment.usdtVault = new GenericVault(
             IERC20(externalAddresses.usdt),
-            controller,
+            deployment.controller,
             IERC4626(externalAddresses.usdtStrategy),
             controllerOperators.vaultOwner
         );
 
-        controller.addVault(address(usdcVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
-        controller.addVault(address(usdtVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
+        deployment.controller
+            .addVault(address(deployment.usdcVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
+        deployment.controller
+            .addVault(address(deployment.usdtVault), BaseController.VaultSettings(1_000_000e18, 0, 10_000), true);
 
         // Setup
         // // Controller
-        controller.grantRole(controller.CONFIG_MANAGER_ROLE(), controllerRoles.configManager);
-        controller.grantRole(controller.EMERGENCY_MANAGER_ROLE(), controllerRoles.emergencyManager);
-        controller.grantRole(controller.PRICE_FEED_MANAGER_ROLE(), controllerRoles.priceFeedManager);
-        controller.grantRole(controller.VAULT_MANAGER_ROLE(), controllerRoles.vaultManager);
-        controller.grantRole(controller.PERIPHERY_MANAGER_ROLE(), controllerRoles.peripheryManager);
-        controller.grantRole(controller.REBALANCING_MANAGER_ROLE(), controllerRoles.rebalancingManager);
-        controller.grantRole(controller.YIELD_MANAGER_ROLE(), controllerRoles.yieldManager);
-        controller.grantRole(controller.REWARDS_MANAGER_ROLE(), controllerRoles.rewardsManager);
+        deployment.controller.grantRole(deployment.controller.CONFIG_MANAGER_ROLE(), controllerRoles.configManager);
+        deployment.controller
+            .grantRole(deployment.controller.EMERGENCY_MANAGER_ROLE(), controllerRoles.emergencyManager);
+        deployment.controller
+            .grantRole(deployment.controller.PRICE_FEED_MANAGER_ROLE(), controllerRoles.priceFeedManager);
+        deployment.controller.grantRole(deployment.controller.VAULT_MANAGER_ROLE(), controllerRoles.vaultManager);
+        deployment.controller
+            .grantRole(deployment.controller.PERIPHERY_MANAGER_ROLE(), controllerRoles.peripheryManager);
+        deployment.controller
+            .grantRole(deployment.controller.REBALANCING_MANAGER_ROLE(), controllerRoles.rebalancingManager);
+        deployment.controller.grantRole(deployment.controller.YIELD_MANAGER_ROLE(), controllerRoles.yieldManager);
+        deployment.controller.grantRole(deployment.controller.REWARDS_MANAGER_ROLE(), controllerRoles.rewardsManager);
 
         if (controllerRoles.priceFeedManager != deployer) {
-            controller.revokeRole(controller.PRICE_FEED_MANAGER_ROLE(), deployer);
+            deployment.controller.revokeRole(deployment.controller.PRICE_FEED_MANAGER_ROLE(), deployer);
         }
 
         if (controllerRoles.vaultManager != deployer) {
-            controller.revokeRole(controller.VAULT_MANAGER_ROLE(), deployer);
+            deployment.controller.revokeRole(deployment.controller.VAULT_MANAGER_ROLE(), deployer);
         }
 
         if (finalAdmin != deployer) {
-            controller.grantRole(controller.DEFAULT_ADMIN_ROLE(), finalAdmin);
-            controller.revokeRole(controller.DEFAULT_ADMIN_ROLE(), deployer);
+            deployment.controller.grantRole(deployment.controller.DEFAULT_ADMIN_ROLE(), finalAdmin);
+            deployment.controller.revokeRole(deployment.controller.DEFAULT_ADMIN_ROLE(), deployer);
         }
 
         console2.log("=== Deployment Summary ===");
 
         console2.log("-- Controller Components --");
-        console2.log("Controller impl:", address(controllerImpl));
-        console2.log("Controller proxy:", address(controller));
-        console2.log("GUSD token:", address(gusd));
-        console2.log("OneInch swapper:", address(swapper));
+        console2.log("Controller impl:", address(deployment.controllerImpl));
+        console2.log("Controller proxy:", address(deployment.controller));
+        console2.log("Generic Share token:", address(deployment.share));
+        console2.log("GUSD token impl:", address(deployment.gusdImpl));
+        console2.log("GUSD token:", address(deployment.gusd));
+        console2.log("OneInch swapper:", address(deployment.swapper));
 
         console2.log("-- Vaults --");
-        console2.log("USDC vault:", address(usdcVault));
-        console2.log("USDT vault:", address(usdtVault));
+        console2.log("USDC vault:", address(deployment.usdcVault));
+        console2.log("USDT vault:", address(deployment.usdtVault));
 
         console2.log("-- External Addresses --");
         console2.log("USDC token:", externalAddresses.usdc);
@@ -204,6 +255,10 @@ contract Deploy is BaseScript {
             swapperOwner: vm.envAddress("CONTROLLER_SWAPPER_OWNER"),
             vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
         });
+    }
+
+    function _gusdOperators() internal view returns (GenericUsdOperators memory operators) {
+        operators = GenericUsdOperators({ proxyAdmin: vm.envAddress("GUSD_PROXY_ADMIN") });
     }
 
     function _externalAddresses() internal view returns (ExternalAddresses memory addresses) {

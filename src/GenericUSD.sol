@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { GenericShare } from "./share/GenericShare.sol";
+import { WhitelabeledShareUpgradeable, IERC20 } from "./whitelabels/WhitelabeledShareUpgradeable.sol";
 
 /**
- * @title Generic USD
- * @notice A synthetic asset backed by multiple stablecoin vaults, serving as the Share contract
- * in the ERC7575 Multi-asset vault standard.
- * @dev This contract implements controlled minting and burning capabilities with owner-based
- * access control. It acts as a central token representing claims against a diversified
- * basket of stablecoin assets managed by various vault strategies.
+ * @title GenericUSD
+ * @notice A fully collateralized, omnichain stablecoin implementation
+ * @dev GenericUSD (GUSD) is the primary stablecoin token in the Generic Protocol ecosystem.
+ * It serves as a whitelabeled share token that wraps underlying vault shares, enabling
+ * seamless integration with the protocol's ERC-4626 vault infrastructure.
  *
- * Key Features:
- * - ERC20 compliance for standard token operations
- * - Controlled minting and burning functionality with owner access control
- * - Two-step ownership transfer for secure administrative control
+ * This contract inherits wrapping/unwrapping functionality from WhitelabeledShareUpgradeable
+ * and maintains 1:1 parity with the underlying share token through the wrap/unwrap mechanism.
  */
-contract GenericUSD is GenericShare {
-    constructor(address controller) GenericShare(controller, "Generic USD", "GUSD") { }
+contract GenericUSD is WhitelabeledShareUpgradeable {
+    /**
+     * @notice Initializes the GenericUSD contract with the specified underlying share token
+     * @param shareToken The address of the underlying share token to wrap
+     */
+    function initialize(IERC20 shareToken) external initializer {
+        __WhitelabeledShare_init("Generic USD", "GUSD", shareToken);
+    }
 }
