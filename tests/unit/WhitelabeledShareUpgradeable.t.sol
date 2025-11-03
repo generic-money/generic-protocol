@@ -23,7 +23,7 @@ abstract contract WhitelabeledShareUpgradeableTest is Test {
     function setUp() public virtual {
         whitelabel = new WhitelabeledShareUpgradeableHarness();
         _resetInitializableStorageSlot();
-        whitelabel.workaround_initialize("Generic USD", "GUSD", shareToken);
+        whitelabel.workaround_initialize("Generic USD", "GUSD", IERC20(shareToken));
 
         vm.mockCall(shareToken, abi.encodeWithSelector(IERC20.transferFrom.selector), abi.encode(true));
         vm.mockCall(shareToken, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
@@ -35,7 +35,7 @@ contract WhitelabeledShareUpgradeable_Initialize_Test is WhitelabeledShareUpgrad
         // We allow zero address for shareToken
         whitelabel = new WhitelabeledShareUpgradeableHarness();
         _resetInitializableStorageSlot();
-        whitelabel.workaround_initialize(name, symbol, shareToken);
+        whitelabel.workaround_initialize(name, symbol, IERC20(shareToken));
 
         assertEq(whitelabel.name(), name);
         assertEq(whitelabel.symbol(), symbol);

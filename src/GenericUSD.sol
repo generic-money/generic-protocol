@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity 0.8.29;
 
-import { WhitelabeledShareUpgradeable } from "./whitelabels/WhitelabeledShareUpgradeable.sol";
+import { WhitelabeledShareUpgradeable, IERC20 } from "./whitelabels/WhitelabeledShareUpgradeable.sol";
 
 /**
  * @title GenericUSD
@@ -18,7 +18,7 @@ contract GenericUSD is WhitelabeledShareUpgradeable {
      * @notice Initializes the GenericUSD contract with the specified underlying share token
      * @param shareToken The address of the underlying share token to wrap
      */
-    function initialize(address shareToken) external initializer {
+    function initialize(IERC20 shareToken) external initializer {
         __WhitelabeledShare_init("Generic USD", "GUSD", shareToken);
     }
 }

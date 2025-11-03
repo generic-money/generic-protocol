@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.29;
 
-import { WhitelabeledShareUpgradeable } from "../../src/whitelabels/WhitelabeledShareUpgradeable.sol";
+import { WhitelabeledShareUpgradeable, IERC20 } from "../../src/whitelabels/WhitelabeledShareUpgradeable.sol";
 
 contract WhitelabeledShareUpgradeableHarness is WhitelabeledShareUpgradeable {
     function exposed_initializableStorageSlot() external pure returns (bytes32) {
@@ -15,7 +15,7 @@ contract WhitelabeledShareUpgradeableHarness is WhitelabeledShareUpgradeable {
     function workaround_initialize(
         string memory name_,
         string memory symbol_,
-        address shareToken_
+        IERC20 shareToken_
     )
         external
         initializer

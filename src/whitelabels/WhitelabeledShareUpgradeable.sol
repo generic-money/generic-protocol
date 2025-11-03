@@ -31,7 +31,7 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
     /**
      * @notice The address of the underlying share token that this contract wraps
      */
-    address public shareToken;
+    IERC20 private _shareToken;
 
     /**
      * @notice Contract constructor that disables initializers for the implementation contract
@@ -54,21 +54,21 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
     function __WhitelabeledShare_init(
         string memory name_,
         string memory symbol_,
-        address shareToken_
+        IERC20 shareToken_
     )
         internal
         onlyInitializing
     {
         __ERC20_init(name_, symbol_);
         __ERC20Permit_init(name_);
-        shareToken = shareToken_;
+        _shareToken = shareToken_;
     }
 
     /**
      * @inheritdoc IWhitelabeledShare
      */
     function wrap(address owner, uint256 amount) external virtual {
-        IERC20(shareToken).safeTransferFrom(msg.sender, address(this), amount);
+        _shareToken.safeTransferFrom(msg.sender, address(this), amount);
         _mint(owner, amount);
         emit Wrapped(owner, amount);
     }
@@ -79,8 +79,15 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
     function unwrap(address owner, address recipient, uint256 amount) external virtual {
         _burn(owner, amount);
         if (msg.sender != owner) _spendAllowance(owner, msg.sender, amount);
-        IERC20(shareToken).safeTransfer(recipient, amount);
+        _shareToken.safeTransfer(recipient, amount);
         emit Unwrapped(owner, recipient, amount);
+    }
+
+    /**
+     * @inheritdoc IWhitelabeledShare
+     */
+    function shareToken() external view returns (address) {
+        return address(_shareToken);
     }
 
     /**
@@ -89,6 +96,6 @@ contract WhitelabeledShareUpgradeable is IWhitelabeledShare, ERC20PermitUpgradea
      * match the decimals of the underlying share token, ensuring consistency in value representation.
      */
     function decimals() public view override returns (uint8) {
-        return IERC20Metadata(shareToken).decimals();
+        return IERC20Metadata(address(_shareToken)).decimals();
     }
 }
