@@ -8,21 +8,26 @@ pragma solidity >=0.8.0;
  */
 interface IBridgeCoordinatorL1Outbound {
     /**
-     * @notice Initiates a cross-chain bridge transfer from L1 to a destination chain
-     * @dev Executes the bridge operation using the specified bridge type and parameters
-     * @param bridgeType The type of bridge to use for the transfer (e.g., LayerZero, other protocols)
-     * @param chainId The destination chain ID where tokens will be bridged
-     * @param onBehalf The address on L1 that is initiating the bridge on behalf of the recipient
+     * @notice Bridges Generic units to another chain using the specified bridge protocol
+     * @dev Restricts units on this chain and sends a message to release equivalent units on destination chain
+     * @param bridgeType The identifier for the bridge protocol to use (must have registered adapter)
+     * @param chainId The destination chain ID
+     * @param onBehalf The address on this chain on whose behalf the units are bridged
      * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
-     * @param amount The amount of tokens to bridge to the destination chain
-     * @param bridgeParams Additional parameters required by the specific bridge implementation
-     * @return messageId Unique identifier for the cross-chain message/transaction
+     * @param sourceWhitelabel The whitelabeled unit token address on this chain, or zero address for native unit
+     * token
+     * @param destinationWhitelabel The whitelabeled unit token address on the destination chain (encoded as bytes32)
+     * @param amount The amount of units to bridge
+     * @param bridgeParams Protocol-specific parameters required by the bridge adapter
+     * @return messageId Unique identifier for tracking the cross-chain message
      */
     function bridge(
         uint16 bridgeType,
         uint256 chainId,
         address onBehalf,
         bytes32 remoteRecipient,
+        address sourceWhitelabel,
+        bytes32 destinationWhitelabel,
         uint256 amount,
         bytes calldata bridgeParams
     )
@@ -31,12 +36,12 @@ interface IBridgeCoordinatorL1Outbound {
         returns (bytes32 messageId);
 
     /**
-     * @notice Performs a predeposit operation for a future bridge transfer
-     * @dev Allows depositing funds in advance for later bridging to the specified chain
-     * @param chainNickname Human-readable identifier for the destination chain
-     * @param onBehalf The address initiating the predeposit operation
-     * @param remoteRecipient The intended recipient address on the destination chain (encoded as bytes32)
-     * @param amount The amount of tokens to predeposit for future bridging
+     * @notice Predeposits units for bridging to another chain
+     * @dev Restricts units on this chain to be bridged later via bridgePredeposit
+     * @param chainNickname The nickname of the destination chain
+     * @param onBehalf The address on behalf of which the predeposit is made
+     * @param remoteRecipient The recipient address on the destination chain (encoded as bytes32)
+     * @param amount The amount of units to predeposit
      */
     function predeposit(
         bytes32 chainNickname,
