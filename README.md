@@ -4,42 +4,44 @@ A fully collateralized, omnichain stablecoin protocol built on Ethereum with mul
 
 ## Overview
 
-Generic Protocol introduces **GUSD** (Generic USD), a stablecoin backed by multiple isolated vaults holding USDC, USDT, and USDS. The protocol enforces hard caps, deterministic mint/redeem bands, and circuit breakers while harvesting yield from whitelisted Layer 1 strategies. All yield is rebated by minting additional GUSD and bridging it proportionally across chains, maintaining canonical supply discipline.
+Generic Protocol introduces **GUSD** (Generic USD), a stablecoin backed by multiple isolated vaults holding USDC and USDT. The protocol enforces hard caps, deterministic mint/redeem bands, and circuit breakers while harvesting yield from whitelisted Layer 1 strategies. All yield is rebated by minting additional GUSD and bridging it proportionally across chains, maintaining canonical supply discipline.
 
 ### Key Features
 
 - **ERC7575 Multi-Asset Vaults**: Implements the latest ERC7575 standard for advanced vault operations
-- **Omnichain Architecture**: Canonical supply on Ethereum L1 with cross-chain mirroring to rollups and other networks
-- **Isolated Collateral Vaults**: Separate ERC4626 vaults for USDC, USDT, and USDS with hard caps
+- **Omnichain Architecture**: Canonical supply on Ethereum L1 with cross-chain bridging via periphery contracts and the [generic-bridging](https://github.com/MetaFi-Labs/generic-bridging) repository
+- **Whitelabeled Unit System**: GenericUSD wraps GenericUnit tokens providing flexible token branding
+- **Isolated Collateral Vaults**: Separate ERC4626 vaults for USDC and USDT with hard caps
 - **Yield Generation**: Integration with whitelisted L1 strategies (Morpho, Aave, Sky Protocol)
 - **Automatic Decimal Normalization**: All assets normalized to 18 decimals for consistent calculations
 - **Circuit Breakers**: Built-in safety mechanisms and emergency pause functionality
-- **Controller-based Management**: Centralized controller for vault operations, rebalancing, and pricing
+- **Modular Controller**: Highly modular controller architecture with specialized manager contracts
+- **Periphery Integrations**: Built-in support for cross-chain deposits and DEX swapper integrations
 
 ## Architecture
 
 ### Core Components
 
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Controller    │    │   GenericUSD     │    │   GenericVault  │
-│                 │    │     (GUSD)       │    │  (USDC/USDT/    │
-│ • Price Feeds   │◄──►│                  │◄──►│    USDS)        │
-│ • Vault Mgmt    │    │ • ERC20 Token    │    │                 │
-│ • Rebalancing   │    │ • Share Logic    │    │ • ERC4626       │
-│ • Yield Dist.   │    │ • Mint/Burn      │    │ • Strategy      │
-│ • Emergency     │    │                  │    │ • Caps & Limits │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
+┌─────────────────┐    ┌─────────────────┐    ┌──────────────────┐    ┌──────────────────┐
+│   GenericVault  │    │   Controller    │    │   GenericUnit    │    │   GenericUSD     │
+│   (USDC/USDT)   │    │                 │    │    (Unit Token)  │    │     (GUSD)       │
+│                 │◄──►│ • Price Feeds   │◄──►│                  │◄──►│                  │
+│ • ERC4626       │    │ • Vault Mgmt    │    │ • ERC20Mintable  │    │ • Whitelabeled   │
+│ • Strategy      │    │ • Rebalancing   │    │ • Share Logic    │    │   Wrapper        │
+│ • Caps & Limits │    │ • Yield Dist.   │    │ • Mint/Burn      │    │ • Wrap/Unwrap    │
+│                 │    │ • Emergency     │    │ • Vault Queries  │    │                  │
+└─────────────────┘    └─────────────────┘    └──────────────────┘    └──────────────────┘
 ```
 
 ### Module Structure
 
 - **`src/vault/`**: Vault primitives (`ControlledERC7575Vault`, `SingleStrategyVault`, `GenericVault`)
-- **`src/share/`**: Share logic with ERC4626 supply accounting (`GenericShare.sol`)
+- **`src/unit/`**: Unit token logic with ERC-4626 supply accounting (`GenericUnit.sol`, `GenericUnitL2.sol`) and whitelabeled implementations
 - **`src/controller/`**: Central controller with modular managers for different protocol aspects
-- **`src/interfaces/`**: Protocol-wide interfaces (`IController`, `IERC7575Vault`, `IERC7575Share`)
-- **`src/utils/`**: Helper utilities for cross-asset math and decimal handling
-- **`src/bridge/`**: Cross-chain bridge integration for omnichain functionality
+- **`src/interfaces/`**: Protocol-wide interfaces (`IController`, `IERC7575Vault`, `IERC7575Share`, `IBridgeCoordinatorL1Outbound`)
+- **`src/utils/`**: Helper utilities for cross-asset math and decimal handling (`tryGetAssetDecimals.sol`)
+- **`src/periphery/`**: Cross-chain bridge interfaces, depositors, and swapper integrations
 
 ## Getting Started
 
@@ -73,7 +75,8 @@ cp .env.example .env
 
 ### Build
 
-Compile the contracts:
+The project uses Solidity 0.8.29 with Prague EVM and optimized for 10,000 runs:
+
 ```bash
 forge build
 ```
@@ -119,7 +122,7 @@ The protocol maintains these core invariants:
 
 ### Vault System
 
-Each collateral type (USDC, USDT, USDS) has:
+Each collateral type (USDC, USDT) has:
 - **Isolated Vault**: Separate ERC4626 vault with independent risk profile
 - **Hard Caps**: Maximum exposure limits as percentage of total collateral
 - **Strategy Integration**: Whitelisted yield strategies on Ethereum mainnet
@@ -127,14 +130,31 @@ Each collateral type (USDC, USDT, USDS) has:
 
 ### Controller Architecture
 
-The `Controller` contract uses a modular design with specialized managers:
+The `Controller` contract uses a modular design with specialized managers and logic contracts:
 
+**Core Logic Contracts:**
+- **AccountingLogic**: Core accounting and mathematical operations for vault interactions
+- **VaultLimitsLogic**: Vault capacity management and hard cap enforcement
+- **BaseController**: Foundation contract providing shared state and access control
+
+**Specialized Managers:**
 - **VaultManager**: Vault registration and lifecycle management
 - **PriceFeedManager**: Oracle integration and price validation
 - **RebalancingManager**: Cross-vault asset rebalancing with slippage protection
 - **YieldManager**: Yield harvesting and distribution coordination
 - **EmergencyManager**: Circuit breakers and pause functionality
 - **ConfigManager**: Protocol parameters and fee management
+- **PeripheryManager**: Integration with swappers and yield distributors
+- **RewardsManager**: Rewards distribution and management
+
+### Cross-Chain Bridging
+
+The protocol's omnichain functionality is handled by a separate bridging infrastructure:
+
+- **Generic Bridging Repository**: [MetaFi-Labs/generic-bridging](https://github.com/MetaFi-Labs/generic-bridging) manages cross-chain token transfers
+- **Canonical Supply Model**: All GUSD minting and burning occurs on Ethereum L1, with L2s holding mirrored balances
+- **Multi-Protocol Support**: The bridging system supports multiple bridge protocols and can be configured for different destination chains
+- **Yield Distribution**: Cross-chain yield distribution is coordinated through the bridging system to maintain pro-rata allocation
 
 ## Testing Strategy
 
@@ -165,6 +185,7 @@ This project is licensed under the Business Source License 1.1 (BUSL-1.1).
 ## Links
 
 - **Repository**: [github.com/MetaFi-Labs/generic-protocol](https://github.com/MetaFi-Labs/generic-protocol)
+- **Bridging Infrastructure**: [github.com/MetaFi-Labs/generic-bridging](https://github.com/MetaFi-Labs/generic-bridging)
 - **Documentation**: [docs.generic.money](https://docs.generic.money) *(coming soon)*
 - **Website**: [generic.money](https://generic.money) *(coming soon)*
 
