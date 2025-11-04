@@ -10,7 +10,7 @@ import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
 /**
  * @title GenericDepositor
  * @notice Helper contract to automate deposits into the GUSD vault system
- * @dev  Users must approve this contract to spend their assets before calling deposit/mint functions
+ * @dev Users must approve this contract to spend their assets before calling deposit/mint functions
  * The contract automatically resolves the correct vault for each asset type
  * and handles all necessary approvals and transfers on behalf of users.
  */
@@ -18,9 +18,9 @@ contract GenericDepositor {
     using SafeERC20 for IERC20;
 
     /**
-     *  @notice The share token that represents shares across all vaults
+     *  @notice The Generic unit token that represents shares across all vaults
      */
-    IGenericShare public immutable shareToken;
+    IGenericShare public immutable unitToken;
     /**
      * @notice The bridge coordinator for cross-chain operations
      */
@@ -53,11 +53,11 @@ contract GenericDepositor {
 
     /**
      * @dev Initializes the GenericDepositor with required contract references
-     * @param _shareToken The share token contract
+     * @param _unitToken The Generic unit token contract
      * @param _bridgeCoordinator The bridge coordinator for cross-chain operations
      */
-    constructor(IGenericShare _shareToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
-        shareToken = _shareToken;
+    constructor(IGenericShare _unitToken, IBridgeCoordinatorL1Outbound _bridgeCoordinator) {
+        unitToken = _unitToken;
         bridgeCoordinator = _bridgeCoordinator;
     }
 
@@ -88,7 +88,7 @@ contract GenericDepositor {
      * @dev Combines deposit and bridge operations in a single transaction
      * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
      * @param assets The amount of assets to deposit
-     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @param bridgeType The type of bridge to use
      * @param chainId The destination chain ID
      * @param remoteRecipient The recipient address on the destination chain (as bytes32)
      * @param bridgeParams Additional parameters required by the bridge
@@ -101,6 +101,7 @@ contract GenericDepositor {
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteRecipient,
+        bytes32 whitelabel,
         bytes calldata bridgeParams
     )
         external
@@ -108,7 +109,7 @@ contract GenericDepositor {
         returns (uint256 shares, bytes32 messageId)
     {
         shares = _deposit(asset, assets, address(this));
-        messageId = _bridge(shares, bridgeType, chainId, msg.sender, remoteRecipient, bridgeParams);
+        messageId = _bridge(bridgeType, chainId, msg.sender, remoteRecipient, whitelabel, shares, bridgeParams);
     }
 
     /**
@@ -116,9 +117,10 @@ contract GenericDepositor {
      * @dev Combines mint and bridge operations in a single transaction
      * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
      * @param shares The exact number of shares to mint
-     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @param bridgeType The type of bridge to use
      * @param chainId The destination chain ID
      * @param remoteRecipient The recipient address on the destination chain (as bytes32)
+     * @param whitelabel The whitelabeled unit token address on the destination chain
      * @param bridgeParams Additional parameters required by the bridge
      * @return assets The amount of assets that were deposited
      * @return messageId The bridge message ID for tracking
@@ -129,6 +131,7 @@ contract GenericDepositor {
         uint16 bridgeType,
         uint256 chainId,
         bytes32 remoteRecipient,
+        bytes32 whitelabel,
         bytes calldata bridgeParams
     )
         external
@@ -136,7 +139,7 @@ contract GenericDepositor {
         returns (uint256 assets, bytes32 messageId)
     {
         assets = _mint(asset, shares, address(this));
-        messageId = _bridge(shares, bridgeType, chainId, msg.sender, remoteRecipient, bridgeParams);
+        messageId = _bridge(bridgeType, chainId, msg.sender, remoteRecipient, whitelabel, shares, bridgeParams);
     }
 
     /**
@@ -191,7 +194,7 @@ contract GenericDepositor {
      * @return shares The number of shares minted
      */
     function _deposit(IERC20 asset, uint256 assets, address receiver) internal returns (uint256 shares) {
-        IERC7575Vault vault = IERC7575Vault(shareToken.vault(address(asset)));
+        IERC7575Vault vault = IERC7575Vault(unitToken.vault(address(asset)));
         require(address(vault) != address(0), NoVaultForAsset());
         require(vault.asset() == address(asset), AssetMismatch());
         require(assets > 0, ZeroAssets());
@@ -211,7 +214,7 @@ contract GenericDepositor {
      * @return assets The amount of assets that were deposited
      */
     function _mint(IERC20 asset, uint256 shares, address receiver) internal returns (uint256 assets) {
-        IERC7575Vault vault = IERC7575Vault(shareToken.vault(address(asset)));
+        IERC7575Vault vault = IERC7575Vault(unitToken.vault(address(asset)));
         require(address(vault) != address(0), NoVaultForAsset());
         require(vault.asset() == address(asset), AssetMismatch());
         require(shares > 0, ZeroShares());
@@ -226,48 +229,50 @@ contract GenericDepositor {
     }
 
     /**
-     * @dev Internal function to bridge shares to another chain
-     * @param shares The number of shares to bridge
-     * @param bridgeType The type of bridge to use (LayerZero endpoint identifier)
+     * @dev Internal function to bridge Generic units to another chain
+     * @param bridgeType The type of bridge to use
      * @param chainId The destination chain ID
      * @param onBehalf The address initiating the bridge operation
      * @param remoteRecipient The recipient address on the destination chain
+     * @param whitelabel The whitelabeled unit token address on the destination chain
+     * @param units The number of units to bridge
      * @param bridgeParams Additional parameters required by the bridge
      * @return messageId The bridge message ID for tracking
      */
     function _bridge(
-        uint256 shares,
         uint16 bridgeType,
         uint256 chainId,
         address onBehalf,
         bytes32 remoteRecipient,
+        bytes32 whitelabel,
+        uint256 units,
         bytes calldata bridgeParams
     )
         internal
         returns (bytes32 messageId)
     {
-        IERC20(address(shareToken)).forceApprove(address(bridgeCoordinator), shares);
+        IERC20(address(unitToken)).forceApprove(address(bridgeCoordinator), units);
         messageId = bridgeCoordinator.bridge{ value: msg.value }(
-            bridgeType, chainId, onBehalf, remoteRecipient, shares, bridgeParams
+            bridgeType, chainId, onBehalf, remoteRecipient, address(0), whitelabel, units, bridgeParams
         );
     }
 
     /**
-     * @dev Internal function to predeposit shares for later bridging
+     * @dev Internal function to predeposit Generic units for later bridging
      * @param chainNickname A human-readable identifier for the destination chain
      * @param onBehalf The address initiating the predeposit operation
      * @param remoteRecipient The recipient address on the destination chain
-     * @param shares The number of shares to predeposit
+     * @param units The number of units to predeposit
      */
     function _predeposit(
         bytes32 chainNickname,
         address onBehalf,
         bytes32 remoteRecipient,
-        uint256 shares
+        uint256 units
     )
         internal
     {
-        IERC20(address(shareToken)).forceApprove(address(bridgeCoordinator), shares);
-        bridgeCoordinator.predeposit(chainNickname, onBehalf, remoteRecipient, shares);
+        IERC20(address(unitToken)).forceApprove(address(bridgeCoordinator), units);
+        bridgeCoordinator.predeposit(chainNickname, onBehalf, remoteRecipient, units);
     }
 }

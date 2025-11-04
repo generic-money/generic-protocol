@@ -15,6 +15,8 @@ contract MockBridgeCoordinatorL1 is IBridgeCoordinatorL1Outbound {
         uint256 chainId;
         address onBehalf;
         bytes32 remoteRecipient;
+        address sourceWhitelabel;
+        bytes32 destinationWhitelabel;
         uint256 amount;
         bytes bridgeParams;
     }
@@ -43,6 +45,8 @@ contract MockBridgeCoordinatorL1 is IBridgeCoordinatorL1Outbound {
         uint256 chainId,
         address onBehalf,
         bytes32 remoteRecipient,
+        address sourceWhitelabel,
+        bytes32 destinationWhitelabel,
         uint256 amount,
         bytes calldata bridgeParams
     )
@@ -55,6 +59,8 @@ contract MockBridgeCoordinatorL1 is IBridgeCoordinatorL1Outbound {
             chainId: chainId,
             onBehalf: onBehalf,
             remoteRecipient: remoteRecipient,
+            sourceWhitelabel: sourceWhitelabel,
+            destinationWhitelabel: destinationWhitelabel,
             amount: amount,
             bridgeParams: bridgeParams
         });

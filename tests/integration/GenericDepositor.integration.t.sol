@@ -38,6 +38,7 @@ abstract contract GenericDepositorIntegrationTest is Test {
     uint16 bridgeType = 1;
     uint256 chainId = 100;
     bytes32 remoteRecipient = bytes32(uint256(uint160(makeAddr("remoteRecipient"))));
+    bytes32 whitelabel = keccak256("whitelabel");
     bytes bridgeParams = "make it fast!";
     bytes32 messageId = keccak256("magic number");
     bytes32 chainNickname = keccak256("chain of gods");
@@ -104,7 +105,7 @@ contract GenericDepositor_DepositAndBridge_IntegrationTest is GenericDepositorIn
         vm.startPrank(user);
         asset.approve(address(depositor), 100e6);
         (uint256 shares, bytes32 msgId) =
-            depositor.depositAndBridge(asset, 100e6, bridgeType, chainId, remoteRecipient, bridgeParams);
+            depositor.depositAndBridge(asset, 100e6, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
         vm.stopPrank();
 
         assertEq(shares, 50e18);
@@ -118,6 +119,8 @@ contract GenericDepositor_DepositAndBridge_IntegrationTest is GenericDepositorIn
             uint256 chainId_,
             address onBehalf_,
             bytes32 remoteRecipient_,
+            address sourceWhitelabel_,
+            bytes32 destinationWhitelabel_,
             uint256 amount_,
             bytes memory bridgeParams_
         ) = bridgeCoordinator.lastBridgeCall();
@@ -125,6 +128,8 @@ contract GenericDepositor_DepositAndBridge_IntegrationTest is GenericDepositorIn
         assertEq(chainId_, chainId);
         assertEq(onBehalf_, user);
         assertEq(remoteRecipient_, remoteRecipient);
+        assertEq(sourceWhitelabel_, address(0));
+        assertEq(destinationWhitelabel_, whitelabel);
         assertEq(amount_, 50e18);
         assertEq(bridgeParams_, bridgeParams);
     }
@@ -135,7 +140,7 @@ contract GenericDepositor_MintAndBridge_IntegrationTest is GenericDepositorInteg
         vm.startPrank(user);
         asset.approve(address(depositor), 100e6);
         (uint256 assets, bytes32 msgId) =
-            depositor.mintAndBridge(asset, 50e18, bridgeType, chainId, remoteRecipient, bridgeParams);
+            depositor.mintAndBridge(asset, 50e18, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
         vm.stopPrank();
 
         assertEq(assets, 100e6);
@@ -149,6 +154,8 @@ contract GenericDepositor_MintAndBridge_IntegrationTest is GenericDepositorInteg
             uint256 chainId_,
             address onBehalf_,
             bytes32 remoteRecipient_,
+            address sourceWhitelabel_,
+            bytes32 destinationWhitelabel_,
             uint256 amount_,
             bytes memory bridgeParams_
         ) = bridgeCoordinator.lastBridgeCall();
@@ -156,6 +163,8 @@ contract GenericDepositor_MintAndBridge_IntegrationTest is GenericDepositorInteg
         assertEq(chainId_, chainId);
         assertEq(onBehalf_, user);
         assertEq(remoteRecipient_, remoteRecipient);
+        assertEq(sourceWhitelabel_, address(0));
+        assertEq(destinationWhitelabel_, whitelabel);
         assertEq(amount_, 50e18);
         assertEq(bridgeParams_, bridgeParams);
     }
