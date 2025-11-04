@@ -8,7 +8,8 @@ import {
     IERC20,
     IERC7575Vault,
     IGenericShare,
-    IBridgeCoordinatorL1Outbound
+    IBridgeCoordinatorL1Outbound,
+    IWhitelabeledUnit
 } from "../../../src/periphery/GenericDepositor.sol";
 import { IERC7575Share } from "../../../src/interfaces/IERC7575Share.sol";
 
@@ -22,7 +23,8 @@ abstract contract GenericDepositorTest is Test {
     address user = makeAddr("user");
     uint256 assets = 1000e18;
     uint256 shares = 500e18;
-    bytes32 whitelabel = keccak256("whitelabel");
+    address sourceWhitelabel = makeAddr("sourceWhitelabel");
+    bytes32 destinationWhitelabel = keccak256("destinationWhitelabel");
 
     uint16 bridgeType = 1;
     uint256 chainId = 100;
@@ -47,7 +49,7 @@ contract GenericDepositor_Deposit_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.NoVaultForAsset.selector);
         vm.prank(user);
-        depositor.deposit(IERC20(asset), assets);
+        depositor.deposit(IERC20(asset), sourceWhitelabel, assets);
     }
 
     function test_shouldRevert_whenVaultAssetNotMatch() public {
@@ -56,16 +58,16 @@ contract GenericDepositor_Deposit_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.AssetMismatch.selector);
         vm.prank(user);
-        depositor.deposit(IERC20(asset), assets);
+        depositor.deposit(IERC20(asset), sourceWhitelabel, assets);
     }
 
     function test_shouldRevert_whenZeroAssets() public {
         vm.expectRevert(GenericDepositor.ZeroAssets.selector);
         vm.prank(user);
-        depositor.deposit(IERC20(asset), 0);
+        depositor.deposit(IERC20(asset), sourceWhitelabel, 0);
     }
 
-    function test_shouldDepositSuccessfully() public {
+    function test_shouldDepositSuccessfully_whenWhitelabelZero() public {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector), abi.encode(shares));
 
         vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
@@ -73,7 +75,21 @@ contract GenericDepositor_Deposit_Test is GenericDepositorTest {
         vm.expectCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector, assets, user));
 
         vm.prank(user);
-        uint256 receivedShares = depositor.deposit(IERC20(asset), assets);
+        uint256 receivedShares = depositor.deposit(IERC20(asset), address(0), assets);
+        assertEq(receivedShares, shares);
+    }
+
+    function test_shouldDepositSuccessfully_whenWhitelabelNotZero() public {
+        vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector), abi.encode(shares));
+        vm.mockCall(sourceWhitelabel, abi.encodeWithSelector(IWhitelabeledUnit.wrap.selector), "");
+
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, vault, assets));
+        vm.expectCall(vault, abi.encodeWithSelector(IERC7575Vault.deposit.selector, assets, address(depositor)));
+        vm.expectCall(sourceWhitelabel, abi.encodeWithSelector(IWhitelabeledUnit.wrap.selector, user, shares));
+
+        vm.prank(user);
+        uint256 receivedShares = depositor.deposit(IERC20(asset), sourceWhitelabel, assets);
         assertEq(receivedShares, shares);
     }
 }
@@ -84,7 +100,7 @@ contract GenericDepositor_Mint_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.NoVaultForAsset.selector);
         vm.prank(user);
-        depositor.mint(IERC20(asset), shares);
+        depositor.mint(IERC20(asset), sourceWhitelabel, shares);
     }
 
     function test_shouldRevert_whenVaultAssetNotMatch() public {
@@ -93,16 +109,16 @@ contract GenericDepositor_Mint_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.AssetMismatch.selector);
         vm.prank(user);
-        depositor.mint(IERC20(asset), shares);
+        depositor.mint(IERC20(asset), sourceWhitelabel, shares);
     }
 
     function test_shouldRevert_whenZeroShares() public {
         vm.expectRevert(GenericDepositor.ZeroShares.selector);
         vm.prank(user);
-        depositor.mint(IERC20(asset), 0);
+        depositor.mint(IERC20(asset), sourceWhitelabel, 0);
     }
 
-    function test_shouldMintSuccessfully() public {
+    function test_shouldMintSuccessfully_whenWhitelabelZero() public {
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector), abi.encode(assets));
         vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.previewMint.selector), abi.encode(assets));
 
@@ -111,7 +127,22 @@ contract GenericDepositor_Mint_Test is GenericDepositorTest {
         vm.expectCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector, shares, user));
 
         vm.prank(user);
-        uint256 receivedAssets = depositor.mint(IERC20(asset), shares);
+        uint256 receivedAssets = depositor.mint(IERC20(asset), address(0), shares);
+        assertEq(receivedAssets, assets);
+    }
+
+    function test_shouldMintSuccessfully_whenWhitelabelNotZero() public {
+        vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector), abi.encode(assets));
+        vm.mockCall(vault, abi.encodeWithSelector(IERC7575Vault.previewMint.selector), abi.encode(assets));
+        vm.mockCall(sourceWhitelabel, abi.encodeWithSelector(IWhitelabeledUnit.wrap.selector), "");
+
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.transferFrom.selector, user, address(depositor), assets));
+        vm.expectCall(asset, abi.encodeWithSelector(IERC20.approve.selector, vault, assets));
+        vm.expectCall(vault, abi.encodeWithSelector(IERC7575Vault.mint.selector, shares, address(depositor)));
+        vm.expectCall(sourceWhitelabel, abi.encodeWithSelector(IWhitelabeledUnit.wrap.selector, user, shares));
+
+        vm.prank(user);
+        uint256 receivedAssets = depositor.mint(IERC20(asset), sourceWhitelabel, shares);
         assertEq(receivedAssets, assets);
     }
 }
@@ -123,7 +154,7 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
         vm.expectRevert(GenericDepositor.NoVaultForAsset.selector);
         vm.prank(user);
         depositor.depositAndBridge(
-            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams
+            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
         );
     }
 
@@ -134,14 +165,16 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
         vm.expectRevert(GenericDepositor.AssetMismatch.selector);
         vm.prank(user);
         depositor.depositAndBridge(
-            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams
+            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
         );
     }
 
     function test_shouldRevert_whenZeroAssets() public {
         vm.expectRevert(GenericDepositor.ZeroAssets.selector);
         vm.prank(user);
-        depositor.depositAndBridge(IERC20(asset), 0, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
+        depositor.depositAndBridge(
+            IERC20(asset), 0, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
+        );
     }
 
     function test_shouldDepositAndBridgeSuccessfully() public {
@@ -165,7 +198,7 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
                 user,
                 remoteRecipient,
                 address(0),
-                whitelabel,
+                destinationWhitelabel,
                 shares,
                 bridgeParams
             )
@@ -173,7 +206,7 @@ contract GenericDepositor_DepositAndBridge_Test is GenericDepositorTest {
 
         vm.prank(user);
         (uint256 receivedShares, bytes32 receivedMessageId) = depositor.depositAndBridge(
-            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams
+            IERC20(asset), assets, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
         );
         assertEq(receivedShares, shares);
         assertEq(receivedMessageId, messageId);
@@ -186,7 +219,9 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.NoVaultForAsset.selector);
         vm.prank(user);
-        depositor.mintAndBridge(IERC20(asset), shares, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
+        depositor.mintAndBridge(
+            IERC20(asset), shares, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
+        );
     }
 
     function test_shouldRevert_whenVaultAssetNotMatch() public {
@@ -195,13 +230,17 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
 
         vm.expectRevert(GenericDepositor.AssetMismatch.selector);
         vm.prank(user);
-        depositor.mintAndBridge(IERC20(asset), shares, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
+        depositor.mintAndBridge(
+            IERC20(asset), shares, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
+        );
     }
 
     function test_shouldRevert_whenZeroShares() public {
         vm.expectRevert(GenericDepositor.ZeroShares.selector);
         vm.prank(user);
-        depositor.mintAndBridge(IERC20(asset), 0, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams);
+        depositor.mintAndBridge(
+            IERC20(asset), 0, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
+        );
     }
 
     function test_shouldMintAndBridgeSuccessfully() public {
@@ -226,7 +265,7 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
                 user,
                 remoteRecipient,
                 address(0),
-                whitelabel,
+                destinationWhitelabel,
                 shares,
                 bridgeParams
             )
@@ -234,7 +273,7 @@ contract GenericDepositor_MintAndBridge_Test is GenericDepositorTest {
 
         vm.prank(user);
         (uint256 receivedAssets, bytes32 receivedMessageId) = depositor.mintAndBridge(
-            IERC20(asset), shares, bridgeType, chainId, remoteRecipient, whitelabel, bridgeParams
+            IERC20(asset), shares, bridgeType, chainId, remoteRecipient, destinationWhitelabel, bridgeParams
         );
         assertEq(receivedAssets, assets);
         assertEq(receivedMessageId, messageId);

@@ -6,6 +6,7 @@ import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/Saf
 import { IBridgeCoordinatorL1Outbound } from "../interfaces/IBridgeCoordinatorL1Outbound.sol";
 import { IGenericShare } from "../interfaces/IGenericShare.sol";
 import { IERC7575Vault } from "../interfaces/IERC7575Vault.sol";
+import { IWhitelabeledUnit } from "../interfaces/IWhitelabeledUnit.sol";
 
 /**
  * @title GenericDepositor
@@ -65,22 +66,24 @@ contract GenericDepositor {
      * @notice Deposits assets into the appropriate vault and mints shares to the caller
      * @dev Automatically resolves the correct vault for the given asset
      * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param whitelabel The whitelabeled unit token address, or address(0) for standard units
      * @param assets The amount of assets to deposit
      * @return shares The number of shares minted to the caller
      */
-    function deposit(IERC20 asset, uint256 assets) external returns (uint256 shares) {
-        shares = _deposit(asset, assets, msg.sender);
+    function deposit(IERC20 asset, address whitelabel, uint256 assets) external returns (uint256 shares) {
+        shares = _deposit(asset, whitelabel, assets, msg.sender);
     }
 
     /**
      * @notice Mints a specific amount of shares by depositing the required assets
      * @dev Calculates the required asset amount using previewMint and deposits that amount
      * @param asset The ERC20 token to deposit (USDC, USDT, or USDS)
+     * @param whitelabel The whitelabeled unit token address, or address(0) for standard units
      * @param shares The exact number of shares to mint
      * @return assets The amount of assets that were deposited
      */
-    function mint(IERC20 asset, uint256 shares) external returns (uint256 assets) {
-        assets = _mint(asset, shares, msg.sender);
+    function mint(IERC20 asset, address whitelabel, uint256 shares) external returns (uint256 assets) {
+        assets = _mint(asset, whitelabel, shares, msg.sender);
     }
 
     /**
@@ -108,7 +111,7 @@ contract GenericDepositor {
         payable
         returns (uint256 shares, bytes32 messageId)
     {
-        shares = _deposit(asset, assets, address(this));
+        shares = _deposit(asset, address(0), assets, address(this));
         messageId = _bridge(bridgeType, chainId, msg.sender, remoteRecipient, whitelabel, shares, bridgeParams);
     }
 
@@ -138,7 +141,7 @@ contract GenericDepositor {
         payable
         returns (uint256 assets, bytes32 messageId)
     {
-        assets = _mint(asset, shares, address(this));
+        assets = _mint(asset, address(0), shares, address(this));
         messageId = _bridge(bridgeType, chainId, msg.sender, remoteRecipient, whitelabel, shares, bridgeParams);
     }
 
@@ -160,7 +163,7 @@ contract GenericDepositor {
         external
         returns (uint256 shares)
     {
-        shares = _deposit(asset, assets, address(this));
+        shares = _deposit(asset, address(0), assets, address(this));
         _predeposit(chainNickname, msg.sender, remoteRecipient, shares);
     }
 
@@ -182,18 +185,27 @@ contract GenericDepositor {
         external
         returns (uint256 assets)
     {
-        assets = _mint(asset, shares, address(this));
+        assets = _mint(asset, address(0), shares, address(this));
         _predeposit(chainNickname, msg.sender, remoteRecipient, shares);
     }
 
     /**
      * @dev Internal function to handle asset deposits into the appropriate vault
      * @param asset The ERC20 token to deposit
+     * @param whitelabel The whitelabeled unit token address, or address(0) for standard units
      * @param assets The amount of assets to deposit
      * @param receiver The address that will receive the minted shares
      * @return shares The number of shares minted
      */
-    function _deposit(IERC20 asset, uint256 assets, address receiver) internal returns (uint256 shares) {
+    function _deposit(
+        IERC20 asset,
+        address whitelabel,
+        uint256 assets,
+        address receiver
+    )
+        internal
+        returns (uint256 shares)
+    {
         IERC7575Vault vault = IERC7575Vault(unitToken.vault(address(asset)));
         require(address(vault) != address(0), NoVaultForAsset());
         require(vault.asset() == address(asset), AssetMismatch());
@@ -203,17 +215,36 @@ contract GenericDepositor {
         asset.safeTransferFrom(msg.sender, address(this), assets);
         asset.forceApprove(address(vault), assets);
 
-        shares = IERC7575Vault(vault).deposit(assets, receiver);
+        if (whitelabel == address(0)) {
+            shares = IERC7575Vault(vault).deposit(assets, receiver);
+        } else {
+            shares = IERC7575Vault(vault).deposit(assets, address(this));
+            IERC20(unitToken).forceApprove(whitelabel, shares);
+            IWhitelabeledUnit(whitelabel).wrap(receiver, shares);
+
+            // Note: If whitelabel contract is malicious and doesn't pull the expected amount of shares,
+            // the shares stay in the depositor contract, effectively locking them.
+            // This does not affect the vault, the underlying assets, or other users.
+        }
     }
 
     /**
      * @dev Internal function to mint a specific amount of shares by depositing assets
      * @param asset The ERC20 token to deposit
+     * @param whitelabel The whitelabeled unit token address, or address(0) for standard units
      * @param shares The exact number of shares to mint
      * @param receiver The address that will receive the minted shares
      * @return assets The amount of assets that were deposited
      */
-    function _mint(IERC20 asset, uint256 shares, address receiver) internal returns (uint256 assets) {
+    function _mint(
+        IERC20 asset,
+        address whitelabel,
+        uint256 shares,
+        address receiver
+    )
+        internal
+        returns (uint256 assets)
+    {
         IERC7575Vault vault = IERC7575Vault(unitToken.vault(address(asset)));
         require(address(vault) != address(0), NoVaultForAsset());
         require(vault.asset() == address(asset), AssetMismatch());
@@ -225,7 +256,17 @@ contract GenericDepositor {
         asset.safeTransferFrom(msg.sender, address(this), assets);
         asset.forceApprove(address(vault), assets);
 
-        require(vault.mint(shares, receiver) == assets, MintAmountMismatch());
+        if (whitelabel == address(0)) {
+            require(vault.mint(shares, receiver) == assets, MintAmountMismatch());
+        } else {
+            require(vault.mint(shares, address(this)) == assets, MintAmountMismatch());
+            IERC20(unitToken).forceApprove(whitelabel, shares);
+            IWhitelabeledUnit(whitelabel).wrap(receiver, shares);
+
+            // Note: If whitelabel contract is malicious and doesn't pull the expected amount of shares,
+            // the shares stay in the depositor contract, effectively locking them.
+            // This does not affect the vault, the underlying assets, or other users.
+        }
     }
 
     /**
@@ -251,7 +292,7 @@ contract GenericDepositor {
         internal
         returns (bytes32 messageId)
     {
-        IERC20(address(unitToken)).forceApprove(address(bridgeCoordinator), units);
+        IERC20(unitToken).forceApprove(address(bridgeCoordinator), units);
         messageId = bridgeCoordinator.bridge{ value: msg.value }(
             bridgeType, chainId, onBehalf, remoteRecipient, address(0), whitelabel, units, bridgeParams
         );
@@ -272,7 +313,7 @@ contract GenericDepositor {
     )
         internal
     {
-        IERC20(address(unitToken)).forceApprove(address(bridgeCoordinator), units);
+        IERC20(unitToken).forceApprove(address(bridgeCoordinator), units);
         bridgeCoordinator.predeposit(chainNickname, onBehalf, remoteRecipient, units);
     }
 }
