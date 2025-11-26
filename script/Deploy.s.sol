@@ -247,8 +247,7 @@ contract Deploy is BaseScript {
 
     function _controllerOperators() internal view returns (ControllerOperators memory operators) {
         operators = ControllerOperators({
-            proxyAdmin: vm.envAddress("CONTROLLER_PROXY_ADMIN"),
-            vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
+            proxyAdmin: vm.envAddress("CONTROLLER_PROXY_ADMIN"), vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
         });
     }
 
