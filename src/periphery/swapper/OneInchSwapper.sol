@@ -2,7 +2,6 @@
 pragma solidity 0.8.29;
 
 import { SafeERC20, IERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import { Ownable2Step, Ownable } from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
 import { ISwapper } from "../../interfaces/ISwapper.sol";
 import { IOneInchAggregationRouterLike } from "../../interfaces/IOneInchAggregationRouterLike.sol";
@@ -12,23 +11,13 @@ import { IOneInchAggregationRouterLike } from "../../interfaces/IOneInchAggregat
  * @notice A swapper implementation that integrates with 1inch Aggregation Router for token swaps
  * @dev Implements the ISwapper interface to provide token swapping functionality through 1inch protocol
  */
-contract OneInchSwapper is Ownable2Step, ISwapper {
+contract OneInchSwapper is ISwapper {
     using SafeERC20 for IERC20;
 
     /**
      * @notice The 1inch Aggregation Router contract used for executing swaps
      */
     IOneInchAggregationRouterLike public immutable oneInchRouter;
-
-    /**
-     * @notice This mapping tracks which addresses are permitted to execute 1inch swap operations
-     */
-    mapping(address executor => bool) public allowedExecutors;
-
-    /**
-     * @notice Emitted when an executor's authorization status is updated
-     */
-    event ExecutorAuthorizationUpdated(address indexed executor, bool allowed);
 
     /**
      * @notice Thrown when a zero address is provided where a valid address is required
@@ -51,10 +40,6 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
      */
     error PartialFill();
     /**
-     * @notice Thrown when an unauthorized executor attempts to perform a swap
-     */
-    error UnauthorizedExecutor();
-    /**
      * @notice Thrown when the swap description parameters do not match the expected values
      */
     error InvalidSwapDescription();
@@ -63,7 +48,7 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
      * @notice Initializes the OneInchSwapper with the 1inch router address
      * @param _oneInchRouter The address of the 1inch Aggregation Router contract
      */
-    constructor(address owner, IOneInchAggregationRouterLike _oneInchRouter) Ownable(owner) {
+    constructor(IOneInchAggregationRouterLike _oneInchRouter) {
         oneInchRouter = _oneInchRouter;
     }
 
@@ -100,7 +85,6 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
         (address executor, IOneInchAggregationRouterLike.SwapDescription memory desc, bytes memory swapData) =
             abi.decode(swapperParams[4:], (address, IOneInchAggregationRouterLike.SwapDescription, bytes));
 
-        require(allowedExecutors[executor], UnauthorizedExecutor());
         require(desc.srcToken == assetIn, InvalidSwapDescription());
         require(desc.dstToken == assetOut, InvalidSwapDescription());
         require(desc.amount == amountIn, InvalidSwapDescription());
@@ -116,16 +100,5 @@ contract OneInchSwapper is Ownable2Step, ISwapper {
         emit Swap(assetIn, assetOut, amountIn, amountOut);
 
         return amountOut;
-    }
-
-    /**
-     * @dev Updates the allowance status for an executor address
-     * @param executor The address to update the allowance for
-     * @param allowed True to allow the address to be used as executor of the swap, false to disallow
-     */
-    function setAllowedExecutor(address executor, bool allowed) external onlyOwner {
-        require(executor != address(0), ZeroAddress());
-        allowedExecutors[executor] = allowed;
-        emit ExecutorAuthorizationUpdated(executor, allowed);
     }
 }

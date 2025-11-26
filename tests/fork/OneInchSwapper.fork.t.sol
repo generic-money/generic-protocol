@@ -8,7 +8,6 @@ import { OneInchSwapper, IOneInchAggregationRouterLike, IERC20 } from "../../src
 abstract contract OneInchSwapperForkTest is Test {
     IOneInchAggregationRouterLike constant SWAP_ROUTER =
         IOneInchAggregationRouterLike(0x111111125421cA6dc452d289314280a0f8842A65);
-    address constant EXECUTOR = 0x5141B82f5fFDa4c6fE1E372978F1C5427640a190;
 
     IERC20 constant USDC = IERC20(0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48);
     IERC20 constant USDT = IERC20(0xdAC17F958D2ee523a2206206994597C13D831ec7);
@@ -16,16 +15,12 @@ abstract contract OneInchSwapperForkTest is Test {
 
     OneInchSwapper swapper;
 
-    address owner = makeAddr("owner");
     address user = makeAddr("user");
 
     function setUp() public virtual {
         vm.createSelectFork("mainnet");
 
-        swapper = new OneInchSwapper(owner, SWAP_ROUTER);
-
-        vm.prank(owner);
-        swapper.setAllowedExecutor(EXECUTOR, true);
+        swapper = new OneInchSwapper(SWAP_ROUTER);
     }
 }
 
