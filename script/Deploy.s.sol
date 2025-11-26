@@ -40,7 +40,6 @@ contract Deploy is BaseScript {
 
     struct ControllerOperators {
         address proxyAdmin;
-        address swapperOwner;
         address vaultOwner;
     }
 
@@ -101,9 +100,7 @@ contract Deploy is BaseScript {
         );
         deployment.gunit = new GenericUnit(address(deployment.controller), "Generic Unit USD", "GU_USD");
 
-        deployment.swapper = new OneInchSwapper(
-            controllerOperators.swapperOwner, IOneInchAggregationRouterLike(externalAddresses.oneInchRouter)
-        );
+        deployment.swapper = new OneInchSwapper(IOneInchAggregationRouterLike(externalAddresses.oneInchRouter));
 
         deployment.controller
             .initialize(
@@ -209,7 +206,6 @@ contract Deploy is BaseScript {
 
         console2.log("-- Controller Operators --");
         console2.log("Proxy admin:", controllerOperators.proxyAdmin);
-        console2.log("Swapper owner:", controllerOperators.swapperOwner);
         console2.log("Vault owner:", controllerOperators.vaultOwner);
 
         console2.log("-- Controller Entities --");
@@ -252,7 +248,6 @@ contract Deploy is BaseScript {
     function _controllerOperators() internal view returns (ControllerOperators memory operators) {
         operators = ControllerOperators({
             proxyAdmin: vm.envAddress("CONTROLLER_PROXY_ADMIN"),
-            swapperOwner: vm.envAddress("CONTROLLER_SWAPPER_OWNER"),
             vaultOwner: vm.envAddress("CONTROLLER_VAULT_OWNER")
         });
     }
