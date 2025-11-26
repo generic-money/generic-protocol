@@ -35,6 +35,7 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
     uint256 toAmount = 100e18;
     uint256 minToAmount = 10e18;
     bytes swapperData;
+    bytes[] balances;
 
     function _mockVaultAsset(address vault, address asset) internal {
         vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.asset.selector), abi.encode(asset));
@@ -49,6 +50,11 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         vm.mockCall(address(swapper), abi.encodeWithSelector(ISwapper.swap.selector), abi.encode(toAmount));
         vm.mockCall(fromAsset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
         vm.mockCall(toAsset, abi.encodeWithSelector(IERC20.transfer.selector), abi.encode(true));
+
+        balances = new bytes[](2);
+        balances[0] = abi.encode(0);
+        balances[1] = abi.encode(toAmount);
+        vm.mockCalls(toAsset, abi.encodeWithSelector(IERC20.balanceOf.selector, toVault), balances);
 
         vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(1800e18));
     }
@@ -137,7 +143,34 @@ contract Controller_RebalancingManager_Rebalance_Test is Controller_RebalancingM
         controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
     }
 
+    function testFuzz_shouldRevert_whenShareSupplyChanges(uint256 _newSupply) public {
+        vm.assume(_newSupply != 1800e18);
+
+        bytes[] memory supplies = new bytes[](2);
+        supplies[0] = abi.encode(1800e18);
+        supplies[1] = abi.encode(_newSupply);
+
+        vm.mockCalls(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), supplies);
+
+        vm.prank(manager);
+        vm.expectRevert(RebalancingManager.Rebalance_ShareSupplyChanged.selector);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
+    function testFuzz_shouldRevert_whenSwapperReturnValueNotMatchingBalanceChange(uint256 _toAmount) public {
+        vm.assume(_toAmount != toAmount);
+
+        balances[1] = abi.encode(_toAmount);
+        vm.mockCalls(toAsset, abi.encodeWithSelector(IERC20.balanceOf.selector, toVault), balances);
+
+        vm.prank(manager);
+        vm.expectRevert(RebalancingManager.Rebalance_IncorrectToAmount.selector);
+        controller.rebalance(fromVault, fromAmount, toVault, minToAmount, swapperData);
+    }
+
     function test_shouldRevert_whenToAmountLessThanMinToAmount() public {
+        balances[1] = abi.encode(minToAmount - 1);
+        vm.mockCalls(toAsset, abi.encodeWithSelector(IERC20.balanceOf.selector, toVault), balances);
         vm.mockCall(address(swapper), abi.encodeWithSelector(ISwapper.swap.selector), abi.encode(minToAmount - 1));
 
         vm.prank(manager);
