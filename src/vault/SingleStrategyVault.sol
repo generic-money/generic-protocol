@@ -2,6 +2,7 @@
 pragma solidity 0.8.29;
 
 import { IERC4626 } from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import { ControlledERC7575Vault, SafeERC20, IERC20, IController } from "./ControlledERC7575Vault.sol";
 
@@ -13,6 +14,17 @@ import { ControlledERC7575Vault, SafeERC20, IERC20, IController } from "./Contro
  * and deallocates assets when withdrawals require more than the available unallocated balance
  */
 contract SingleStrategyVault is ControlledERC7575Vault {
+    using Math for uint256;
+
+    /**
+     * @notice The maximum allowed slippage during allocation/deallocation operations
+     */
+    uint256 public constant MAX_ALLOCATION_SLIPPAGE = 1; // 0.00001%
+    /**
+     * @notice The number of decimals used for slippage calculations
+     */
+    uint256 public constant ALLOCATION_SLIPPAGE_DECIMALS = 7;
+
     /**
      * @notice The ERC4626 vault used for yield generation
      */
@@ -52,6 +64,10 @@ contract SingleStrategyVault is ControlledERC7575Vault {
      * @notice Thrown when caller is not the authorized manager
      */
     error CallerNotManager();
+    /**
+     * @notice Thrown when slippage exceeds the maximum allowed during allocation/deallocation
+     */
+    error ExceedsMaxSlippage();
 
     /**
      * @notice Constructs a new SingleStrategyVault
@@ -137,24 +153,42 @@ contract SingleStrategyVault is ControlledERC7575Vault {
 
     /**
      * @notice Internal function to allocate assets to the strategy
-     * @dev Deposits assets into the strategy and emits an Allocate event
+     * @dev Deposits assets into the strategy and emits an Allocate event.
+     * Reverts if allocation slippage exceeds the maximum allowed.
      * @param assets The amount of assets to deposit into the strategy
      * @return shares The number of strategy shares received
      */
     function _allocate(uint256 assets) private returns (uint256 shares) {
+        uint256 originalTotalAssets = totalAssets();
         shares = _strategy.deposit(assets, address(this));
+        require(totalAssets() >= _slippageMinAssets(originalTotalAssets), ExceedsMaxSlippage());
         emit Allocate(address(_strategy), assets);
     }
 
     /**
      * @notice Internal function to deallocate assets from the strategy
-     * @dev Withdraws assets from the strategy to this vault and emits a Deallocate event
+     * @dev Withdraws assets from the strategy to this vault and emits a Deallocate event.
+     * Reverts if deallocation slippage exceeds the maximum allowed.
      * @param assets The amount of assets to withdraw from the strategy
      * @return shares The number of strategy shares burned
      */
     function _deallocate(uint256 assets) private returns (uint256 shares) {
+        uint256 originalTotalAssets = totalAssets();
         shares = _strategy.withdraw(assets, address(this), address(this));
+        require(totalAssets() >= _slippageMinAssets(originalTotalAssets), ExceedsMaxSlippage());
         emit Deallocate(address(_strategy), assets);
+    }
+
+    /**
+     * @notice Calculates the minimum acceptable assets after accounting for maximum slippage
+     * @dev Used to ensure that allocation/deallocation does not exceed the allowed slippage
+     * @param assets The original amount of assets before allocation/deallocation
+     * @return The minimum acceptable amount of assets after slippage
+     */
+    function _slippageMinAssets(uint256 assets) private pure returns (uint256) {
+        return assets.mulDiv(
+            10 ** ALLOCATION_SLIPPAGE_DECIMALS - MAX_ALLOCATION_SLIPPAGE, 10 ** ALLOCATION_SLIPPAGE_DECIMALS
+        );
     }
 
     /**
