@@ -131,9 +131,7 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         assetBalances[0] = abi.encode(0);
         assetBalances[1] = abi.encode(0);
         assetBalances[2] = abi.encode(withdrawAssets - 1e6); // simulate 1 USDC slippage
-        vm.mockCalls(
-            address(USDC), abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances
-        );
+        vm.mockCalls(address(USDC), abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
 
         vm.expectRevert(Vault.ExceedsMaxSlippage.selector);
         vm.prank(users[0]);
