@@ -245,7 +245,9 @@ contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
         vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
 
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
-        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(deallocateAssets));
+        vm.mockCall(
+            strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(deallocateAssets)
+        );
 
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.withdraw.selector), abi.encode(shares));
 
@@ -300,7 +302,9 @@ contract SingleStrategyVault_AfterDeposit_Test is SingleStrategyVaultTest {
         vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
 
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
-        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(depositAssets));
+        vm.mockCall(
+            strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(depositAssets)
+        );
 
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector), abi.encode(shares));
 
