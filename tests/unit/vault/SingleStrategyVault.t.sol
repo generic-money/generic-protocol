@@ -66,6 +66,19 @@ contract SingleStrategyVault_Allocate_Test is SingleStrategyVaultTest {
     function setUp() public override {
         super.setUp();
 
+        bytes[] memory assetBalances = new bytes[](2);
+        assetBalances[0] = abi.encode(assets);
+        assetBalances[1] = abi.encode(0);
+        vm.mockCalls(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
+
+        bytes[] memory shareBalances = new bytes[](2);
+        shareBalances[0] = abi.encode(0);
+        shareBalances[1] = abi.encode(shares);
+        vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
+
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(assets));
+
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector), abi.encode(shares));
     }
 
@@ -75,10 +88,20 @@ contract SingleStrategyVault_Allocate_Test is SingleStrategyVaultTest {
         vault.allocate(assets);
     }
 
-    function test_shouldCallStrategyDeposit() public {
+    function test_shouldDepositToStrategy() public {
         vm.expectCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector, assets, address(vault)));
 
         vm.prank(manager);
+        vault.allocate(assets);
+    }
+
+    function testFuzz_shouldRevert_whenSlippageTooHigh(uint256 _assets) public {
+        _assets = bound(_assets, 0, assets * (1e7 - 1) / 1e7 - 1);
+
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(_assets));
+
+        vm.prank(manager);
+        vm.expectRevert(Vault.ExceedsMaxSlippage.selector);
         vault.allocate(assets);
     }
 
@@ -100,6 +123,19 @@ contract SingleStrategyVault_Deallocate_Test is SingleStrategyVaultTest {
     function setUp() public override {
         super.setUp();
 
+        bytes[] memory assetBalances = new bytes[](2);
+        assetBalances[0] = abi.encode(0);
+        assetBalances[1] = abi.encode(assets);
+        vm.mockCalls(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
+
+        bytes[] memory shareBalances = new bytes[](2);
+        shareBalances[0] = abi.encode(shares);
+        shareBalances[1] = abi.encode(0);
+        vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
+
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(assets));
+
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.withdraw.selector), abi.encode(shares));
     }
 
@@ -109,10 +145,23 @@ contract SingleStrategyVault_Deallocate_Test is SingleStrategyVaultTest {
         vault.deallocate(assets);
     }
 
-    function test_shouldCallStrategyWithdraw() public {
+    function test_shouldWithdrawFromStrategy() public {
         vm.expectCall(strategy, abi.encodeWithSelector(IERC4626.withdraw.selector, assets, address(vault)));
 
         vm.prank(manager);
+        vault.deallocate(assets);
+    }
+
+    function testFuzz_shouldRevert_whenSlippageTooHigh(uint256 _assets) public {
+        _assets = bound(_assets, 0, assets * (1e7 - 1) / 1e7 - 1);
+
+        bytes[] memory assetBalances = new bytes[](2);
+        assetBalances[0] = abi.encode(0);
+        assetBalances[1] = abi.encode(_assets);
+        vm.mockCalls(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
+
+        vm.prank(manager);
+        vm.expectRevert(Vault.ExceedsMaxSlippage.selector);
         vault.deallocate(assets);
     }
 
@@ -184,9 +233,20 @@ contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
         vm.assume(withdrawAssets > unallocatedAssets);
         uint256 deallocateAssets = withdrawAssets - unallocatedAssets;
 
-        vm.mockCall(
-            asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(unallocatedAssets)
-        );
+        bytes[] memory assetBalances = new bytes[](3);
+        assetBalances[0] = abi.encode(unallocatedAssets);
+        assetBalances[1] = abi.encode(unallocatedAssets);
+        assetBalances[2] = abi.encode(withdrawAssets);
+        vm.mockCalls(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
+
+        bytes[] memory shareBalances = new bytes[](2);
+        shareBalances[0] = abi.encode(shares);
+        shareBalances[1] = abi.encode(0);
+        vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
+
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(deallocateAssets));
+
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.withdraw.selector), abi.encode(shares));
 
         vm.expectCall(
@@ -228,6 +288,19 @@ contract SingleStrategyVault_AfterDeposit_Test is SingleStrategyVaultTest {
 
     function testFuzz_shouldAllocateToStrategy_whenAboveThreshold(uint256 depositAssets) public {
         vm.assume(depositAssets >= threshold);
+
+        bytes[] memory assetBalances = new bytes[](2);
+        assetBalances[0] = abi.encode(depositAssets);
+        assetBalances[1] = abi.encode(0);
+        vm.mockCalls(asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
+
+        bytes[] memory shareBalances = new bytes[](2);
+        shareBalances[0] = abi.encode(0);
+        shareBalances[1] = abi.encode(shares);
+        vm.mockCalls(strategy, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances);
+
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, 0), abi.encode(0));
+        vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.convertToAssets.selector, shares), abi.encode(depositAssets));
 
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.deposit.selector), abi.encode(shares));
 
