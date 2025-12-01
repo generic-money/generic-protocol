@@ -49,7 +49,7 @@ contract GenericUnit is IGenericShare, ERC20Mintable {
      */
     function burn(address from, uint256 amount) external {
         _burn(from, amount);
-        if (from != msg.sender) _spendAllowance(from, msg.sender, amount);
+        if (from != _msgSender()) _spendAllowance(from, _msgSender(), amount);
         emit Burn(from, amount);
     }
 
