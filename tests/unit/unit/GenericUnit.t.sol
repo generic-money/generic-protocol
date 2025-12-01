@@ -4,8 +4,10 @@ pragma solidity 0.8.29;
 import { Test } from "forge-std/Test.sol";
 
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { IERC20Errors } from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
 import { GenericUnit, IController } from "../../../src/unit/GenericUnit.sol";
+import { IERC20Mintable } from "../../../src/interfaces/IERC20Mintable.sol";
 
 abstract contract GenericUnitTest is Test {
     GenericUnit unit;
@@ -32,6 +34,79 @@ contract GenericUnit_Constructor_Test is GenericUnitTest {
     function test_shouldRevert_whenZeroOwner() public {
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableInvalidOwner.selector, address(0)));
         unit = new GenericUnit(address(0), "name", "symbol");
+    }
+}
+
+contract GenericUnit_Burn_Test is GenericUnitTest {
+    address from = makeAddr("from");
+    uint256 initialBalance = 100 ether;
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.prank(owner);
+        unit.mint(from, initialBalance);
+    }
+
+    function testFuzz_shouldBurn(uint256 amount) public {
+        amount = bound(amount, 0, initialBalance);
+
+        vm.prank(from);
+        unit.burn(from, amount);
+
+        assertEq(unit.totalSupply(), initialBalance - amount);
+        assertEq(unit.balanceOf(from), initialBalance - amount);
+    }
+
+    function test_shouldSpendAllowance() public {
+        uint256 amount = initialBalance / 2;
+        address spender = makeAddr("spender");
+
+        vm.prank(from);
+        unit.approve(spender, amount);
+
+        vm.prank(spender);
+        unit.burn(from, amount);
+
+        assertEq(unit.totalSupply(), initialBalance - amount);
+        assertEq(unit.balanceOf(from), initialBalance - amount);
+        assertEq(unit.allowance(from, spender), 0);
+    }
+
+    function testFuzz_shouldEmit_Burn(uint256 amount) public {
+        amount = bound(amount, 0, initialBalance);
+
+        vm.expectEmit();
+        emit IERC20Mintable.Burn(from, amount);
+
+        vm.prank(from);
+        unit.burn(from, amount);
+    }
+
+    function test_shouldRevert_whenFromZero() public {
+        vm.prank(from);
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidSender.selector, address(0)));
+        unit.burn(address(0), 1);
+    }
+
+    function testFuzz_shouldRevert_whenInsufficientBalance(uint256 amount) public {
+        amount = bound(amount, initialBalance + 1, type(uint256).max);
+
+        vm.prank(from);
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, from, initialBalance, amount)
+        );
+        unit.burn(from, amount);
+    }
+
+    function test_shouldRevert_whenSpenderNotApproved() public {
+        address spender = makeAddr("spender");
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, spender, 0, initialBalance)
+        );
+        vm.prank(spender);
+        unit.burn(from, initialBalance);
     }
 }
 
