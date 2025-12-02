@@ -250,14 +250,21 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
         uint256 count = allVaults.length;
         if (count == 0) return; // No vaults to check
         if (count == 1) {
+            // Single vault must be allowed to cover 100% of the assets
             require(vaultSettings[allVaults[0]].maxProportionality == MAX_BPS, Vault_InvalidVaultsSettings());
+        } else if (count == 2) {
+            // Sum of both vaults' max proportionalities must be at least 120%
+            uint256 sum =
+                vaultSettings[allVaults[0]].maxProportionality + vaultSettings[allVaults[1]].maxProportionality;
+            require(sum >= 12_000, Vault_InvalidVaultsSettings());
         } else {
+            // For 3 or more vaults, ensure that the sum of the two smallest max proportionalities is at least 100%
             uint256 maxProportionality;
-            uint256 minMaxProportionality;
+            uint256 minMaxProportionality = MAX_BPS;
             for (uint256 i; i < count; ++i) {
                 maxProportionality = vaultSettings[allVaults[i]].maxProportionality;
-                require(maxProportionality >= minMaxProportionality, Vault_InvalidVaultsSettings());
-                minMaxProportionality = minMaxProportionality.max(MAX_BPS - maxProportionality);
+                require(maxProportionality + minMaxProportionality >= MAX_BPS, Vault_InvalidVaultsSettings());
+                minMaxProportionality = minMaxProportionality.min(maxProportionality);
             }
         }
     }

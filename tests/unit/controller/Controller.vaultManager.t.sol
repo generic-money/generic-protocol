@@ -171,7 +171,7 @@ contract Controller_VaultManager_AddVault_Test is Controller_VaultManager_Test {
     }
 
     function testFuzz_shouldSetVaultSettings(uint224 maxCapacity, uint16 maxProp, uint16 minProp) public {
-        maxProp = uint16(bound(maxProp, 0, MAX_BPS));
+        maxProp = uint16(bound(maxProp, 2000, MAX_BPS));
         minProp = uint16(bound(minProp, 0, MAX_BPS));
         vm.assume(minProp <= maxProp);
 
@@ -469,7 +469,7 @@ contract Controller_VaultManager_UpdateVaultSettings_Test is Controller_VaultMan
     }
 
     function testFuzz_shouldSetVaultSettings(uint224 maxCapacity, uint16 maxProp, uint16 minProp) public {
-        maxProp = uint16(bound(maxProp, 0, MAX_BPS));
+        maxProp = uint16(bound(maxProp, 2000, MAX_BPS));
         minProp = uint16(bound(minProp, 0, MAX_BPS));
         vm.assume(minProp <= maxProp);
 
@@ -730,8 +730,8 @@ contract Controller_VaultManager_CheckVaultsProportionalities_Test is Controller
     )
         public
     {
-        maxP1 = uint16(bound(maxP1, 0, MAX_BPS));
-        maxP2 = uint16(bound(maxP2, MAX_BPS - maxP1, MAX_BPS));
+        maxP1 = uint16(bound(maxP1, 2000, 10000));
+        maxP2 = uint16(bound(maxP2, 12000 - maxP1, 10000));
 
         controller.workaround_addVault(vault[0]);
         controller.workaround_addVault(vault[1]);
@@ -747,8 +747,8 @@ contract Controller_VaultManager_CheckVaultsProportionalities_Test is Controller
     )
         public
     {
-        maxP1 = uint16(bound(maxP1, 0, MAX_BPS - 1));
-        maxP2 = uint16(bound(maxP2, 0, MAX_BPS - maxP1 - 1));
+        maxP1 = uint16(bound(maxP1, 0, 10000 - 1));
+        maxP2 = uint16(bound(maxP2, 0, 12000 - (maxP1 > 2000 ? maxP1 : 2000)));
 
         controller.workaround_addVault(vault[0]);
         controller.workaround_addVault(vault[1]);
