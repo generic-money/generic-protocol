@@ -51,6 +51,10 @@ contract ControllerHarness is Controller {
         return _vaultsOverview(calculateTotalValue);
     }
 
+    function exposed_checkVaultsSettings() external view {
+        _checkVaultsSettings();
+    }
+
     function exposed_maxDepositLimit(address vault) external view returns (uint256 max) {
         return _maxDepositLimit(_vaultsOverview(false), vault);
     }

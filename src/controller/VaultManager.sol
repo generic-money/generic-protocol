@@ -81,6 +81,10 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
      * @notice Thrown when trying to set a vault as the main vault for an asset it already is
      */
     error Vault_AlreadyMainVaultForAsset();
+    /**
+     * @notice Thrown when the overall vaults settings are invalid
+     */
+    error Vault_InvalidVaultsSettings();
 
     /**
      * @notice Initializes the VaultManager with an empty vaults linked list
@@ -121,6 +125,7 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
         _checkVaultSettings(settings);
         vaultSettings[vault] = settings;
         emit VaultSettingsUpdated(vault, settings.maxCapacity, settings.maxProportionality, settings.minProportionality);
+        _checkVaultsSettings();
 
         if (isMainVaultForAsset || _vaultFor[asset] == address(0)) {
             emit MainVaultForAssetUpdated(asset, _vaultFor[asset], vault);
@@ -146,6 +151,7 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
 
         delete vaultSettings[vault];
         emit VaultSettingsUpdated(vault, 0, 0, 0);
+        _checkVaultsSettings();
 
         address asset = IControlledVault(vault).asset();
         if (_vaultFor[asset] == vault) {
@@ -173,6 +179,7 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
         _checkVaultSettings(settings);
         vaultSettings[vault] = settings;
         emit VaultSettingsUpdated(vault, settings.maxCapacity, settings.maxProportionality, settings.minProportionality);
+        _checkVaultsSettings();
     }
 
     /**
@@ -232,6 +239,27 @@ abstract contract VaultManager is BaseController, PriceFeedManager {
         require(settings.maxProportionality <= MAX_BPS, Vault_InvalidMaxProportionality());
         require(settings.minProportionality <= MAX_BPS, Vault_InvalidMinProportionality());
         require(settings.minProportionality <= settings.maxProportionality, Vault_MinProportionalityNotLessThanMax());
+    }
+
+    /**
+     * @dev Validates that the sum of any two vaults' maximum proportionalities is greater than or equal to 100%.
+     * This ensures that the protocol cannot get into a deadlock due to proportionality constraints.
+     */
+    function _checkVaultsSettings() internal view {
+        address[] memory allVaults = vaults();
+        uint256 count = allVaults.length;
+        if (count == 0) return; // No vaults to check
+        if (count == 1) {
+            require(vaultSettings[allVaults[0]].maxProportionality == MAX_BPS, Vault_InvalidVaultsSettings());
+        } else {
+            uint256 maxProportionality;
+            uint256 minMaxProportionality;
+            for (uint256 i; i < count; ++i) {
+                maxProportionality = vaultSettings[allVaults[i]].maxProportionality;
+                require(maxProportionality >= minMaxProportionality, Vault_InvalidVaultsSettings());
+                minMaxProportionality = minMaxProportionality.max(MAX_BPS - maxProportionality);
+            }
+        }
     }
 
     /**
