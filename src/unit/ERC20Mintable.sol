@@ -91,27 +91,9 @@ contract ERC20Mintable is IERC20Mintable, Ownable2Step, ERC20Permit {
      * @custom:security Owner-only access prevents unauthorized deflation
      */
     function burn(address from, address spender, uint256 amount) external onlyOwner {
-        _burn(from, spender, amount);
-    }
-
-    /**
-     * @notice Burns tokens from the specified address, decreasing total supply.
-     * @dev Callable by any address. Decreases both total supply and target balance.
-     *
-     * Requirements:
-     * - `from` cannot be the zero address
-     * - `from` must have sufficient balance
-     * - If caller is different from `from`, caller must have allowance for `from`'s tokens
-     *
-     * Emits:
-     * - {Burn} event with source address and amount
-     * - {Transfer} event from source address to zero address
-     *
-     * @param from Address to burn tokens from
-     * @param amount Amount of tokens to burn
-     */
-    function burn(address from, uint256 amount) external {
-        _burn(from, _msgSender(), amount);
+        _burn(from, amount);
+        if (from != spender) _spendAllowance(from, spender, amount);
+        emit Burn(from, amount);
     }
 
     /**
@@ -124,17 +106,5 @@ contract ERC20Mintable is IERC20Mintable, Ownable2Step, ERC20Permit {
      */
     function renounceOwnership() public pure override {
         revert RenounceOwnershipDisabled();
-    }
-
-    /**
-     * @dev Internal function to burn tokens, handling allowance checks if necessary.
-     * @param from Address to burn tokens from
-     * @param spender Address initiating the burn (for allowance checks if different from `from`)
-     * @param amount Amount of tokens to burn
-     */
-    function _burn(address from, address spender, uint256 amount) internal {
-        _burn(from, amount);
-        if (from != spender) _spendAllowance(from, spender, amount);
-        emit Burn(from, amount);
     }
 }

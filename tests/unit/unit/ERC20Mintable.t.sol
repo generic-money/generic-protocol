@@ -54,7 +54,7 @@ contract ERC20Mintable_Mint_Test is ERC20MintableTest {
     }
 }
 
-contract ERC20Mintable_BurnOnlyOwner_Test is ERC20MintableTest {
+contract ERC20Mintable_Burn_Test is ERC20MintableTest {
     address from = makeAddr("from");
     address spender = from;
     uint256 initialBalance = 100 ether;
@@ -133,79 +133,6 @@ contract ERC20Mintable_BurnOnlyOwner_Test is ERC20MintableTest {
         );
         vm.prank(owner);
         token.burn(from, spender, initialBalance);
-    }
-}
-
-contract ERC20Mintable_Burn_Test is ERC20MintableTest {
-    address from = makeAddr("from");
-    uint256 initialBalance = 100 ether;
-
-    function setUp() public override {
-        super.setUp();
-
-        vm.prank(owner);
-        token.mint(from, initialBalance);
-    }
-
-    function testFuzz_shouldBurn(uint256 amount) public {
-        amount = bound(amount, 0, initialBalance);
-
-        vm.prank(from);
-        token.burn(from, amount);
-
-        assertEq(token.totalSupply(), initialBalance - amount);
-        assertEq(token.balanceOf(from), initialBalance - amount);
-    }
-
-    function test_shouldSpendAllowance() public {
-        uint256 amount = initialBalance / 2;
-        address spender = makeAddr("spender");
-
-        vm.prank(from);
-        token.approve(spender, amount);
-
-        vm.prank(spender);
-        token.burn(from, amount);
-
-        assertEq(token.totalSupply(), initialBalance - amount);
-        assertEq(token.balanceOf(from), initialBalance - amount);
-        assertEq(token.allowance(from, spender), 0);
-    }
-
-    function testFuzz_shouldEmit_Burn(uint256 amount) public {
-        amount = bound(amount, 0, initialBalance);
-
-        vm.expectEmit();
-        emit IERC20Mintable.Burn(from, amount);
-
-        vm.prank(from);
-        token.burn(from, amount);
-    }
-
-    function test_shouldRevert_whenFromZero() public {
-        vm.prank(from);
-        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InvalidSender.selector, address(0)));
-        token.burn(address(0), 1);
-    }
-
-    function testFuzz_shouldRevert_whenInsufficientBalance(uint256 amount) public {
-        amount = bound(amount, initialBalance + 1, type(uint256).max);
-
-        vm.prank(from);
-        vm.expectRevert(
-            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, from, initialBalance, amount)
-        );
-        token.burn(from, amount);
-    }
-
-    function test_shouldRevert_whenSpenderNotApproved() public {
-        address spender = makeAddr("spender");
-
-        vm.expectRevert(
-            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientAllowance.selector, spender, 0, initialBalance)
-        );
-        vm.prank(spender);
-        token.burn(from, initialBalance);
     }
 }
 

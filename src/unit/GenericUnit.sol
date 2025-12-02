@@ -32,6 +32,28 @@ contract GenericUnit is IGenericShare, ERC20Mintable {
     { }
 
     /**
+     * @notice Burns tokens from the specified address, decreasing total supply.
+     * @dev Callable by any address. Decreases both total supply and target balance.
+     *
+     * Requirements:
+     * - `from` cannot be the zero address
+     * - `from` must have sufficient balance
+     * - If caller is different from `from`, caller must have allowance for `from`'s tokens
+     *
+     * Emits:
+     * - {Burn} event with source address and amount
+     * - {Transfer} event from source address to zero address
+     *
+     * @param from Address to burn tokens from
+     * @param amount Amount of tokens to burn
+     */
+    function burn(address from, uint256 amount) external {
+        _burn(from, amount);
+        if (from != _msgSender()) _spendAllowance(from, _msgSender(), amount);
+        emit Burn(from, amount);
+    }
+
+    /**
      * @notice Returns the address of the Vault for the given asset.
      * @dev Vault changes do not emit VaultChange event as this is handled by the Controller.
      * @param asset The address of the asset.
