@@ -702,16 +702,16 @@ contract Controller_VaultManager_VaultsOverview_Test is Controller_VaultManager_
     }
 }
 
-contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultManager_Test {
+contract Controller_VaultManager_CheckVaultsProportionalities_Test is Controller_VaultManager_Test {
     function test_shouldPass_whenNoVaults() public view {
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function test_shouldPass_whenOneVault_whenMaxProportionalityIsMaxBPS() public {
         controller.workaround_addVault(vault[0]);
         controller.workaround_setVaultSettings(vault[0], 1, 0, MAX_BPS);
 
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function testFuzz_shouldRevert_whenOneVault_whenMaxProportionalityIsNotMaxBPS(uint16 maxProportionality) public {
@@ -721,7 +721,7 @@ contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultMan
         controller.workaround_setVaultSettings(vault[0], 1, 0, maxProportionality);
 
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function testFuzz_shouldPass_whenTwoVaults_whenMaxProportionalityInLimits(
@@ -738,7 +738,7 @@ contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultMan
         controller.workaround_setVaultSettings(vault[0], 1, 0, maxP1);
         controller.workaround_setVaultSettings(vault[1], 1, 0, maxP2);
 
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function testFuzz_shouldRevert_whenTwoVaults_whenMaxProportionalityNotInLimits(
@@ -756,7 +756,7 @@ contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultMan
         controller.workaround_setVaultSettings(vault[1], 1, 0, maxP2);
 
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function test_shouldPass_whenMoreVaults_whenMaxProportionalityInLimits() public {
@@ -767,22 +767,22 @@ contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultMan
         controller.workaround_setVaultSettings(vault[0], 1, 0, 8000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 3000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 7000);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 5000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 5000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 5000);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 9000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 9000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 1000);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 10_000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 10_000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 0);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 
     function test_shouldRevert_whenMoreVaults_whenMaxProportionalityNotInLimits() public {
@@ -794,30 +794,30 @@ contract Controller_VaultManager_CheckVaultsSettings_Test is Controller_VaultMan
         controller.workaround_setVaultSettings(vault[1], 1, 0, 2000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 7000);
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 5000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 5000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 4999);
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 9000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 8000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 1000);
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 9000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 10_000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 0);
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
 
         controller.workaround_setVaultSettings(vault[0], 1, 0, 6000);
         controller.workaround_setVaultSettings(vault[1], 1, 0, 5000);
         controller.workaround_setVaultSettings(vault[2], 1, 0, 4000);
         vm.expectRevert(VaultManager.Vault_InvalidVaultsSettings.selector);
-        controller.exposed_checkVaultsSettings();
+        controller.exposed_checkVaultsProportionalities();
     }
 }
