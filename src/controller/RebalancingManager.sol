@@ -47,6 +47,14 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
      * @notice Thrown when the received amount is less than the minimum expected amount
      */
     error Rebalance_SlippageTooHigh();
+    /**
+     * @notice Thrown when the total share supply changes during a rebalance operation
+     */
+    error Rebalance_ShareSupplyChanged();
+    /**
+     * @notice Thrown when the actual received amount does not match the expected amount after a swap
+     */
+    error Rebalance_IncorrectToAmount();
 
     /**
      * @notice Internal initializer for the RebalancingManager contract
@@ -83,8 +91,8 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         address toAsset = IControlledVault(toVault).asset();
 
         uint256 toAmount = fromAsset == toAsset
-            ? _rebalanceSameAssets(fromVault, toVault, fromAsset, fromAmount)
-            : _rebalanceDiffAssets(fromVault, toVault, fromAsset, toAsset, fromAmount, minToAmount, swapperData);
+            ? _rebalanceSameAssets(fromVault, fromAsset, fromAmount, toVault)
+            : _rebalanceDiffAssets(fromVault, fromAsset, fromAmount, toVault, toAsset, minToAmount, swapperData);
 
         emit Rebalanced(fromVault, toVault, fromAmount, toAmount);
     }
@@ -92,15 +100,16 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
     /**
      * @dev Internal function to rebalance the same asset type between two vaults
      * @param fromVault The address of the vault to withdraw assets from
-     * @param toVault The address of the vault to deposit assets to
+     * @param asset The address of the asset being rebalanced
      * @param amount The amount of assets to rebalance between vaults
+     * @param toVault The address of the vault to deposit assets to
      * @return toAmount The actual amount of assets that were successfully rebalanced
      */
     function _rebalanceSameAssets(
         address fromVault,
-        address toVault,
         address asset,
-        uint256 amount
+        uint256 amount,
+        address toVault
     )
         internal
         returns (uint256 toAmount)
@@ -117,31 +126,38 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
      * - Protocol-wide backing value slippage protection
      * - Safety buffer validation to ensure losses don't exceed acceptable limits
      * @param fromVault The address of the vault to withdraw assets from
-     * @param toVault The address of the vault to deposit assets to
      * @param fromAsset The address of the asset being withdrawn from the source vault
-     * @param toAsset The address of the asset being deposited to the destination vault
      * @param fromAmount The amount of assets to withdraw from the source vault
+     * @param toVault The address of the vault to deposit assets to
+     * @param toAsset The address of the asset being deposited to the destination vault
      * @param minToAmount The minimum amount of destination assets expected (slippage protection)
      * @param swapperData Additional data passed to the swapper for asset conversion
      * @return toAmount The actual amount of destination assets received and deposited
      */
     function _rebalanceDiffAssets(
         address fromVault,
-        address toVault,
         address fromAsset,
-        address toAsset,
         uint256 fromAmount,
+        address toVault,
+        address toAsset,
         uint256 minToAmount,
         bytes calldata swapperData
     )
         internal
         returns (uint256 toAmount)
     {
-        // Store original backing value for slippage calculations
         uint256 originalBackingValue = backingAssetsValue();
+        uint256 originalShareSupply = _share.totalSupply();
+        uint256 originalToVaultBalance = IERC20(toAsset).balanceOf(toVault);
 
         IControlledVault(fromVault).controllerWithdraw(fromAsset, fromAmount, address(_swapper));
         toAmount = _swapper.swap(fromAsset, fromAmount, toAsset, minToAmount, toVault, swapperData);
+
+        // Note: Check swap amount before deposit because balanceOf returns the amount of unallocated assets
+
+        require(originalShareSupply == _share.totalSupply(), Rebalance_ShareSupplyChanged());
+        require(IERC20(toAsset).balanceOf(toVault) - originalToVaultBalance == toAmount, Rebalance_IncorrectToAmount());
+
         IControlledVault(toVault).controllerDeposit(toAmount);
 
         // Individual swap slippage protection

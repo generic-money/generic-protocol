@@ -13,7 +13,6 @@ import {
 abstract contract OneInchSwapperTest is Test {
     OneInchSwapper swapper;
 
-    address owner = makeAddr("owner");
     address router = makeAddr("router");
     address assetIn = makeAddr("assetIn");
     address assetOut = makeAddr("assetOut");
@@ -32,7 +31,7 @@ abstract contract OneInchSwapperTest is Test {
     }
 
     function setUp() public virtual {
-        swapper = new OneInchSwapper(owner, IOneInchAggregationRouterLike(router));
+        swapper = new OneInchSwapper(IOneInchAggregationRouterLike(router));
 
         vm.mockCall(assetIn, abi.encodeWithSelector(IERC20.approve.selector), abi.encode(true));
         vm.mockCall(
@@ -53,12 +52,6 @@ abstract contract OneInchSwapperTest is Test {
 }
 
 contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
-    function setUp() public override {
-        super.setUp();
-        vm.prank(owner);
-        swapper.setAllowedExecutor(executor, true);
-    }
-
     function test_shouldRevert_whenAssetInIsZeroAddress() public {
         vm.expectRevert(OneInchSwapper.ZeroAddress.selector);
         swapper.swap(address(0), amountIn, assetOut, minAmountOut, recipient, swapperParams);
@@ -82,14 +75,6 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
     function test_shouldRevert_whenMinAmountOutIsZero() public {
         vm.expectRevert(OneInchSwapper.InsufficientOutputAmount.selector);
         swapper.swap(assetIn, amountIn, assetOut, 0, recipient, swapperParams);
-    }
-
-    function test_shouldRevert_whenExecutorIsNotAllowed() public {
-        executor = makeAddr("notAllowedExecutor");
-        swapperParams = _encodeSwapperParams();
-
-        vm.expectRevert(OneInchSwapper.UnauthorizedExecutor.selector);
-        swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
     }
 
     function test_shouldRevert_whenSrcTokenDoesNotMatchAssetIn() public {
@@ -176,43 +161,5 @@ contract OneInchSwapper_Swap_Test is OneInchSwapperTest {
     function test_shouldReturnAmountOut() public {
         uint256 result = swapper.swap(assetIn, amountIn, assetOut, minAmountOut, recipient, swapperParams);
         assertEq(result, amountOut);
-    }
-}
-
-contract OneInchSwapper_SetAllowedExecutor_Test is OneInchSwapperTest {
-    function test_shouldRevert_whenNotOwner() public {
-        vm.expectRevert();
-        vm.prank(makeAddr("notOwner"));
-        swapper.setAllowedExecutor(executor, true);
-    }
-
-    function test_shouldRevert_whenExecutorIsZeroAddress() public {
-        vm.expectRevert(OneInchSwapper.ZeroAddress.selector);
-        vm.prank(owner);
-        swapper.setAllowedExecutor(address(0), true);
-    }
-
-    function test_shouldSetAllowedExecutor() public {
-        vm.prank(owner);
-        swapper.setAllowedExecutor(executor, true);
-        assertTrue(swapper.allowedExecutors(executor));
-
-        vm.prank(owner);
-        swapper.setAllowedExecutor(executor, false);
-        assertFalse(swapper.allowedExecutors(executor));
-    }
-
-    function test_shouldEmit_ExecutorAuthorizationUpdated() public {
-        vm.expectEmit();
-        emit OneInchSwapper.ExecutorAuthorizationUpdated(executor, true);
-
-        vm.prank(owner);
-        swapper.setAllowedExecutor(executor, true);
-
-        vm.expectEmit();
-        emit OneInchSwapper.ExecutorAuthorizationUpdated(executor, false);
-
-        vm.prank(owner);
-        swapper.setAllowedExecutor(executor, false);
     }
 }
