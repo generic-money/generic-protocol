@@ -184,6 +184,9 @@ contract SingleStrategyVault_BeforeWithdraw_Test is SingleStrategyVaultTest {
         vm.assume(withdrawAssets > unallocatedAssets);
         uint256 deallocateAssets = withdrawAssets - unallocatedAssets;
 
+        vm.mockCall(
+            asset, abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), abi.encode(unallocatedAssets)
+        );
         vm.mockCall(strategy, abi.encodeWithSelector(IERC4626.withdraw.selector), abi.encode(shares));
 
         vm.expectCall(
