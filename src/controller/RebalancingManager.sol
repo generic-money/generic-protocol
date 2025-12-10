@@ -157,9 +157,6 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
 
         require(originalShareSupply == _share.totalSupply(), Rebalance_ShareSupplyChanged());
         require(IERC20(toAsset).balanceOf(toVault) - originalToVaultBalance == toAmount, Rebalance_IncorrectToAmount());
-
-        IControlledVault(toVault).controllerDeposit(toAmount);
-
         // Individual swap slippage protection
         require(toAmount >= minToAmount, Rebalance_SlippageTooHigh());
         // Check overall protocol backing value to ensure slippage is within acceptable range
@@ -174,5 +171,7 @@ abstract contract RebalancingManager is BaseController, AccountingLogic {
         } else {
             require(_safetyBuffer(newBackingValue) > 0, Rebalance_SlippageTooHigh());
         }
+
+        IControlledVault(toVault).controllerDeposit(toAmount);
     }
 }

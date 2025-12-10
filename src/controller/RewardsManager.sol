@@ -47,6 +47,14 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @notice Thrown when the received assets are below the minimum expected amount
      */
     error Reward_SlippageTooHigh();
+    /**
+     * @notice Thrown when the total share supply changes during a sell rewards operation
+     */
+    error Reward_ShareSupplyChanged();
+    /**
+     * @notice Thrown when the actual received amount does not match the expected amount after a swap
+     */
+    error Reward_IncorrectToAmount();
 
     /**
      * @notice Initializes the RewardsManager contract
@@ -60,15 +68,15 @@ abstract contract RewardsManager is BaseController, VaultManager {
      * @notice Sells reward tokens from a vault and converts them to vault assets
      * @dev Withdraws reward tokens from the vault, swaps them for vault assets using the swapper,
      * and deposits the received assets back into the vault
-     * @param vault The address of the vault containing the reward tokens
      * @param rewardAsset The address of the reward token to sell
+     * @param vault The address of the vault containing the reward tokens
      * @param minAmountOut The minimum amount of vault assets expected from the swap
      * @param swapperData Additional data required by the swapper for the token swap
      * @return assets The amount of vault assets received from selling the rewards
      */
     function sellRewards(
-        address vault,
         address rewardAsset,
+        address vault,
         uint256 minAmountOut,
         bytes calldata swapperData
     )
@@ -79,11 +87,19 @@ abstract contract RewardsManager is BaseController, VaultManager {
     {
         (uint256 rewards, address vaultAsset) = _rewards(vault, rewardAsset);
 
+        uint256 originalShareSupply = _share.totalSupply();
+        uint256 originalVaultBalance = IERC20(vaultAsset).balanceOf(vault);
+
         IControlledVault(vault).controllerWithdraw(rewardAsset, rewards, address(_swapper));
         assets = _swapper.swap(rewardAsset, rewards, vaultAsset, minAmountOut, vault, swapperData);
-        IControlledVault(vault).controllerDeposit(assets);
 
+        // Note: Check swap amount before deposit because balanceOf returns the amount of unallocated assets
+
+        require(originalShareSupply == _share.totalSupply(), Reward_ShareSupplyChanged());
+        require(IERC20(vaultAsset).balanceOf(vault) - originalVaultBalance == assets, Reward_IncorrectToAmount());
         require(assets >= minAmountOut, Reward_SlippageTooHigh());
+
+        IControlledVault(vault).controllerDeposit(assets);
 
         emit RewardsSold(vault, rewardAsset, rewards, assets);
     }
@@ -91,13 +107,13 @@ abstract contract RewardsManager is BaseController, VaultManager {
     /**
      * @notice Claims reward tokens from a vault and sends them to the rewards collector
      * @dev Withdraws all available reward tokens from the vault and transfers them to the rewards collector
-     * @param vault The address of the vault containing the reward tokens
      * @param rewardAsset The address of the reward token to claim
+     * @param vault The address of the vault containing the reward tokens
      * @return rewards The amount of reward tokens claimed and transferred
      */
     function claimRewards(
-        address vault,
-        address rewardAsset
+        address rewardAsset,
+        address vault
     )
         external
         nonReentrant
