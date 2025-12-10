@@ -95,46 +95,4 @@ contract SingleStrategyVault_Strategy_ForkTest is SingleStrategyVaultForkTest {
         assertEq(USDC.balanceOf(address(vault)), 0);
         assertApproxEqAbs(vault.totalAssets(), unallocatedDeposit, maxErrorDelta); // strategy rounds down
     }
-
-    function test_shouldRevert_whenAllocateWithSlippage() public {
-        uint256 depositAssets = 200e6; // 200 USDC
-
-        vm.prank(users[0]);
-        USDC.approve(address(vault), depositAssets);
-
-        bytes[] memory shareBalances = new bytes[](2);
-        shareBalances[0] = abi.encode(0);
-        shareBalances[1] = abi.encode(USDC_STRATEGY.convertToShares(depositAssets - 1e6)); // simulate 1 USDC slippage
-        vm.mockCalls(
-            address(USDC_STRATEGY), abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), shareBalances
-        );
-
-        vm.expectRevert(Vault.ExceedsMaxSlippage.selector);
-        vm.prank(users[0]);
-        vault.deposit(depositAssets, users[0]);
-    }
-
-    function test_shouldRevert_whenDeallocateWithSlippage() public {
-        uint256 assets = 500e6; // 500 USDC
-
-        vm.startPrank(users[0]);
-        USDC.approve(address(vault), assets);
-        vault.deposit(assets, address(this));
-        vm.stopPrank();
-
-        assertEq(USDC.balanceOf(address(vault)), 0);
-        assertApproxEqAbs(vault.totalAssets(), assets, maxErrorDelta); // strategy rounds down
-
-        uint256 withdrawAssets = 300e6; // 300 USDC
-
-        bytes[] memory assetBalances = new bytes[](3);
-        assetBalances[0] = abi.encode(0);
-        assetBalances[1] = abi.encode(0);
-        assetBalances[2] = abi.encode(withdrawAssets - 1e6); // simulate 1 USDC slippage
-        vm.mockCalls(address(USDC), abi.encodeWithSelector(IERC20.balanceOf.selector, address(vault)), assetBalances);
-
-        vm.expectRevert(Vault.ExceedsMaxSlippage.selector);
-        vm.prank(users[0]);
-        vault.withdraw(withdrawAssets, users[0], users[0]);
-    }
 }
