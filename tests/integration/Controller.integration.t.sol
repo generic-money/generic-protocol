@@ -477,7 +477,7 @@ contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
         deal(address(asset1), address(swapper), swapAmount);
         swapper.setAmountOut(swapAmount);
 
-        controller.sellRewards(address(vault1), address(reward), 0, "");
+        controller.sellRewards(address(reward), address(vault1), 0, "");
 
         assertEq(vault1.totalAssets(), 100e6 + swapAmount);
         assertEq(strategy1.totalAssets(), 100e6 + swapAmount);
@@ -489,7 +489,7 @@ contract Controller_Rewards_IntegrationTest is ControllerIntegrationTest {
 
         deal(address(reward), address(vault1), 10e18);
 
-        controller.claimRewards(address(vault1), address(reward));
+        controller.claimRewards(address(reward), address(vault1));
 
         assertEq(reward.balanceOf(rewardsCollector), 10e18);
     }

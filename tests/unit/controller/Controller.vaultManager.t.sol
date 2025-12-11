@@ -747,8 +747,9 @@ contract Controller_VaultManager_CheckVaultsProportionalities_Test is Controller
     )
         public
     {
-        maxP1 = uint16(bound(maxP1, 0, 10_000 - 1));
-        maxP2 = uint16(bound(maxP2, 0, 12_000 - (maxP1 > 2000 ? maxP1 : 2000)));
+        maxP1 = uint16(bound(maxP1, 0, 10_000));
+        maxP2 = uint16(bound(maxP2, 0, 10_000));
+        vm.assume(maxP1 + maxP2 < 12_000);
 
         controller.workaround_addVault(vault[0]);
         controller.workaround_addVault(vault[1]);

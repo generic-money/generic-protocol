@@ -39,12 +39,21 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
     uint256 minAmountOut = 1;
     bytes swapperData = "some swapper data";
     uint256 swapAmount = 50 ether;
+    bytes[] balances;
+    uint256 shareSupply = 1800e18;
 
     function setUp() public virtual override {
         super.setUp();
 
         vm.mockCall(vault, abi.encodeWithSelector(IControlledVault.controllerDeposit.selector), "");
         vm.mockCall(address(swapper), abi.encodeWithSelector(ISwapper.swap.selector), abi.encode(swapAmount));
+
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), abi.encode(shareSupply));
+
+        balances = new bytes[](2);
+        balances[0] = abi.encode(0);
+        balances[1] = abi.encode(swapAmount);
+        vm.mockCalls(vaultAsset, abi.encodeWithSelector(IERC20.balanceOf.selector, vault), balances);
     }
 
     function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
@@ -54,13 +63,13 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        controller.sellRewards(vault, rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
     }
 
     function test_shouldRevert_whenInvalidVault() external {
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_InvalidVault.selector));
         vm.prank(manager);
-        controller.sellRewards(makeAddr("invalidVault"), rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, makeAddr("invalidVault"), minAmountOut, swapperData);
     }
 
     function testFuzz_shouldRevert_whenRewardAssetNotApproved(address _rewardAsset) external {
@@ -69,7 +78,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_NotRewardAsset.selector));
         vm.prank(manager);
-        controller.sellRewards(vault, _rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(_rewardAsset, vault, minAmountOut, swapperData);
     }
 
     function test_shouldRevert_whenSameAssets() external {
@@ -77,7 +86,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_SameAssets.selector));
         vm.prank(manager);
-        controller.sellRewards(vault, vaultAsset, minAmountOut, swapperData);
+        controller.sellRewards(vaultAsset, vault, minAmountOut, swapperData);
     }
 
     function test_shouldRevert_whenZeroRewards() external {
@@ -85,7 +94,31 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_ZeroRewards.selector));
         vm.prank(manager);
-        controller.sellRewards(vault, rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
+    }
+
+    function testFuzz_shouldRevert_whenShareSupplyChanged(uint256 newShareSupply) external {
+        vm.assume(newShareSupply != shareSupply);
+
+        bytes[] memory supplies = new bytes[](2);
+        supplies[0] = abi.encode(shareSupply);
+        supplies[1] = abi.encode(newShareSupply);
+        vm.mockCalls(address(share), abi.encodeWithSelector(IERC20.totalSupply.selector), supplies);
+
+        vm.expectRevert(RewardsManager.Reward_ShareSupplyChanged.selector);
+        vm.prank(manager);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
+    }
+
+    function testFuzz_shouldRevert_whenSwapperReturnValueNotMatchingBalanceChange(uint256 _swapAmount) public {
+        vm.assume(_swapAmount != swapAmount);
+
+        balances[1] = abi.encode(_swapAmount);
+        vm.mockCalls(vaultAsset, abi.encodeWithSelector(IERC20.balanceOf.selector, vault), balances);
+
+        vm.expectRevert(RewardsManager.Reward_IncorrectToAmount.selector);
+        vm.prank(manager);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
     }
 
     function test_shouldSellRewards() external {
@@ -102,7 +135,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
         vm.expectCall(vault, abi.encodeWithSelector(IControlledVault.controllerDeposit.selector, swapAmount));
 
         vm.prank(manager);
-        uint256 assets = controller.sellRewards(vault, rewardAsset, minAmountOut, swapperData);
+        uint256 assets = controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
         assertEq(assets, swapAmount);
     }
 
@@ -111,7 +144,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_SlippageTooHigh.selector));
         vm.prank(manager);
-        controller.sellRewards(vault, rewardAsset, _minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, vault, _minAmountOut, swapperData);
     }
 
     function test_shouldEmit_RewardsSold() external {
@@ -119,7 +152,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
         emit RewardsManager.RewardsSold(vault, rewardAsset, rewards, swapAmount);
 
         vm.prank(manager);
-        controller.sellRewards(vault, rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
     }
 
     function test_shouldRevert_whenReentrant() external {
@@ -137,7 +170,7 @@ contract Controller_RewardsManager_SellRewards_Test is Controller_RewardsManager
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);
-        controller.sellRewards(vault, rewardAsset, minAmountOut, swapperData);
+        controller.sellRewards(rewardAsset, vault, minAmountOut, swapperData);
     }
 }
 
@@ -149,13 +182,13 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
             abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
         );
         vm.prank(caller);
-        controller.claimRewards(vault, rewardAsset);
+        controller.claimRewards(rewardAsset, vault);
     }
 
     function test_shouldRevert_whenInvalidVault() external {
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_InvalidVault.selector));
         vm.prank(manager);
-        controller.claimRewards(makeAddr("invalidVault"), rewardAsset);
+        controller.claimRewards(rewardAsset, makeAddr("invalidVault"));
     }
 
     function testFuzz_shouldRevert_whenRewardAssetNotApproved(address _rewardAsset) external {
@@ -164,7 +197,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_NotRewardAsset.selector));
         vm.prank(manager);
-        controller.claimRewards(vault, _rewardAsset);
+        controller.claimRewards(_rewardAsset, vault);
     }
 
     function test_shouldRevert_whenSameAssets() external {
@@ -172,7 +205,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_SameAssets.selector));
         vm.prank(manager);
-        controller.claimRewards(vault, vaultAsset);
+        controller.claimRewards(vaultAsset, vault);
     }
 
     function test_shouldRevert_whenZeroRewards() external {
@@ -180,7 +213,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
         vm.expectRevert(abi.encodeWithSelector(RewardsManager.Reward_ZeroRewards.selector));
         vm.prank(manager);
-        controller.claimRewards(vault, rewardAsset);
+        controller.claimRewards(rewardAsset, vault);
     }
 
     function test_shouldClaimRewards() external {
@@ -190,7 +223,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
         );
 
         vm.prank(manager);
-        uint256 claimedRewards = controller.claimRewards(vault, rewardAsset);
+        uint256 claimedRewards = controller.claimRewards(rewardAsset, vault);
         assertEq(claimedRewards, rewards);
     }
 
@@ -199,7 +232,7 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
         emit RewardsManager.RewardsClaimed(vault, rewardAsset, rewardsCollector, rewards);
 
         vm.prank(manager);
-        controller.claimRewards(vault, rewardAsset);
+        controller.claimRewards(rewardAsset, vault);
     }
 
     function test_shouldRevert_whenReentrant() external {
@@ -214,6 +247,6 @@ contract Controller_RewardsManager_ClaimRewards_Test is Controller_RewardsManage
 
         vm.expectRevert(ReentrancyGuardTransientUpgradeable.ReentrancyGuardReentrantCall.selector);
         vm.prank(manager);
-        controller.claimRewards(vault, rewardAsset);
+        controller.claimRewards(rewardAsset, vault);
     }
 }
