@@ -70,6 +70,10 @@ contract Controller is
      * @notice Thrown when caller is not the main vault for an asset
      */
     error Controller_CallerNotMainVault();
+    /**
+     * @notice Thrown when a deposit/mint and withdrawal/redeem are attempted in the same transaction
+     */
+    error Controller_DepositAndWithdrawInSameTx();
 
     /**
      * @notice Ensures only registered vaults can call the function
@@ -94,6 +98,33 @@ contract Controller is
     function _onlyMainVault() internal view {
         _onlyVault();
         require(_vaultFor[_vaultAsset(msg.sender)] == msg.sender, Controller_CallerNotMainVault());
+    }
+
+    /**
+     * @notice Enum representing actions that trigger the rebalance guard
+     * @dev Used to prevent deposit/mint and withdrawal/redeem operations in the same transaction
+     */
+    enum RebalanceGuardAction {
+        Deposit,
+        Withdraw
+    }
+
+    /**
+     * @notice Ensures deposit/mint and withdrawal/redeem operations cannot occur in the same transaction
+     */
+    modifier rebalanceGuard(RebalanceGuardAction action) {
+        _rebalanceGuard(action);
+        _;
+    }
+
+    function _rebalanceGuard(RebalanceGuardAction action) internal {
+        if (action == RebalanceGuardAction.Deposit) {
+            require(!_rebalanceGuardWithdrawn, Controller_DepositAndWithdrawInSameTx());
+            _rebalanceGuardDeposited = true;
+        } else if (action == RebalanceGuardAction.Withdraw) {
+            require(!_rebalanceGuardDeposited, Controller_DepositAndWithdrawInSameTx());
+            _rebalanceGuardWithdrawn = true;
+        }
     }
 
     /**
@@ -322,6 +353,7 @@ contract Controller is
         public
         onlyMainVault
         notPaused
+        rebalanceGuard(RebalanceGuardAction.Deposit)
         returns (uint256 shares)
     {
         address vault = msg.sender;
@@ -352,6 +384,7 @@ contract Controller is
         public
         onlyMainVault
         notPaused
+        rebalanceGuard(RebalanceGuardAction.Deposit)
         returns (uint256 normalizedAssets)
     {
         address vault = msg.sender;
@@ -384,6 +417,7 @@ contract Controller is
         public
         onlyVault
         notPaused
+        rebalanceGuard(RebalanceGuardAction.Withdraw)
         returns (uint256 shares)
     {
         address vault = msg.sender;
@@ -418,6 +452,7 @@ contract Controller is
         public
         onlyVault
         notPaused
+        rebalanceGuard(RebalanceGuardAction.Withdraw)
         returns (uint256 normalizedAssets)
     {
         address vault = msg.sender;

@@ -31,6 +31,24 @@ import { IGenericShare } from "../interfaces/IGenericShare.sol";
  * - Permanent contract malfunction
  */
 abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTransientUpgradeable {
+    // ========================================
+    // TRANSIENT
+    // ========================================
+
+    /**
+     * @notice Flag of deposit action in the current transaction
+     */
+    bool internal transient _rebalanceGuardDeposited;
+
+    /**
+     * @notice Flag of withdraw action in the current transaction
+     */
+    bool internal transient _rebalanceGuardWithdrawn;
+
+    // ========================================
+    // PERSISTENT
+    // ========================================
+
     /**
      * @notice Maximum basis points value representing 100%
      */

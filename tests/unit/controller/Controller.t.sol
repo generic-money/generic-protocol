@@ -742,6 +742,25 @@ contract Controller_Deposit_Test is ControllerTest {
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
     }
+
+    function test_shouldSetRebalanceGuardDeposited() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.deposit(1000e18, receiver);
+
+        assertTrue(controller.exposed_rebalanceGuardDeposited());
+    }
+
+    function test_shouldRevert_whenRebalanceGuardWithdrawn() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        controller.workaround_setRebalanceGuardWithdrawn(true);
+
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
+        vm.prank(vault);
+        controller.deposit(1000e18, receiver);
+    }
 }
 
 contract Controller_Mint_Test is ControllerTest {
@@ -830,6 +849,25 @@ contract Controller_Mint_Test is ControllerTest {
 
         vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.mint.selector, receiver, 1000e18));
 
+        vm.prank(vault);
+        controller.mint(1000e18, receiver);
+    }
+
+    function test_shouldSetRebalanceGuardDeposited() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.mint(1000e18, receiver);
+
+        assertTrue(controller.exposed_rebalanceGuardDeposited());
+    }
+
+    function test_shouldRevert_whenRebalanceGuardWithdrawn() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        controller.workaround_setRebalanceGuardWithdrawn(true);
+
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
         vm.prank(vault);
         controller.mint(1000e18, receiver);
     }
@@ -974,6 +1012,25 @@ contract Controller_Withdraw_Test is ControllerTest {
 
         vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
+        vm.prank(vault);
+        controller.withdraw(100e18, spender, owner);
+    }
+
+    function test_shouldSetRebalanceGuardDeposited() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.withdraw(100e18, spender, owner);
+
+        assertTrue(controller.exposed_rebalanceGuardWithdrawn());
+    }
+
+    function test_shouldRevert_whenRebalanceGuardWithdrawn() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        controller.workaround_setRebalanceGuardDeposited(true);
+
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
     }
@@ -1125,6 +1182,25 @@ contract Controller_Redeem_Test is ControllerTest {
 
         vm.expectCall(address(share), abi.encodeWithSelector(IERC20Mintable.burn.selector, owner, spender, 100e18));
 
+        vm.prank(vault);
+        controller.redeem(100e18, spender, owner);
+    }
+
+    function test_shouldSetRebalanceGuardDeposited() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.redeem(100e18, spender, owner);
+
+        assertTrue(controller.exposed_rebalanceGuardWithdrawn());
+    }
+
+    function test_shouldRevert_whenRebalanceGuardWithdrawn() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        controller.workaround_setRebalanceGuardDeposited(true);
+
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);
     }

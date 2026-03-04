@@ -15,6 +15,7 @@ import { MockERC20 } from "../helper/MockERC20.sol";
 import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
 import { MockStrategy } from "../helper/MockStrategy.sol";
 import { MockSwapper } from "../helper/MockSwapper.sol";
+import { Multicall } from "../helper/Multicall.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
@@ -81,6 +82,7 @@ abstract contract ControllerIntegrationTest is Test {
 }
 
 contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest {
+    /// forge-config: default.isolate = true
     function test_depositWithdraw_whenPriceStable() public {
         // Deposit
         vm.startPrank(user);
@@ -131,6 +133,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         assertEq(asset2.balanceOf(address(strategy2)), 50e8);
     }
 
+    /// forge-config: default.isolate = true
     function test_depositWithdraw_whenPriceVolatile() public {
         priceFeed1.setPrice(1.1e8);
         priceFeed2.setPrice(0.9e8);
@@ -204,6 +207,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
 }
 
 contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
+    /// forge-config: default.isolate = true
     function test_mintRedeem_whenPriceStable() public {
         // share:asset ratio is 1:1 when price is stable
 
@@ -256,6 +260,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         assertEq(asset2.balanceOf(address(strategy2)), 50e8);
     }
 
+    /// forge-config: default.isolate = true
     function test_mintRedeem_whenPriceVolatile() public {
         priceFeed1.setPrice(1.1e8);
         priceFeed2.setPrice(0.8e8);
@@ -329,6 +334,50 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 
         assertEq(asset2.balanceOf(address(vault2)), 0);
         assertEq(asset2.balanceOf(address(strategy2)), 125e8);
+    }
+}
+
+contract Controller_RebalanceGuard_IntegrationTest is ControllerIntegrationTest {
+    /// forge-config: default.isolate = true
+    function test_preventDepositWithdrawInSameTx() public {
+        Multicall multicall = new Multicall();
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 100e6, user, user));
+
+        vm.startPrank(user);
+        require(asset1.transfer(address(multicall), 100e6));
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
+        multicall.aggregate(calls);
+        vm.stopPrank();
+    }
+
+    /// forge-config: default.isolate = true
+    function test_preventWithdrawDepositInSameTx() public {
+        Multicall multicall = new Multicall();
+
+        Multicall.Call[] memory calls1 = new Multicall.Call[](2);
+        calls1[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls1[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        Multicall.Call[] memory calls2 = new Multicall.Call[](2);
+        calls2[0] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 100e6, user, user));
+        calls2[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        vm.startPrank(user);
+        require(asset1.transfer(address(multicall), 100e6));
+        multicall.aggregate(calls1);
+        gusd.approve(address(multicall), type(uint256).max);
+
+        vm.expectRevert(Controller.Controller_DepositAndWithdrawInSameTx.selector);
+        multicall.aggregate(calls2);
+        vm.stopPrank();
     }
 }
 
