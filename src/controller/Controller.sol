@@ -101,33 +101,6 @@ contract Controller is
     }
 
     /**
-     * @notice Enum representing actions that trigger the rebalance guard
-     * @dev Used to prevent deposit/mint and withdrawal/redeem operations in the same transaction
-     */
-    enum RebalanceGuardAction {
-        Deposit,
-        Withdraw
-    }
-
-    /**
-     * @notice Ensures deposit/mint and withdrawal/redeem operations cannot occur in the same transaction
-     */
-    modifier rebalanceGuard(RebalanceGuardAction action) {
-        _rebalanceGuard(action);
-        _;
-    }
-
-    function _rebalanceGuard(RebalanceGuardAction action) internal {
-        if (action == RebalanceGuardAction.Deposit) {
-            require(!_rebalanceGuardWithdrawn, Controller_DepositAndWithdrawInSameTx());
-            _rebalanceGuardDeposited = true;
-        } else if (action == RebalanceGuardAction.Withdraw) {
-            require(!_rebalanceGuardDeposited, Controller_DepositAndWithdrawInSameTx());
-            _rebalanceGuardWithdrawn = true;
-        }
-    }
-
-    /**
      * @notice Constructor that disables initializers to prevent direct initialization
      * @dev Uses OpenZeppelin's initializer pattern for upgradeable contracts
      */
@@ -353,9 +326,9 @@ contract Controller is
         public
         onlyMainVault
         notPaused
-        rebalanceGuard(RebalanceGuardAction.Deposit)
         returns (uint256 shares)
     {
+        _depositedInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -384,9 +357,9 @@ contract Controller is
         public
         onlyMainVault
         notPaused
-        rebalanceGuard(RebalanceGuardAction.Deposit)
         returns (uint256 normalizedAssets)
     {
+        _depositedInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -417,9 +390,9 @@ contract Controller is
         public
         onlyVault
         notPaused
-        rebalanceGuard(RebalanceGuardAction.Withdraw)
         returns (uint256 shares)
     {
+        _withdrawnInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: true });
 
@@ -452,9 +425,9 @@ contract Controller is
         public
         onlyVault
         notPaused
-        rebalanceGuard(RebalanceGuardAction.Withdraw)
         returns (uint256 normalizedAssets)
     {
+        _withdrawnInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: true });
 

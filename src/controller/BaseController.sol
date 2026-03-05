@@ -38,12 +38,12 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     /**
      * @notice Flag of deposit action in the current transaction
      */
-    bool internal transient _rebalanceGuardDeposited;
+    bool internal transient _depositedInTx;
 
     /**
      * @notice Flag of withdraw action in the current transaction
      */
-    bool internal transient _rebalanceGuardWithdrawn;
+    bool internal transient _withdrawnInTx;
 
     // ========================================
     // PERSISTENT
@@ -167,7 +167,15 @@ abstract contract BaseController is AccessControlUpgradeable, ReentrancyGuardTra
     uint256 public safetyBufferYieldDeduction;
 
     /**
+     * @notice Additional fee applied to deposits/mints when a withdrawal/redemption has already occurred in the same
+     * transaction, and vice versa
+     * @dev The fee is expressed in basis points (bps) and is applied as a percentage of the asset price, increasing the
+     * cost of the second action in the same transaction to discourage "swapping" protocol collateral assets.
+     */
+    uint16 public secondaryActionFee;
+
+    /**
      * @notice Reserved storage space to allow for layout changes in the future.
      */
-    uint256[50] private __gap;
+    uint256[49] private __gap;
 }

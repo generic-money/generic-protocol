@@ -170,12 +170,12 @@ contract ControllerHarness is Controller {
         return _totalAssetsDeltaToHitProportionality(proportionalityLimit, vaultAssets, totalAssets);
     }
 
-    function exposed_rebalanceGuardDeposited() external view returns (bool) {
-        return _rebalanceGuardDeposited;
+    function exposed_depositedInTx() external view returns (bool) {
+        return _depositedInTx;
     }
 
-    function exposed_rebalanceGuardWithdrawn() external view returns (bool) {
-        return _rebalanceGuardWithdrawn;
+    function exposed_withdrawnInTx() external view returns (bool) {
+        return _withdrawnInTx;
     }
 
     // ========================================
@@ -244,11 +244,15 @@ contract ControllerHarness is Controller {
         maxProtocolRebalanceSlippage = uint16(maxSlippage);
     }
 
-    function workaround_setRebalanceGuardDeposited(bool deposited) public {
-        _rebalanceGuardDeposited = deposited;
+    function workaround_setDepositedInTx(bool deposited) public {
+        _depositedInTx = deposited;
     }
 
-    function workaround_setRebalanceGuardWithdrawn(bool withdrawn) public {
-        _rebalanceGuardWithdrawn = withdrawn;
+    function workaround_setWithdrawnInTx(bool withdrawn) public {
+        _withdrawnInTx = withdrawn;
+    }
+
+    function workaround_setSecondaryActionFee(uint16 fee) public {
+        secondaryActionFee = fee;
     }
 }
