@@ -70,10 +70,6 @@ contract Controller is
      * @notice Thrown when caller is not the main vault for an asset
      */
     error Controller_CallerNotMainVault();
-    /**
-     * @notice Thrown when a deposit/mint and withdrawal/redeem are attempted in the same transaction
-     */
-    error Controller_DepositAndWithdrawInSameTx();
 
     /**
      * @notice Ensures only registered vaults can call the function
