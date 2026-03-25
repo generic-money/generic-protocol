@@ -35,7 +35,10 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @return The asset deposit price, limited to ASSET_DEPOSIT_MAX_PRICE
      */
     function assetDepositPrice(address asset) public view returns (uint256) {
-        return getAssetPrice(asset).min(ASSET_DEPOSIT_MAX_PRICE);
+        uint256 _secondaryActionFee = _withdrawnInTx ? secondaryActionFee : 0;
+        // Note: Additional fee is applied to the asset price during deposit/mint if a withdrawal/redemption has already
+        // occurred in the same transaction
+        return getAssetPrice(asset).min(ASSET_DEPOSIT_MAX_PRICE).mulDiv(MAX_BPS - _secondaryActionFee, MAX_BPS);
     }
 
     /**
@@ -45,7 +48,10 @@ abstract contract AccountingLogic is BaseController, VaultManager {
      * @return The asset redemption price, at least ASSET_REDEMPTION_MIN_PRICE
      */
     function assetRedemptionPrice(address asset) public view returns (uint256) {
-        return getAssetPrice(asset).max(ASSET_REDEMPTION_MIN_PRICE);
+        uint256 _secondaryActionFee = _depositedInTx ? secondaryActionFee : 0;
+        // Note: Additional fee is applied to the asset price during withdrawal/redemption if a deposit/mint has already
+        // occurred in the same transaction
+        return getAssetPrice(asset).max(ASSET_REDEMPTION_MIN_PRICE).mulDiv(MAX_BPS, MAX_BPS - _secondaryActionFee);
     }
 
     /**

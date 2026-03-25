@@ -15,6 +15,7 @@ import { MockERC20 } from "../helper/MockERC20.sol";
 import { MockPriceFeed } from "../helper/MockPriceFeed.sol";
 import { MockStrategy } from "../helper/MockStrategy.sol";
 import { MockSwapper } from "../helper/MockSwapper.sol";
+import { Multicall } from "../helper/Multicall.sol";
 
 abstract contract ControllerIntegrationTest is Test {
     Controller controller;
@@ -81,6 +82,7 @@ abstract contract ControllerIntegrationTest is Test {
 }
 
 contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest {
+    /// forge-config: default.isolate = true
     function test_depositWithdraw_whenPriceStable() public {
         // Deposit
         vm.startPrank(user);
@@ -131,6 +133,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
         assertEq(asset2.balanceOf(address(strategy2)), 50e8);
     }
 
+    /// forge-config: default.isolate = true
     function test_depositWithdraw_whenPriceVolatile() public {
         priceFeed1.setPrice(1.1e8);
         priceFeed2.setPrice(0.9e8);
@@ -204,6 +207,7 @@ contract Controller_DepositWithdraw_IntegrationTest is ControllerIntegrationTest
 }
 
 contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
+    /// forge-config: default.isolate = true
     function test_mintRedeem_whenPriceStable() public {
         // share:asset ratio is 1:1 when price is stable
 
@@ -256,6 +260,7 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
         assertEq(asset2.balanceOf(address(strategy2)), 50e8);
     }
 
+    /// forge-config: default.isolate = true
     function test_mintRedeem_whenPriceVolatile() public {
         priceFeed1.setPrice(1.1e8);
         priceFeed2.setPrice(0.8e8);
@@ -329,6 +334,160 @@ contract Controller_MintRedeem_IntegrationTest is ControllerIntegrationTest {
 
         assertEq(asset2.balanceOf(address(vault2)), 0);
         assertEq(asset2.balanceOf(address(strategy2)), 125e8);
+    }
+}
+
+contract Controller_SecondaryActionFee_IntegrationTest is ControllerIntegrationTest {
+    Multicall multicall = new Multicall();
+
+    function setUp() public override {
+        super.setUp();
+
+        vm.startPrank(user);
+        asset1.approve(address(multicall), type(uint256).max);
+        gusd.approve(address(multicall), type(uint256).max);
+        require(asset1.transfer(address(multicall), 100e6));
+        vm.stopPrank();
+    }
+
+    /// forge-config: default.isolate = true
+    function test_depositAndRedeemInSameTx_1() public {
+        controller.setSecondaryActionFee(100); // 1%
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.redeem.selector, 100e18, user, user));
+
+        vm.prank(user);
+        bytes[] memory results = multicall.aggregate(calls);
+
+        assertEq(abi.decode(results[1], (uint256)), 100e18);
+        assertEq(abi.decode(results[2], (uint256)), 99e6);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_depositAndRedeemInSameTx_20() public {
+        controller.setSecondaryActionFee(2000); // 20%
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.redeem.selector, 100e18, user, user));
+
+        vm.prank(user);
+        bytes[] memory results = multicall.aggregate(calls);
+
+        assertEq(abi.decode(results[1], (uint256)), 100e18);
+        assertEq(abi.decode(results[2], (uint256)), 80e6);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_depositAndWithdrawInSameTx_20() public {
+        controller.setSecondaryActionFee(2000); // 20%
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 50e6, user, user));
+
+        vm.prank(user);
+        bytes[] memory results = multicall.aggregate(calls);
+
+        assertEq(abi.decode(results[1], (uint256)), 100e18);
+        assertEq(abi.decode(results[2], (uint256)), 62.5e18);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_depositAndWithdrawInSameTx_50() public {
+        controller.setSecondaryActionFee(5000); // 50%
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 50e6, user, user));
+
+        vm.prank(user);
+        bytes[] memory results = multicall.aggregate(calls);
+
+        assertEq(abi.decode(results[1], (uint256)), 100e18);
+        assertEq(abi.decode(results[2], (uint256)), 100e18);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_depositAndWithdrawInSameTx_99() public {
+        controller.setSecondaryActionFee(9900); // 99%
+
+        Multicall.Call[] memory calls = new Multicall.Call[](3);
+        calls[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+        calls[2] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 1e6, user, user));
+
+        vm.prank(user);
+        bytes[] memory results = multicall.aggregate(calls);
+
+        assertEq(abi.decode(results[1], (uint256)), 100e18);
+        assertEq(abi.decode(results[2], (uint256)), 100e18);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_withdrawAndDepositInSameTx_1() public {
+        controller.setSecondaryActionFee(100); // 1%
+
+        Multicall.Call[] memory calls1 = new Multicall.Call[](2);
+        calls1[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls1[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        Multicall.Call[] memory calls2 = new Multicall.Call[](2);
+        calls2[0] = Multicall.Call(
+            address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 100e6, address(multicall), user)
+        );
+        calls2[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        vm.startPrank(user);
+        multicall.aggregate(calls1);
+        bytes[] memory results = multicall.aggregate(calls2);
+        vm.stopPrank();
+
+        assertEq(abi.decode(results[0], (uint256)), 100e18);
+        assertEq(abi.decode(results[1], (uint256)), 99e18);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_withdrawAndDepositInSameTx_20() public {
+        controller.setSecondaryActionFee(2000); // 20%
+
+        Multicall.Call[] memory calls1 = new Multicall.Call[](2);
+        calls1[0] = Multicall.Call(
+            address(asset1), abi.encodeWithSelector(asset1.approve.selector, address(vault1), type(uint256).max)
+        );
+        calls1[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        Multicall.Call[] memory calls2 = new Multicall.Call[](2);
+        calls2[0] = Multicall.Call(
+            address(vault1), abi.encodeWithSelector(vault1.withdraw.selector, 100e6, address(multicall), user)
+        );
+        calls2[1] = Multicall.Call(address(vault1), abi.encodeWithSelector(vault1.deposit.selector, 100e6, user));
+
+        vm.startPrank(user);
+        multicall.aggregate(calls1);
+        bytes[] memory results = multicall.aggregate(calls2);
+        vm.stopPrank();
+
+        assertEq(abi.decode(results[0], (uint256)), 100e18);
+        assertEq(abi.decode(results[1], (uint256)), 80e18);
     }
 }
 

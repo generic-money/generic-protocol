@@ -182,3 +182,47 @@ contract Controller_ConfigManager_SetMaxProtocolRebalanceSlippage_Test is Contro
         controller.setMaxProtocolRebalanceSlippage(newMaxSlippage);
     }
 }
+
+contract Controller_ConfigManager_SetSecondaryActionFee_Test is Controller_ConfigManager_Test {
+    function testFuzz_shouldRevert_whenCallerNotManager(address caller) external {
+        vm.assume(caller != manager);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, caller, managerRole)
+        );
+        vm.prank(caller);
+        controller.setSecondaryActionFee(0);
+    }
+
+    function testFuzz_shouldRevert_whenInvalidSecondaryActionFee(uint256 fee) external {
+        fee = bound(fee, controller.MAX_BPS(), type(uint256).max);
+
+        vm.expectRevert(abi.encodeWithSelector(ConfigManager.Config_InvalidSecondaryActionFee.selector));
+        vm.prank(manager);
+        controller.setSecondaryActionFee(fee);
+    }
+
+    function testFuzz_shouldUpdateSecondaryActionFee(uint256 fee) external {
+        fee = bound(fee, 0, controller.MAX_BPS() - 1);
+
+        vm.prank(manager);
+        controller.setSecondaryActionFee(fee);
+
+        assertEq(controller.secondaryActionFee(), fee);
+    }
+
+    function test_shouldEmit_SecondaryActionFeeUpdated() external {
+        uint256 oldFee = 200; // 2%
+        uint256 newFee = 150; // 1.5%
+
+        // casting to 'uint16' is safe because 'oldFee' is guaranteed to be less than 'MAX_BPS'
+        // forge-lint: disable-next-line(unsafe-typecast)
+        controller.workaround_setSecondaryActionFee(uint16(oldFee));
+
+        vm.expectEmit();
+        emit ConfigManager.SecondaryActionFeeUpdated(oldFee, newFee);
+
+        vm.prank(manager);
+        controller.setSecondaryActionFee(newFee);
+    }
+}

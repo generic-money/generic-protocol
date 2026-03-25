@@ -324,6 +324,7 @@ contract Controller is
         notPaused
         returns (uint256 shares)
     {
+        _depositedInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -354,6 +355,7 @@ contract Controller is
         notPaused
         returns (uint256 normalizedAssets)
     {
+        _depositedInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: false });
 
@@ -386,6 +388,7 @@ contract Controller is
         notPaused
         returns (uint256 shares)
     {
+        _withdrawnInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: true });
 
@@ -420,6 +423,7 @@ contract Controller is
         notPaused
         returns (uint256 normalizedAssets)
     {
+        _withdrawnInTx = true;
         address vault = msg.sender;
         VaultsOverview memory overview = _vaultsOverview({ calculateTotalValue: true });
 

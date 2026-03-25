@@ -742,6 +742,50 @@ contract Controller_Deposit_Test is ControllerTest {
         vm.prank(vault);
         controller.deposit(1000e18, receiver);
     }
+
+    function test_shouldSetDepositedInTx() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.deposit(1000e18, receiver);
+
+        assertTrue(controller.exposed_depositedInTx());
+    }
+
+    function test_shouldApplySecondaryActionFee_whenWithdrawnInTx() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+        controller.workaround_setWithdrawnInTx(true);
+
+        // 0%
+        controller.workaround_setSecondaryActionFee(0);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 100e18);
+
+        // 0.1%
+        controller.workaround_setSecondaryActionFee(10);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 99.9e18);
+
+        // 1%
+        controller.workaround_setSecondaryActionFee(100);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 99e18);
+
+        // 10%
+        controller.workaround_setSecondaryActionFee(1000);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 90e18);
+
+        // 30%
+        controller.workaround_setSecondaryActionFee(3000);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 70e18);
+
+        // 80%
+        controller.workaround_setSecondaryActionFee(8000);
+        vm.prank(vault);
+        assertEq(controller.deposit(100e18, receiver), 20e18);
+    }
 }
 
 contract Controller_Mint_Test is ControllerTest {
@@ -832,6 +876,50 @@ contract Controller_Mint_Test is ControllerTest {
 
         vm.prank(vault);
         controller.mint(1000e18, receiver);
+    }
+
+    function test_shouldSetDepositedInTx() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.mint(1000e18, receiver);
+
+        assertTrue(controller.exposed_depositedInTx());
+    }
+
+    function test_shouldApplySecondaryActionFee_whenWithdrawnInTx() public {
+        _mockVault(vault, asset, 1, feed, 1e8, 8);
+        controller.workaround_setWithdrawnInTx(true);
+
+        // 0%
+        controller.workaround_setSecondaryActionFee(0);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 100e18);
+
+        // 0.1%
+        controller.workaround_setSecondaryActionFee(10);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 100_100_100_100_100_100_101);
+
+        // 1%
+        controller.workaround_setSecondaryActionFee(100);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 101_010_101_010_101_010_102);
+
+        // 10%
+        controller.workaround_setSecondaryActionFee(1000);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 111_111_111_111_111_111_112);
+
+        // 30%
+        controller.workaround_setSecondaryActionFee(3000);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 142_857_142_857_142_857_143);
+
+        // 80%
+        controller.workaround_setSecondaryActionFee(8000);
+        vm.prank(vault);
+        assertEq(controller.mint(100e18, receiver), 500e18);
     }
 }
 
@@ -976,6 +1064,52 @@ contract Controller_Withdraw_Test is ControllerTest {
 
         vm.prank(vault);
         controller.withdraw(100e18, spender, owner);
+    }
+
+    function test_shouldSetWithdrawnInTx() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.withdraw(100e18, spender, owner);
+
+        assertTrue(controller.exposed_withdrawnInTx());
+    }
+
+    function test_shouldApplySecondaryActionFee_whenDepositedInTx() public {
+        _mockVault(vault, asset, 1000e18, feed, 1e8, 8);
+        controller.workaround_setDepositedInTx(true);
+        // workaround, breaks sum(balance) = total supply
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(1000e18));
+
+        // 0%
+        controller.workaround_setSecondaryActionFee(0);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 100e18);
+
+        // 0.1%
+        controller.workaround_setSecondaryActionFee(10);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 100_100_100_100_100_100_100);
+
+        // 1%
+        controller.workaround_setSecondaryActionFee(100);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 101_010_101_010_101_010_100);
+
+        // 10%
+        controller.workaround_setSecondaryActionFee(1000);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 111_111_111_111_111_111_100);
+
+        // 30%
+        controller.workaround_setSecondaryActionFee(3000);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 142_857_142_857_142_857_100);
+
+        // 80%
+        controller.workaround_setSecondaryActionFee(8000);
+        vm.prank(vault);
+        assertEq(controller.withdraw(100e18, spender, owner), 500e18);
     }
 }
 
@@ -1127,5 +1261,51 @@ contract Controller_Redeem_Test is ControllerTest {
 
         vm.prank(vault);
         controller.redeem(100e18, spender, owner);
+    }
+
+    function test_shouldSetWithdrawnInTx() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+
+        vm.prank(vault);
+        controller.redeem(100e18, spender, owner);
+
+        assertTrue(controller.exposed_withdrawnInTx());
+    }
+
+    function test_shouldApplySecondaryActionFee_whenDepositedInTx() public {
+        _mockVault(vault, asset, 100e18, feed, 1e8, 8);
+        controller.workaround_setDepositedInTx(true);
+        // workaround, breaks sum(balance) = total supply
+        vm.mockCall(address(share), abi.encodeWithSelector(IERC20.balanceOf.selector, owner), abi.encode(1000e18));
+
+        // 0%
+        controller.workaround_setSecondaryActionFee(0);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 100e18);
+
+        // 0.1%
+        controller.workaround_setSecondaryActionFee(10);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 99.9e18);
+
+        // 1%
+        controller.workaround_setSecondaryActionFee(100);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 99e18);
+
+        // 10%
+        controller.workaround_setSecondaryActionFee(1000);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 90e18 + 9); // ??
+
+        // 30%
+        controller.workaround_setSecondaryActionFee(3000);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 70e18 + 21); // ??
+
+        // 80%
+        controller.workaround_setSecondaryActionFee(8000);
+        vm.prank(vault);
+        assertEq(controller.redeem(100e18, spender, owner), 20e18);
     }
 }

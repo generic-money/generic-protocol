@@ -30,6 +30,10 @@ abstract contract ConfigManager is BaseController {
      * @notice Emitted when the maximum protocol rebalance slippage is updated
      */
     event MaxProtocolRebalanceSlippageUpdated(uint256 oldMaxSlippage, uint256 newMaxSlippage);
+    /**
+     * @notice Emitted when the secondary action fee is updated
+     */
+    event SecondaryActionFeeUpdated(uint256 oldSecondaryActionFee, uint256 newSecondaryActionFee);
 
     /**
      * @notice Thrown when attempting to set the rewards collector to the zero address
@@ -43,6 +47,10 @@ abstract contract ConfigManager is BaseController {
      * @notice Thrown when attempting to set a max slippage that exceeds the maximum allowed
      */
     error Config_InvalidMaxSlippage();
+    /**
+     * @notice Thrown when attempting to set a secondary action fee that exceeds the maximum allowed
+     */
+    error Config_InvalidSecondaryActionFee();
 
     /**
      * @notice Internal initializer for the ConfigManager contract
@@ -102,5 +110,19 @@ abstract contract ConfigManager is BaseController {
         // casting to 'uint16' is safe because 'newMaxSlippage' is guaranteed to be less than or equal to 'MAX_BPS'
         // forge-lint: disable-next-line(unsafe-typecast)
         maxProtocolRebalanceSlippage = uint16(newMaxSlippage);
+    }
+
+    /**
+     * @notice Updates the secondary action fee applied during deposits/withdrawals if a withdrawal/deposit has already
+     * occurred in the same transaction
+     * @dev Only addresses with CONFIG_MANAGER_ROLE can call this function
+     * @param newSecondaryActionFee The new secondary action fee in basis points (e.g., 100 = 1%)
+     */
+    function setSecondaryActionFee(uint256 newSecondaryActionFee) external onlyRole(CONFIG_MANAGER_ROLE) {
+        require(newSecondaryActionFee < MAX_BPS, Config_InvalidSecondaryActionFee());
+        emit SecondaryActionFeeUpdated(secondaryActionFee, newSecondaryActionFee);
+        // casting to 'uint16' is safe because 'newSecondaryActionFee' is guaranteed to be less than 'MAX_BPS'
+        // forge-lint: disable-next-line(unsafe-typecast)
+        secondaryActionFee = uint16(newSecondaryActionFee);
     }
 }
